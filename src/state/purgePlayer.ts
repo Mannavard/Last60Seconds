@@ -1,0 +1,161 @@
+import { signal } from '@preact/signals';
+import { sfx } from '../audio/sfx';
+import type { Clue } from '../core/caseGen';
+import type { Point } from '../core/types';
+import { night, purge } from './night';
+import { awardClues, run } from './run';
+
+/**
+ * Plays the purge script produced by core: the killer walks tile by tile,
+ * stops at fake-out spots, strikes, then leaves. Purely presentation —
+ * the outcome was decided before the first step.
+ */
+export const hunter = signal<Point | null>(null);
+export const hunterMark = signal<'' | '?' | '!'>('');
+export const struck = signal<number[]>([]);
+export const sniffing = signal<number | null>(null);
+export const targeting = signal<number | null>(null);
+export const trail = signal<Point[]>([]);
+export const ghost = signal(false);
+export const finished = signal(false);
+export const speed = signal(1);
+export const flash = signal(0);
+export const log = signal<string[]>([]);
+export const nightClues = signal<Clue[]>([]);
+
+let token = 0;
+
+const wait = (ms: number, my: number) =>
+  new Promise<boolean>((resolve) => window.setTimeout(() => resolve(my === token), ms / speed.value));
+
+function vibrate(ms: number): void {
+  try {
+    navigator.vibrate?.(ms);
+  } catch {
+    /* not supported */
+  }
+}
+
+function say(line: string): void {
+  log.value = [line, ...log.value].slice(0, 4);
+}
+
+export function resetPurge(): void {
+  token++;
+  hunter.value = null;
+  hunterMark.value = '';
+  struck.value = [];
+  sniffing.value = null;
+  targeting.value = null;
+  trail.value = [];
+  ghost.value = false;
+  finished.value = false;
+  speed.value = 1;
+  log.value = [];
+  nightClues.value = [];
+}
+
+export function toggleSpeed(): void {
+  speed.value = speed.value === 1 ? 3 : 1;
+}
+
+export async function playPurge(): Promise<void> {
+  const n = night.value;
+  const p = purge.value;
+  const r = run.value;
+  if (!n || !p || !r) return;
+  resetPurge();
+  const my = token;
+  const lame = r.cs.killer.phobia === 'lame';
+  const me = n.playerSpot !== null ? n.spots[n.playerSpot] : null;
+
+  if (p.outcome.caughtInOpen) {
+    ghost.value = true;
+    flash.value++;
+    sfx.stab();
+    say('Ты не успел спрятаться.');
+  }
+
+  // Heartbeat: faster and louder as he gets closer to you.
+  let beating = true;
+  const dist = () => (me && hunter.value ? Math.abs(hunter.value.x - me.x) + Math.abs(hunter.value.y - me.y) : 99);
+  void (async () => {
+    while (beating && my === token) {
+      const d = dist();
+      if (!ghost.value) sfx.heart(d < 4 ? 1 : d < 9 ? 0.7 : 0.4);
+      await wait(d < 3 ? 280 : d < 6 ? 420 : d < 10 ? 600 : 850, my);
+    }
+  })();
+
+  let bloody = false;
+  let steps = 0;
+  for (const step of p.script) {
+    if (my !== token) return;
+    switch (step.kind) {
+      case 'enter':
+        hunter.value = step.at;
+        sfx.creak();
+        say('Дверь открывается…');
+        if (!(await wait(1100, my))) return;
+        break;
+      case 'walk':
+        for (const pt of step.path) {
+          hunter.value = pt;
+          if (bloody && steps % 3 === 0) trail.value = [...trail.value, pt];
+          steps++;
+          if (lame) {
+            if (steps % 2) sfx.step(0.8);
+            else sfx.drag();
+            if (!(await wait(steps % 2 ? 100 : 230, my))) return;
+          } else {
+            if (steps % 2) sfx.step(0.8);
+            if (!(await wait(110, my))) return;
+          }
+        }
+        break;
+      case 'sniff': {
+        sniffing.value = step.spot;
+        hunterMark.value = '?';
+        sfx.sniff();
+        const mine = step.spot === n.playerSpot;
+        if (!(await wait(mine ? 1700 : 900, my))) return;
+        sniffing.value = null;
+        hunterMark.value = '';
+        say(mine ? `Он стоял прямо у твоего укрытия… и ушёл.` : `Он постоял у ${step.spot + 1}… и пошёл дальше.`);
+        break;
+      }
+      case 'strike': {
+        targeting.value = step.spot;
+        hunterMark.value = '!';
+        if (!(await wait(step.throughWall ? 450 : 600, my))) return;
+        sfx.stab();
+        vibrate(step.spot === n.playerSpot ? 400 : 60);
+        struck.value = [...struck.value, step.spot];
+        targeting.value = null;
+        hunterMark.value = '';
+        bloody = true;
+        if (step.throughWall) say(`Удар сквозь стену — укрытие ${step.spot + 1}!`);
+        if (step.spot === n.playerSpot && !ghost.value) {
+          ghost.value = true;
+          flash.value++;
+          say('Связь рвётся. Ты — призрак.');
+        }
+        if (!(await wait(320, my))) return;
+        break;
+      }
+      case 'leave':
+        hunter.value = null;
+        sfx.creak();
+        say('Он ушёл.');
+        break;
+    }
+  }
+  beating = false;
+  if (!(await wait(700, my))) return;
+
+  const clues = awardClues(p.outcome.clues);
+  nightClues.value = clues;
+  if (clues.length) sfx.good();
+  else sfx.sting();
+  finished.value = true;
+}

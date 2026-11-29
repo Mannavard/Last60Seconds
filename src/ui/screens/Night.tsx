@@ -1,11 +1,11 @@
-import { useEffect } from 'preact/hooks';
-import { BALANCE } from '../../data/balance';
+import { useEffect, useState } from 'preact/hooks';
 import { LAYER_NAMES } from '../../data/traits';
 import {
   beginNight, choose, chosen, endHide, night, nightNumber, notice, pauseNight, phase, phaseTotal, purge,
   resumeNight, startHide, timeLeft, useUv, uvCharges,
 } from '../../state/night';
-import { awardClues, run } from '../../state/run';
+import { finished, flash, ghost, log, nightClues, playPurge, resetPurge, speed, toggleSpeed } from '../../state/purgePlayer';
+import { run } from '../../state/run';
 import { Button } from '../components/Button';
 import { HouseMap } from '../components/HouseMap';
 import { SpotStrip } from '../components/SpotStrip';
@@ -16,12 +16,20 @@ const PHASE_LABEL = { recon: 'РАЗВЕДКА', hide: 'ПРЯЧЬСЯ!', purge:
 export function Night() {
   const r = run.value;
 
+  // New night → new house; coming back from the dossier → resume the clock.
   useEffect(() => {
     if (!run.value) return;
-    if (!night.value || nightNumber.value !== run.value.cs.night) beginNight();
-    else resumeNight();
+    if (!night.value || nightNumber.value !== run.value.cs.night) {
+      resetPurge();
+      beginNight();
+    } else resumeNight();
     return () => pauseNight();
   }, [r?.cs.night]);
+
+  // The killer comes in as soon as hiding ends.
+  useEffect(() => {
+    if (phase.value === 'purge' && purge.value && !finished.value) void playPurge();
+  }, [phase.value, purge.value]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -53,62 +61,91 @@ export function Night() {
   else if (ph === 'hide') hint = chosenSpot
     ? <>Ты в укрытии <b>{chosenSpot.index + 1} · {chosenSpot.template.name}</b>. Можно передумать.</>
     : <>Шаги на лестнице. <b>Выбери укрытие</b> — тап по мебели или карточке.</>;
-  else hint = <>Он внутри.</>;
+  else if (ghost.value) hint = <>Ты погиб. Смотри, <b>как он выбирает</b> — в конце откроются веса.</>;
+  else hint = chosenSpot ? <>Ты в укрытии <b>{chosenSpot.index + 1}</b>. Не дыши.</> : null;
 
   return (
-    <div class="screen night">
+    <div class={`screen night${ph === 'purge' && ghost.value ? ' night--ghost' : ''}`}>
+      <Flash />
       <div class={`hud${hot ? ' hud--hot' : ''}`}>
         <span class="hud__night">НОЧЬ {r.cs.night}/{r.cs.maxNights}</span>
-        <span class="hud__phase">{PHASE_LABEL[ph]}</span>
+        <span class="hud__phase">{ph === 'purge' && ghost.value ? 'ПРИЗРАК' : PHASE_LABEL[ph]}</span>
         <div class="hud__timer" aria-hidden="true">
           <div style={{ width: `${ph === 'purge' ? 0 : (timeLeft.value / phaseTotal.value) * 100}%` }} />
         </div>
         <span class="hud__secs">{ph === 'purge' ? '' : Math.ceil(timeLeft.value)}</span>
-        <Button small onClick={() => go('dossier', { fromNight: true })}>ДОСЬЕ</Button>
+        <Button small disabled={ph === 'purge'} onClick={() => go('dossier', { fromNight: true })}>ДОСЬЕ</Button>
       </div>
 
       <p class={`night__hint${notice.value ? ' night__hint--notice' : ''}`}>{hint}</p>
 
       <HouseMap />
 
-      {ph === 'purge' ? <PurgeStub /> : (
-        <>
-          <SpotStrip />
-          <div class="night__actions">
-            <Button small disabled={uvCharges.value <= 0} onClick={useUv}>
-              УФ-ФОНАРЬ ×{uvCharges.value}
-            </Button>
-            {ph === 'recon' && <Button variant="danger" onClick={startHide}>ДАЛЬШЕ ▶</Button>}
-            {ph === 'hide' && <Button variant="danger" disabled={chosen.value === null} onClick={endHide}>Я ГОТОВ ▶</Button>}
-          </div>
-        </>
+      {ph === 'purge' && !finished.value && <PurgeLog />}
+      {ph === 'purge' && finished.value && <NightResult />}
+      {(ph !== 'purge' || (finished.value && ghost.value)) && <SpotStrip />}
+
+      {ph !== 'purge' && (
+        <div class="night__actions">
+          <Button small disabled={uvCharges.value <= 0} onClick={useUv}>
+            УФ-ФОНАРЬ ×{uvCharges.value}
+          </Button>
+          {ph === 'recon' && <Button variant="danger" onClick={startHide}>ДАЛЬШЕ ▶</Button>}
+          {ph === 'hide' && <Button variant="danger" disabled={chosen.value === null} onClick={endHide}>Я ГОТОВ ▶</Button>}
+        </div>
       )}
     </div>
   );
 }
 
-/** Temporary until Part 6 animates the purge: shows the result and closes the loop. */
-function PurgeStub() {
-  const p = purge.value!;
-  const o = p.outcome;
+/** Red screen flash when the player is hit. */
+function Flash() {
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    if (!flash.value) return;
+    setOn(true);
+    const id = window.setTimeout(() => setOn(false), 60);
+    return () => window.clearTimeout(id);
+  }, [flash.value]);
+  return <div class={`flash${on ? ' flash--on' : ''}`} aria-hidden="true" />;
+}
+
+function PurgeLog() {
+  return (
+    <div class="purge-log panel">
+      <ul aria-live="polite">
+        {log.value.map((line, i) => <li key={line + i} class={i === 0 ? 'now' : ''}>{line}</li>)}
+      </ul>
+      <Button small onClick={toggleSpeed}>{speed.value === 1 ? 'УСКОРИТЬ ×3' : 'ОБЫЧНО ×1'}</Button>
+    </div>
+  );
+}
+
+function NightResult() {
+  const o = purge.value!.outcome;
+  const clues = nightClues.value;
   const title = o.survived ? 'ТЫ ВЫЖИЛ' : 'СВЯЗЬ ПРЕРВАНА';
   const detail = o.caughtInOpen
-    ? 'Ты не успел спрятаться.'
+    ? 'Ты не успел спрятаться — он увидел тебя первым.'
     : o.survived
-      ? `Он проверил ${BALANCE.clearCount} укрытий и прошёл мимо тебя.${o.foundEvidence ? ' В укрытии была улика ✉.' : ''}`
-      : `Он нашёл тебя ${o.killedAtOrder}-м по счёту.`;
-
-  const next = () => {
-    const clues = awardClues(o.clues);
-    go('dossier', { fromNight: false, clues: clues.map((c) => (c.kind === 'trait' ? LAYER_NAMES[c.layer] : '+$100')) });
-  };
+      ? `Он прошёл мимо.${o.foundEvidence ? ' В укрытии лежала улика ✉ — ещё одна примета.' : ''}`
+      : `Он нашёл тебя ${o.killedAtOrder}-м по счёту. Примет нет — но ниже видно, как он считал веса укрытий.`;
 
   return (
-    <div class={`purge-stub panel${o.survived ? '' : ' purge-stub--dead'}`}>
+    <div class={`night-result panel${o.survived ? '' : ' night-result--dead'}`}>
       <h2>{title}</h2>
-      <p>{detail} {o.clues > 0 ? `Примет: +${o.clues}.` : 'Примет нет.'}</p>
-      <p class="dim" style={{ fontSize: '13px' }}>Анимация зачистки появится в части 6. На карте: красное — где он ударил, зелёное — где не был.</p>
-      <Button variant="danger" onClick={next}>В ДОСЬЕ ▶</Button>
+      <p>{detail}</p>
+      {clues.map((c, i) =>
+        c.kind === 'trait' ? (
+          <div key={i} class="quote">
+            «{c.trait.clue}»
+            <span class="quote__fact">→ {LAYER_NAMES[c.layer]}: <b>{c.trait.name}</b> — {c.trait.desc}</span>
+          </div>
+        ) : (
+          <p key={i} class="dim">Всё о нём уже известно. Лишняя улика ушла прессе: +$100.</p>
+        ),
+      )}
+      <Button variant="danger" onClick={() => go('dossier', { fromNight: false })}>В ДОСЬЕ ▶</Button>
     </div>
   );
 }
