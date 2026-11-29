@@ -1,6 +1,7 @@
 import { Screen } from '../components/Screen';
 import { go, reset } from '../router';
-import { CASES, isUnlocked } from '../../data/cases';
+import { CASES } from '../../data/cases';
+import { progress } from '../../state/progress';
 
 export function CaseSelect() {
   return (
@@ -8,7 +9,7 @@ export function CaseSelect() {
       <p class="dim">Выбери дело. Новые открываются, когда раскрываешь предыдущие.</p>
       <div class="cases">
         {CASES.map((c) => {
-          const open = isUnlocked(c.id);
+          const open = c.id <= progress.value.unlockedCase;
           return (
             <button
               type="button"

@@ -1,7 +1,6 @@
 /**
  * Pixel sprites described as string maps, rendered once to canvas and cached.
  * Each char is a palette key; '.' is transparent. Width is always 12px.
- * Full furniture set is ported from the prototype in Part 5.
  */
 const PALETTE: Record<string, string | null> = {
   '.': null,
@@ -10,23 +9,44 @@ const PALETTE: Record<string, string | null> = {
   g: '#7d7a72',
   d: '#3a3a3a',
   r: '#e0262b',
+  R: '#6e0d10',
+  y: '#e8b23a',
+  b: '#5a7fa8',
+  c: '#99aadd',
+  n: '#8a5a2b',
+  N: '#5a3a1a',
+  p: '#c88aa8',
 };
 
-const SPRITES: Record<string, string[]> = {
-  maniac: [
-    '...kkkkkk...', '..kkkkkkkk..', '..kwwkkwwk..', '..kkrkkrkk..',
-    '..kkkkkkkk..', '...kwwwwk...', '..kkkkkkkkr.', '.kkkkkkkkkr.',
-    '.kkkkkkkkkrr', 'kkk.kkkk..r.', 'kk..kkkk....', '....kkkk....',
-    '....kk.kk...', '....kk.kk...', '...kkk.kkk..', '...kkk.kkk..',
-  ],
-  face: [
-    '..gggggggg..', '.gwwwwwwwwg.', '.gwwwwwwwwg.', '.gwkwwwwkwg.',
-    '.gwwwwwwwwg.', '.gwwwggwwwg.', '.gwwwwwwwwg.', '.gwwkkkkwwg.',
-    '..gwwwwwwg..', '...gggggg...', '..dddddddd..', '.dddddddddd.',
-  ],
-};
+const SPRITES = {
+  wardrobe: ['NNNNNNNNNNNN', 'NnnnnnNnnnnN', 'NnnnnnNnnnnN', 'NnnnnnNnnnnN', 'NnnnnyNynnnN', 'NnnnnnNnnnnN', 'NnnnnnNnnnnN', 'NnnnnnNnnnnN', 'NnnnnnNnnnnN', 'NnnnnnNnnnnN', 'NNNNNNNNNNNN', 'NN........NN'],
+  shelf: ['NNNNNNNNNNNN', 'NnnnnnnnnnnN', 'NgwgdkgwgdgN', 'NnnnnnnnnnnN', 'NNNNNNNNNNNN', '............', '............', '............', '............', '............', '............', '............'],
+  bed: ['NNNNNNNNNNNN', 'NwwwwwwwwwwN', 'NwwwwwwwwwwN', 'NppppppppppN', 'NppppppppppN', 'NppwppppwppN', 'NppppppppppN', 'NppppwpppppN', 'NppppppppppN', 'NppppppppppN', 'NNNNNNNNNNNN', 'N..........N'],
+  bath: ['.wwwwwwwwww.', 'wwbbbbbbbbww', 'wbbbbbbbbbbw', 'wbbcbbbbbbbw', 'wbbbbbbbbbbw', 'wbbbbbbcbbbw', 'wbbbbbbbbbbw', 'wbbbbbbbbbbw', 'wbbbbbbbbbbw', 'wwbbbbbbbbww', '.wwwwwwwwww.', '....gg......'],
+  shower: ['wwwwwwwwwwww', 'wbbbbbbbbbbw', 'wbcbbbbbcbbw', 'wbbbbbbbbbbw', 'wbbbbggbbbbw', 'wbbbbkkbbbbw', 'wbbbbggbbbbw', 'wbbbbbbbbbbw', 'wbbcbbbbcbbw', 'wbbbbbbbbbbw', 'wwwwwwwwwwww', '............'],
+  chest: ['............', '..NNNNNNNN..', '.NnnnnnnnnN.', '.NnnnnnnnnN.', '.NNNNNNNNNN.', '.NnnnyynnnN.', '.NnnnyynnnN.', '.NnnnnnnnnN.', '.NnnnnnnnnN.', '.NNNNNNNNNN.', '............', '............'],
+  boiler: ['...dddddd...', '..dggggggd..', '..dgrrrrgd..', '..dgrkkrgd..', '..dgrrrrgd..', '..dggggggd..', '..dgwgwggd..', '..dggggggd..', '..dggggggd..', '..dddddddd..', '...d....d...', '............'],
+  curtain: ['dddddddddddd', 'rRrRr..rRrRr', 'rRrRr..rRrRr', 'rRrRr..rRrRr', 'rRrRr..rRrRr', 'rRrRr..rRrRr', 'rRrRr..rRrRr', 'rRrRr..rRrRr', 'rRrRr..rRrRr', 'rRrRr..rRrRr', 'rRrRr..rRrRr', '............'],
+  fridge: ['..wwwwwwww..', '..wggggggw..', '..wgggggyw..', '..wggggggw..', '..wwwwwwww..', '..wgggggyw..', '..wgggggyw..', '..wggggggw..', '..wggggggw..', '..wggggggw..', '..wwwwwwww..', '............'],
+  vent: ['dddddddddddd', 'dkkkkkkkkkkd', 'dggggggggggd', 'dkkkkkkkkkkd', 'dggggggggggd', 'dkkkkkkkkkkd', 'dggggggggggd', 'dkkkkkkkkkkd', 'dggggggggggd', 'dkkkkkkkkkkd', 'dddddddddddd', '............'],
+  window: ['wwwwwwwwwwww', 'wccccwwccccw', 'wccccwwccccw', 'wccccwwccccw', 'wwwwwwwwwwww', 'wbbbbwwbbbbw', 'wbbybwwbbbbw', 'wbbbbwwbbbbw', 'wwwwwwwwwwww', '..dddddddd..', '..d......d..', '..dddddddd..'],
+  clock: ['....NNNN....', '...NyyyyN...', '..NywwwwyN..', '..NywkwwyN..', '..NywkkwyN..', '..NyywwyyN..', '...NNNNNN...', '....NnnN....', '....NynN....', '....NnnN....', '...NNNNNN...', '...N....N...'],
+  sofa: ['............', '..nnnnnnnn..', '.nRRRRRRRRn.', '.nRRRRRRRRn.', 'nnRRRRRRRRnn', 'nRRRRRRRRRRn', 'nRRRRRRRRRRn', 'nnnnnnnnnnnn', '.N........N.', '............', '............', '............'],
+  hatch: ['NNNNNNNNNNNN', 'NnnnnnnnnnnN', 'NnNNNNNNNNnN', 'NnNkkkkkkNnN', 'NnNkkkkkkNnN', 'NnNkkkkkkNnN', 'NnNkkkkkkNnN', 'NnNNNNNNNNnN', 'NnnnnnnnnnnN', 'NNNNNNNNNNNN', '.N.N.N.N.N..', '............'],
+  stairs: ['..........NN', '........NNnn', '........Nnnn', '......NNnnnn', '......Nnnnnn', '....NNnnnnnn', '....Nnnnnnnn', '..NNnnnnnnnn', '..Nnnnnnnnnn', 'NNnnnnnnnnnn', 'Nnnnnnnnnnnn', 'NNNNNNNNNNNN'],
+  pipes: ['gg..gg..gg..', 'gg..gg..gg..', 'gggggg..gg..', 'gg..gg..gg..', 'gg..gggggg..', 'gg..gg..gg..', 'gg..gg..gg..', 'gggggg..gggg', 'gg..gg..gg..', 'bb..gg..gg..', '.bb.....gg..', 'bbbbbbbbbbbb'],
+  laundry: ['............', '............', '...w..p.....', '..wwp.ww....', '.wwwwwwpw...', '.wgwwwwwww..', 'wwpwwgwwwww.', 'wwwwwwwwgwpw', 'wwgwwpwwwwww', 'wwwwwwwwwwww', '............', '............'],
+  washer: ['wwwwwwwwwwww', 'wgggggwkykyw', 'wwwwwwwwwwww', 'w..dddddd..w', 'w.dbbbbbbd.w', 'w.dbcbbbbd.w', 'w.dbbbbbbd.w', 'w.dbbbbcbd.w', 'w..dddddd..w', 'w..........w', 'wwwwwwwwwwww', '............'],
+  panel: ['dddddddddddd', 'dggggggggggd', 'dgyykyykyygd', 'dggggggggggd', 'dgkrkkrkkrgd', 'dggggggggggd', 'dgwgwgwgwggd', 'dggggggggggd', 'dddddddddddd', '....yy......', '.....yy.....', '....yy......'],
+  maniac: ['...kkkkkk...', '..kkkkkkkk..', '..kwwkkwwk..', '..kkrkkrkk..', '..kkkkkkkk..', '...kwwwwk...', '..kkkkkkkkr.', '.kkkkkkkkkr.', '.kkkkkkkkkrr', 'kkk.kkkk..r.', 'kk..kkkk....', '....kkkk....', '....kk.kk...', '....kk.kk...', '...kkk.kkk..', '...kkk.kkk..'],
+  face: ['..gggggggg..', '.gwwwwwwwwg.', '.gwwwwwwwwg.', '.gwkwwwwkwg.', '.gwwwwwwwwg.', '.gwwwggwwwg.', '.gwwwwwwwwg.', '.gwwkkkkwwg.', '..gwwwwwwg..', '...gggggg...', '..dddddddd..', '.dddddddddd.'],
+} satisfies Record<string, string[]>;
 
 export type SpriteName = keyof typeof SPRITES;
+
+export function hasSprite(name: string): name is SpriteName {
+  return name in SPRITES;
+}
 
 const cache = new Map<string, HTMLCanvasElement>();
 
@@ -54,7 +74,15 @@ export function spriteCanvas(name: SpriteName, tint?: string): HTMLCanvasElement
   return canvas;
 }
 
+const urlCache = new Map<string, string>();
+
 /** Data URL of a sprite, for use in <img>. */
 export function spriteUrl(name: SpriteName, tint?: string): string {
-  return spriteCanvas(name, tint).toDataURL();
+  const key = `${name}|${tint ?? ''}`;
+  let url = urlCache.get(key);
+  if (!url) {
+    url = spriteCanvas(name, tint).toDataURL();
+    urlCache.set(key, url);
+  }
+  return url;
 }

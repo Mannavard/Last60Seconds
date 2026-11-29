@@ -1,15 +1,19 @@
 /* 8-bit theme: palette, fonts, base elements. Mobile-first. */
 :root {
-  --bg: #0b0b0b;
-  --panel: #131313;
-  --line: #363636;
-  --fg: #ebe6d8;
-  --dim: #8b877d;
-  --red: #e0262b;
-  --red-dark: #6e0d10;
-  --ok: #a8c66c;
-  --warn: #e8b23a;
-  --violet: #b79cff;
+  /* Palette taken from the key art: night indigo, rain violet, ghost cyan, window red. */
+  --bg: #0a0818;
+  --panel: #14112b;
+  --panel-2: #1c1840;
+  --line: #3a3468;
+  --fg: #ebe6f6;
+  --dim: #8e88b2;
+  --red: #ff3d55;
+  --red-dark: #5a1030;
+  --cyan: #86ecf6;
+  --cyan-dark: #1d4f63;
+  --ok: #a8d67c;
+  --warn: #f0c050;
+  --violet: #b9a2ff;
 
   --font-head: 'Press Start 2P', monospace;
   --font-text: 'Pixelify Sans', 'Courier New', monospace;

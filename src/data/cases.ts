@@ -12,8 +12,3 @@ export const CASES: CaseInfo[] = [
   { id: 4, title: 'Часовщик', teaser: '' },
   { id: 5, title: 'Последний гость', teaser: '' },
 ];
-
-/** Skeleton rule: only the first case is open. Part 4 reads this from saved progress. */
-export function isUnlocked(caseId: number): boolean {
-  return caseId === 1;
-}
