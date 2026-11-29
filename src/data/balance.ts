@@ -12,6 +12,12 @@ export const BALANCE = {
   nearDoorCount: 3,
 
   maxNights: 5,
+  /** Phase lengths, seconds. */
+  reconSeconds: 12,
+  hideSeconds: 10,
+  /** When rumours arrive during recon, seconds. */
+  rumorTimes: [1.5, 5.5, 9] as const,
+  uvChargesPerNight: 1,
   suspectCount: 8,
   rumorsPerNight: 2,
   /** Chance a rumour describes the real killer. */

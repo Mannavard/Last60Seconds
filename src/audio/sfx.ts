@@ -1,0 +1,86 @@
+/**
+ * Synthesised 8-bit sound effects (Web Audio, no files).
+ * The AudioContext is created lazily on the first sound, which always follows a user tap.
+ */
+let ctx: AudioContext | null = null;
+let muted = false;
+
+function audio(): AudioContext | null {
+  if (muted) return null;
+  try {
+    ctx ??= new AudioContext();
+    if (ctx.state === 'suspended') void ctx.resume();
+    return ctx;
+  } catch {
+    return null;
+  }
+}
+
+export function setMuted(value: boolean): void {
+  muted = value;
+}
+export function isMuted(): boolean {
+  return muted;
+}
+
+function tone(freq: number, dur: number, type: OscillatorType = 'square', vol = 0.06, slide = 0): void {
+  const a = audio();
+  if (!a) return;
+  const t = a.currentTime;
+  const o = a.createOscillator();
+  const g = a.createGain();
+  o.type = type;
+  o.frequency.setValueAtTime(freq, t);
+  if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(20, freq + slide), t + dur);
+  g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g).connect(a.destination);
+  o.start(t);
+  o.stop(t + dur + 0.02);
+}
+
+function noise(dur: number, vol = 0.2, cutoff = 800): void {
+  const a = audio();
+  if (!a) return;
+  const buf = a.createBuffer(1, Math.floor(a.sampleRate * dur), a.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length);
+  const src = a.createBufferSource();
+  src.buffer = buf;
+  const f = a.createBiquadFilter();
+  f.type = 'lowpass';
+  f.frequency.value = cutoff;
+  const g = a.createGain();
+  g.gain.value = vol;
+  src.connect(f).connect(g).connect(a.destination);
+  src.start();
+}
+
+const later = (ms: number, fn: () => void) => window.setTimeout(fn, ms);
+
+export const sfx = {
+  step: (v = 1) => { noise(0.09, 0.45 * v, 220); tone(55, 0.08, 'sine', 0.16 * v); },
+  drag: () => noise(0.22, 0.22, 500),
+  heart: (v = 1) => { tone(52, 0.12, 'sine', 0.32 * v); later(150, () => tone(46, 0.1, 'sine', 0.22 * v)); },
+  stab: () => { noise(0.3, 0.6, 2600); tone(200, 0.35, 'sawtooth', 0.1, -170); },
+  creak: () => tone(320, 0.9, 'sawtooth', 0.03, -220),
+  sniff: () => { noise(0.15, 0.15, 1200); later(220, () => noise(0.15, 0.15, 1200)); },
+  tick: () => tone(1400, 0.03, 'square', 0.03),
+  blip: () => tone(720, 0.06, 'square', 0.05),
+  rumor: () => tone(180, 0.4, 'triangle', 0.07, -60),
+  good: () => { tone(523, 0.1); later(110, () => tone(784, 0.15)); },
+  sting: () => { tone(110, 1.4, 'sawtooth', 0.08, -60); noise(0.7, 0.25, 600); },
+  zap: () => { for (let i = 0; i < 5; i++) later(i * 40, () => tone(900 + Math.random() * 900, 0.03, 'square', 0.04)); },
+  knock: () => { noise(0.07, 0.6, 350); later(180, () => noise(0.07, 0.6, 350)); },
+  scrape: () => tone(2200, 0.25, 'sawtooth', 0.02, -600),
+  lameSteps: () => { sfx.step(); later(260, sfx.drag); later(620, () => sfx.step()); later(880, sfx.drag); },
+};
+
+/** The sound that goes with a rumour: weapons and limps are audible clues. */
+export function rumorSound(layer: string, traitId: string): void {
+  if (layer === 'tool' && traitId === 'axe') sfx.knock();
+  else if (layer === 'tool' && traitId === 'shock') sfx.zap();
+  else if (layer === 'tool' && traitId === 'knife') sfx.scrape();
+  else if (layer === 'phobia' && traitId === 'lame') sfx.lameSteps();
+  else sfx.rumor();
+}

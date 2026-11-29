@@ -1,12 +1,23 @@
 import type { CaseInfo } from '../data/cases';
+import type { LayerId } from '../data/traits';
 import { generateCase, type CaseState } from './caseGen';
 import { Rng } from './rng';
+
+/** A rumour the player has heard, kept for the dossier. */
+export interface HeardRumor {
+  night: number;
+  layer: LayerId;
+  traitId: string;
+  text: string;
+  sure: boolean;
+}
 
 /** One attempt at a case: its seed and live case state. */
 export interface Run {
   caseId: number;
   seed: string;
   cs: CaseState;
+  rumors: HeardRumor[];
 }
 
 /**
@@ -20,7 +31,7 @@ export function createRun(info: CaseInfo, seed: string): Run {
     revealed: info.hint ? [info.hint.layer] : [],
   });
   cs.night = 1;
-  return { caseId: info.id, seed, cs };
+  return { caseId: info.id, seed, cs, rumors: [] };
 }
 
 /** Deterministic per-night generator for this run. */

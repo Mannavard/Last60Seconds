@@ -1,6 +1,8 @@
 import { signal } from '@preact/signals';
+import { revealClues, type Clue } from '../core/caseGen';
+import type { Rumor } from '../core/night';
 import { markTraitSeen } from '../core/progress';
-import { advanceNight, createRun, type Run } from '../core/run';
+import { advanceNight, createRun, nightRng, type Run } from '../core/run';
 import { caseById } from '../data/cases';
 import { updateProgress } from './progress';
 
@@ -22,4 +24,28 @@ export function nextNight(): void {
 
 export function endRun(): void {
   run.value = null;
+}
+
+/** Remember a rumour the player heard (shown in the dossier). */
+export function recordRumor(r: Rumor): void {
+  const cur = run.value;
+  if (!cur) return;
+  run.value = {
+    ...cur,
+    rumors: [...cur.rumors, { night: cur.cs.night, layer: r.layer, traitId: r.traitId, text: r.text, sure: r.sure }],
+  };
+}
+
+/** Turn earned clues into confirmed traits for this case and the encyclopedia. */
+export function awardClues(count: number): Clue[] {
+  const cur = run.value;
+  if (!cur || count <= 0) return [];
+  const cs = structuredClone(cur.cs);
+  const clues = revealClues(nightRng(cur).fork('clues'), cs, count);
+  run.value = { ...cur, cs };
+  updateProgress((p) => {
+    for (const c of clues) if (c.kind === 'trait') markTraitSeen(p, c.layer, cs.killer[c.layer]);
+    p.budget += clues.filter((c) => c.kind === 'surplus').length * 100;
+  });
+  return clues;
 }
