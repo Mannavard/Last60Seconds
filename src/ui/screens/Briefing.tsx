@@ -1,28 +1,57 @@
+import { BALANCE } from '../../data/balance';
+import { caseById } from '../../data/cases';
+import { LAYER_NAMES, TRAITS, type TraitDef } from '../../data/traits';
+import { startRun } from '../../state/run';
 import { Button } from '../components/Button';
+import { CasePhoto } from '../components/CasePhoto';
 import { Screen } from '../components/Screen';
-import { Stub } from '../components/Stub';
 import { go, route } from '../router';
-import { CASES } from '../../data/cases';
-import { MAX_NIGHTS, startCase } from '../../state/session';
 
 export function Briefing() {
-  const caseId = (route.value.params?.caseId as number | undefined) ?? 1;
-  const info = CASES.find((c) => c.id === caseId) ?? CASES[0];
+  const info = caseById((route.value.params?.caseId as number | undefined) ?? 1);
+  const hintTrait: TraitDef | null = info.hint
+    ? (TRAITS[info.hint.layer] as Record<string, TraitDef>)[info.hint.trait]
+    : null;
 
   const enter = () => {
-    startCase(info.id);
+    startRun(info.id);
     go('night');
   };
 
   return (
     <Screen
-      title={`ДЕЛО №${info.id}: ${info.title.toUpperCase()}`}
+      title={`ДЕЛО №${info.id}`}
       canGoBack
-      footer={<Button variant="danger" onClick={enter}>ВОЙТИ В ТРАНС ▶</Button>}
+      footer={<Button variant="danger" wide onClick={enter}>ВОЙТИ В ТРАНС ▶</Button>}
     >
-      <p>{info.teaser}</p>
-      <p class="dim">Ночей до отъезда убийцы: {MAX_NIGHTS}</p>
-      <Stub part={4}>Брифинг: пиксельное «фото» с места, 3–4 строки фабулы, стартовая зацепка в досье.</Stub>
+      <div class="briefing">
+        <CasePhoto info={info} large />
+        <div class="briefing__text">
+          <h1 class="briefing__title">«{info.title.toUpperCase()}»</h1>
+          <p class="dim">{info.district} · жертв: {info.victims}</p>
+          {info.plot.map((line) => <p key={line}>{line}</p>)}
+
+          <div class="clue-box">
+            <h3>ЧТО ИЗВЕСТНО</h3>
+            {info.hint && hintTrait ? (
+              <>
+                <p>{info.hint.text}</p>
+                <p class="clue-box__fact">
+                  → {LAYER_NAMES[info.hint.layer]}: <b>{hintTrait.name}</b> — {hintTrait.desc}
+                </p>
+                <p class="dim">Уже записано в досье.</p>
+              </>
+            ) : (
+              <p class="dim">Ничего. Придётся начинать с нуля.</p>
+            )}
+          </div>
+
+          <p class="briefing__facts">
+            <span>Подозреваемых: <b>{BALANCE.suspectCount}</b></span>
+            <span>Ночей до отъезда: <b>{BALANCE.maxNights}</b></span>
+          </p>
+        </div>
+      </div>
     </Screen>
   );
 }

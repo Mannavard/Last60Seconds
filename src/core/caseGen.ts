@@ -28,8 +28,17 @@ export interface CaseState {
  * Killer + a board of suspects with unique trait combos. Innocents share 1–3 layers
  * with the killer so one clue is rarely enough; all 4 layers always single him out.
  */
-export function generateCase(rng: Rng, suspectCount: number = BALANCE.suspectCount): CaseState {
-  const killer = randomKiller(rng);
+export interface CaseOptions {
+  suspectCount?: number;
+  /** Traits the case story fixes (e.g. "Плотник" always has an axe). */
+  fixed?: Partial<Killer>;
+  /** Layers known from the start (the briefing clue). */
+  revealed?: readonly LayerId[];
+}
+
+export function generateCase(rng: Rng, opts: CaseOptions = {}): CaseState {
+  const suspectCount = opts.suspectCount ?? BALANCE.suspectCount;
+  const killer: Killer = { ...randomKiller(rng), ...opts.fixed };
   const combos: Killer[] = [killer];
   const seen = new Set([killerKey(killer)]);
   for (let guard = 0; combos.length < suspectCount && guard < 1000; guard++) {
@@ -55,7 +64,9 @@ export function generateCase(rng: Rng, suspectCount: number = BALANCE.suspectCou
     traits,
   }));
   const killerIndex = suspects.findIndex((s) => killerKey(s.traits) === killerKey(killer));
-  return { killer, killerIndex, suspects, revealed: {}, struck: [], night: 0, maxNights: BALANCE.maxNights };
+  const revealed: CaseState['revealed'] = {};
+  for (const l of opts.revealed ?? []) revealed[l] = true;
+  return { killer, killerIndex, suspects, revealed, struck: [], night: 0, maxNights: BALANCE.maxNights };
 }
 
 export type Clue = { kind: 'trait'; layer: LayerId; trait: TraitDef } | { kind: 'surplus' };

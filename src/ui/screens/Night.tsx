@@ -1,17 +1,22 @@
 import { Button } from '../components/Button';
 import { Stub } from '../components/Stub';
-import { go } from '../router';
-import { MAX_NIGHTS, night } from '../../state/session';
+import { go, reset } from '../router';
+import { run } from '../../state/run';
 
 /**
  * The only screen where the game is played. Deliberately minimal:
  * one-line HUD, the house map, the hiding-spot strip, one hint line.
  */
 export function Night() {
+  const r = run.value;
+  if (!r) {
+    queueMicrotask(() => reset('caseSelect'));
+    return null;
+  }
   return (
     <div class="screen">
       <div class="hud">
-        <span>НОЧЬ {night.value}/{MAX_NIGHTS}</span>
+        <span>НОЧЬ {r.cs.night}/{r.cs.maxNights}</span>
         <div class="hud__timer"><div /></div>
         <Button small onClick={() => go('dossier', { fromNight: true })}>ДОСЬЕ</Button>
       </div>
