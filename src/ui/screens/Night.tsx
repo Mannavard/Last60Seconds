@@ -8,6 +8,7 @@ import { finished, flash, ghost, log, nightClues, playPurge, resetPurge, speed, 
 import { run } from '../../state/run';
 import { Button } from '../components/Button';
 import { HouseMap } from '../components/HouseMap';
+import { SoundToggle } from '../components/SoundToggle';
 import { SpotStrip } from '../components/SpotStrip';
 import { go, reset } from '../router';
 
@@ -74,6 +75,7 @@ export function Night() {
           <div style={{ width: `${ph === 'purge' ? 0 : (timeLeft.value / phaseTotal.value) * 100}%` }} />
         </div>
         <span class="hud__secs">{ph === 'purge' ? '' : Math.ceil(timeLeft.value)}</span>
+        <SoundToggle />
         <Button small disabled={ph === 'purge'} onClick={() => go('dossier', { fromNight: true })}>ДОСЬЕ</Button>
       </div>
 

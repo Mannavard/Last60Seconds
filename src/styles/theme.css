@@ -39,7 +39,8 @@ html, body {
 body { min-height: 100dvh; overflow-x: hidden; }
 #app { min-height: 100dvh; }
 
-button, a, [role='button'] { touch-action: manipulation; }
+button, a, [role='button'], .map, .spots { touch-action: manipulation; }
+button { -webkit-user-select: none; user-select: none; }
 
 .px { image-rendering: pixelated; image-rendering: crisp-edges; }
 

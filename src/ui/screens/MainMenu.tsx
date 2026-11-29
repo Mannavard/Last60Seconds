@@ -5,6 +5,7 @@ import { hasSave } from '../../core/progress';
 import { AGENCY, AGENCY_TAGLINE } from '../../data/story';
 import { progress, resetProgress } from '../../state/progress';
 import { Button } from '../components/Button';
+import { SoundToggle } from '../components/SoundToggle';
 import { go } from '../router';
 
 export function MainMenu() {
@@ -45,7 +46,7 @@ export function MainMenu() {
           <Button onClick={() => go('encyclopedia')}>ЭНЦИКЛОПЕДИЯ</Button>
           {!saved && <p class="note">Детективный хоррор на 60 секунд за ночь</p>}
         </nav>
-        <div class="menu-version">v0.1 · прототип</div>
+        <div class="menu-version">v0.1 · прототип · <SoundToggle /></div>
       </div>
     </div>
   );

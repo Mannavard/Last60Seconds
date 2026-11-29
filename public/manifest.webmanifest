@@ -1,0 +1,17 @@
+{
+  "name": "Последние 60 секунд",
+  "short_name": "60 секунд",
+  "description": "Детективный хоррор: прячься в доме жертвы, выживи и вычисли убийцу.",
+  "lang": "ru",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#0a0818",
+  "theme_color": "#0a0818",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

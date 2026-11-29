@@ -1,4 +1,10 @@
 import { render } from 'preact';
+import '@fontsource/press-start-2p/latin-400.css';
+import '@fontsource/press-start-2p/cyrillic-400.css';
+import '@fontsource/pixelify-sans/latin-400.css';
+import '@fontsource/pixelify-sans/cyrillic-400.css';
+import '@fontsource/pixelify-sans/latin-600.css';
+import '@fontsource/pixelify-sans/cyrillic-600.css';
 import { App } from './app';
 import './styles/theme.css';
 import './styles/components.css';
@@ -9,3 +15,12 @@ import './styles/dossier.css';
 import './styles/crt.css';
 
 render(<App />, document.getElementById('app')!);
+
+// Offline play + "add to home screen" (production builds only).
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {
+      /* offline mode is optional */
+    });
+  });
+}
