@@ -1,0 +1,23 @@
+/** All tunable numbers in one place. Change here, then run `npm test`. */
+export const BALANCE = {
+  spotsPerHouse: 10,
+  /** How many spots the killer clears each night. */
+  clearCount: 7,
+  /** Random per-spot weight, 0..noiseMax, so the same traits don't give the same order. */
+  noiseMax: 25,
+  senseBonus: 50,
+  phobiaPenalty: -100,
+  toolBonus: 30,
+  nearDoorBonus: 25,
+  nearDoorCount: 3,
+
+  maxNights: 5,
+  suspectCount: 8,
+  rumorsPerNight: 2,
+  /** Chance a rumour describes the real killer. */
+  rumorTruth: 0.75,
+  /** Evidence lands at this 0-based danger rank range (inclusive): risky but not certain death. */
+  evidenceRank: [4, 7] as const,
+
+  detour: { max: 2, chance: 0.35, playerBias: 0.55 },
+} as const;

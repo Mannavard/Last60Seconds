@@ -1,0 +1,140 @@
+import { describe, expect, it } from 'vitest';
+import { planPurge, randomKiller } from '../src/core/killer';
+import { applyDecoy, buildPurgeScript, createNight, hide, makeRumors, mostDangerous, resolveNight, type PurgeStep } from '../src/core/night';
+import { isWalkable } from '../src/core/path';
+import { Rng } from '../src/core/rng';
+import { BALANCE } from '../src/data/balance';
+import { LAYERS } from '../src/data/traits';
+
+const cases = Array.from({ length: 150 }, (_, i) => {
+  const rng = new Rng(1000 + i);
+  const killer = randomKiller(rng);
+  const night = createNight(rng, killer, { orientation: i % 2 ? 'portrait' : 'landscape' });
+  return { rng, killer, night };
+});
+
+describe('createNight', () => {
+  it('places evidence in the risky rank band', () => {
+    for (const { killer, night } of cases) {
+      const ranking = planPurge(night.spots, killer).ranking.map((r) => r.index);
+      const rank = ranking.indexOf(night.evidenceIndex);
+      expect(rank).toBeGreaterThanOrEqual(BALANCE.evidenceRank[0]);
+      expect(rank).toBeLessThanOrEqual(BALANCE.evidenceRank[1]);
+    }
+  });
+
+  it('starts with nobody hidden', () => {
+    for (const { night } of cases) expect(night.playerSpot).toBeNull();
+  });
+});
+
+describe('rumours', () => {
+  it('come from distinct layers and "sure" ones are always true', () => {
+    const rng = new Rng(7);
+    for (let i = 0; i < 200; i++) {
+      const killer = randomKiller(rng);
+      const rumors = makeRumors(rng, killer, 2, 1);
+      expect(rumors).toHaveLength(3);
+      expect(new Set(rumors.map((r) => r.layer)).size).toBe(3);
+      for (const r of rumors) {
+        expect(r.truthful).toBe(r.traitId === killer[r.layer]);
+        if (r.sure) expect(r.truthful).toBe(true);
+      }
+    }
+  });
+
+  it('are true roughly rumorTruth of the time', () => {
+    const rng = new Rng(8);
+    let truthful = 0;
+    const N = 4000;
+    for (let i = 0; i < N; i++) if (makeRumors(rng, randomKiller(rng), 1)[0].truthful) truthful++;
+    expect(truthful / N).toBeCloseTo(BALANCE.rumorTruth, 1);
+  });
+
+  it('never exceed the number of layers', () => {
+    expect(makeRumors(new Rng(1), randomKiller(new Rng(1)), 9)).toHaveLength(LAYERS.length);
+  });
+});
+
+describe('gadgets', () => {
+  it('decoy moves all noise to one spot', () => {
+    const { night } = cases[0];
+    applyDecoy(night, 4);
+    expect(night.spots.filter((s) => s.tags.has('noise')).map((s) => s.index)).toEqual([4]);
+    expect(night.spots[4].addedTags.has('noise')).toBe(true);
+  });
+
+  it('UV returns the top-ranked spots', () => {
+    for (const { killer, night } of cases.slice(0, 20)) {
+      const top = planPurge(night.spots, killer).ranking.slice(0, 2).map((r) => r.index);
+      expect(mostDangerous(night, killer)).toEqual(top);
+    }
+  });
+});
+
+describe('buildPurgeScript', () => {
+  it('walks step by step on walkable tiles, strikes from an adjacent tile, then leaves', () => {
+    for (const { rng, killer, night } of cases) {
+      hide(night, rng.int(0, 9));
+      const plan = planPurge(night.spots, killer);
+      const script = buildPurgeScript(rng, night, plan);
+
+      expect(script[0].kind).toBe('enter');
+      expect(script.at(-1)!.kind).toBe('leave');
+
+      let pos = night.house.entry;
+      const strikes: number[] = [];
+      for (const step of script as PurgeStep[]) {
+        if (step.kind === 'walk') {
+          for (const p of step.path) {
+            expect(Math.abs(p.x - pos.x) + Math.abs(p.y - pos.y)).toBe(1);
+            expect(isWalkable(night.house, p.x, p.y)).toBe(true);
+            pos = p;
+          }
+        }
+        if (step.kind === 'sniff') {
+          expect(plan.targets).not.toContain(step.spot);
+          expect(night.spots[step.spot].adj).toContainEqual(pos);
+        }
+        if (step.kind === 'strike') {
+          strikes.push(step.spot);
+          if (!step.throughWall) expect(night.spots[step.spot].adj).toContainEqual(pos);
+        }
+      }
+      expect(strikes).toEqual(plan.targets);
+      expect(pos).toEqual(night.house.entry);
+      expect(script.filter((s) => s.kind === 'sniff').length).toBeLessThanOrEqual(BALANCE.detour.max);
+    }
+  });
+});
+
+describe('resolveNight', () => {
+  it('dies on a target, survives elsewhere, evidence gives +1', () => {
+    for (const { killer, night } of cases) {
+      const plan = planPurge(night.spots, killer);
+      for (let i = 0; i < night.spots.length; i++) {
+        hide(night, i);
+        const o = resolveNight(night, plan);
+        if (plan.targets.includes(i)) {
+          expect(o).toMatchObject({ survived: false, clues: 0, killedAtOrder: plan.targets.indexOf(i) + 1 });
+        } else {
+          expect(o.survived).toBe(true);
+          expect(o.clues).toBe(i === night.evidenceIndex ? 2 : 1);
+        }
+      }
+    }
+  });
+
+  it('not hiding means death', () => {
+    const { killer, night } = cases[1];
+    night.playerSpot = null;
+    expect(resolveNight(night, planPurge(night.spots, killer))).toMatchObject({ survived: false, caughtInOpen: true });
+  });
+
+  it('there is always a way to survive (3 safe spots each night)', () => {
+    for (const { killer, night } of cases) {
+      const plan = planPurge(night.spots, killer);
+      expect(night.spots.length - plan.targets.length).toBe(BALANCE.spotsPerHouse - BALANCE.clearCount);
+    }
+  });
+});

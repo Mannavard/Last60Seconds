@@ -1,0 +1,169 @@
+import { BALANCE } from '../data/balance';
+import { LAYERS, TRAITS, traitIds, type Killer, type LayerId, type TraitDef } from '../data/traits';
+import type { TagId } from '../data/tags';
+import { generateHouse } from './house';
+import { planPurge, rankSpots, type PurgePlan } from './killer';
+import { findPath } from './path';
+import type { Rng } from './rng';
+import type { House, NightSpot, Orientation, Point } from './types';
+
+export interface Rumor {
+  layer: LayerId;
+  traitId: string;
+  text: string;
+  /** Hidden from the player: does it describe the real killer? */
+  truthful: boolean;
+  /** Shown as certain (e.g. from a perk). Always truthful. */
+  sure: boolean;
+}
+
+export interface NightState {
+  house: House;
+  spots: NightSpot[];
+  evidenceIndex: number;
+  rumors: Rumor[];
+  playerSpot: number | null;
+}
+
+export interface NightOptions {
+  orientation?: Orientation;
+  rumorCount?: number;
+  sureRumors?: number;
+}
+
+export function createNight(rng: Rng, killer: Killer, opts: NightOptions = {}): NightState {
+  const house = generateHouse(rng.fork('house'), opts.orientation ?? 'landscape');
+  const r = rng.fork('night');
+  const spots: NightSpot[] = house.spots.map((s) => ({
+    ...s,
+    tags: new Set<TagId>(s.template.tags),
+    addedTags: new Set<TagId>(),
+    noise: r.int(0, BALANCE.noiseMax),
+  }));
+  const ranking = rankSpots(spots, killer);
+  const [lo, hi] = BALANCE.evidenceRank;
+  const evidenceIndex = ranking[r.int(lo, hi)].index;
+  const rumors = makeRumors(r, killer, opts.rumorCount ?? BALANCE.rumorsPerNight, opts.sureRumors ?? 0);
+  return { house, spots, evidenceIndex, rumors, playerSpot: null };
+}
+
+/** Rumours from different layers; each is true with `rumorTruth` chance, "sure" ones always true. */
+export function makeRumors(rng: Rng, killer: Killer, count: number, sure = 0): Rumor[] {
+  const layers = rng.shuffle(LAYERS);
+  const out: Rumor[] = [];
+  for (let i = 0; i < Math.min(count + sure, layers.length); i++) {
+    const layer = layers[i];
+    const isSure = i >= count;
+    const truthful = isSure || rng.chance(BALANCE.rumorTruth);
+    const ids = traitIds(layer) as string[];
+    const real = killer[layer] as string;
+    const traitId = truthful ? real : rng.pick(ids.filter((id) => id !== real));
+    const def = (TRAITS[layer] as Record<string, TraitDef>)[traitId];
+    out.push({ layer, traitId, text: rng.pick(def.rumors), truthful, sure: isSure });
+  }
+  return out;
+}
+
+export function hide(night: NightState, spotIndex: number): void {
+  if (spotIndex < 0 || spotIndex >= night.spots.length) throw new Error(`hide: bad spot ${spotIndex}`);
+  night.playerSpot = spotIndex;
+}
+
+/** Decoy gadget: all [noise] moves to one spot. */
+export function applyDecoy(night: NightState, spotIndex: number): void {
+  for (const s of night.spots) {
+    s.tags.delete('noise');
+    s.addedTags.delete('noise');
+  }
+  night.spots[spotIndex].tags.add('noise');
+  night.spots[spotIndex].addedTags.add('noise');
+}
+
+/** UV gadget: the `n` most dangerous spots right now. */
+export function mostDangerous(night: NightState, killer: Killer, n = 2): number[] {
+  return rankSpots(night.spots, killer).slice(0, n).map((r) => r.index);
+}
+
+/* ---------- Purge script: what the animation plays ---------- */
+
+export type PurgeStep =
+  | { kind: 'enter'; at: Point }
+  | { kind: 'walk'; path: Point[]; toward: number | 'exit' }
+  | { kind: 'sniff'; spot: number }
+  | { kind: 'strike'; spot: number; order: number; throughWall: boolean }
+  | { kind: 'leave' };
+
+/**
+ * Turns a plan into concrete movement: walks between spots, fake-out stops ("sniff")
+ * at spots he won't clear (biased toward the player's spot for suspense), strikes, exit.
+ */
+export function buildPurgeScript(rng: Rng, night: NightState, plan: PurgePlan): PurgeStep[] {
+  const { house, spots } = night;
+  const steps: PurgeStep[] = [{ kind: 'enter', at: house.entry }];
+  let pos: Point = house.entry;
+  const visited = new Set<number>();
+  let detours = 0;
+
+  const walkTo = (goals: Point[], toward: number | 'exit') => {
+    const path = findPath(house, pos, goals);
+    if (path === null) throw new Error(`buildPurgeScript: unreachable ${String(toward)}`);
+    if (path.length) {
+      steps.push({ kind: 'walk', path, toward });
+      pos = path[path.length - 1];
+    }
+  };
+
+  plan.targets.forEach((t, k) => {
+    const throughWall = t === plan.throughWall;
+    if (!throughWall) {
+      const { max, chance, playerBias } = BALANCE.detour;
+      if (detours < max && rng.chance(chance)) {
+        const cand = spots.map((s) => s.index).filter((i) => !plan.targets.includes(i) && !visited.has(i));
+        if (cand.length) {
+          const player = night.playerSpot;
+          const d = player !== null && cand.includes(player) && rng.chance(playerBias) ? player : rng.pick(cand);
+          visited.add(d);
+          detours++;
+          walkTo(spots[d].adj, d);
+          steps.push({ kind: 'sniff', spot: d });
+        }
+      }
+      walkTo(spots[t].adj, t);
+    }
+    steps.push({ kind: 'strike', spot: t, order: k + 1, throughWall });
+  });
+
+  walkTo([house.entry], 'exit');
+  steps.push({ kind: 'leave' });
+  return steps;
+}
+
+/* ---------- Outcome ---------- */
+
+export interface NightOutcome {
+  survived: boolean;
+  /** Didn't pick a spot before he came in. */
+  caughtInOpen: boolean;
+  /** 1-based strike order that killed the player, if any. */
+  killedAtOrder: number | null;
+  foundEvidence: boolean;
+  /** Clues earned: 1 for surviving, +1 for surviving on the evidence. */
+  clues: number;
+}
+
+export function resolveNight(night: NightState, plan: PurgePlan): NightOutcome {
+  const p = night.playerSpot;
+  if (p === null) return { survived: false, caughtInOpen: true, killedAtOrder: null, foundEvidence: false, clues: 0 };
+  const at = plan.targets.indexOf(p);
+  if (at >= 0) return { survived: false, caughtInOpen: false, killedAtOrder: at + 1, foundEvidence: false, clues: 0 };
+  const foundEvidence = p === night.evidenceIndex;
+  return { survived: true, caughtInOpen: false, killedAtOrder: null, foundEvidence, clues: 1 + (foundEvidence ? 1 : 0) };
+}
+
+/** Convenience: plan + script + outcome for the current hiding choice. */
+export function runPurge(rng: Rng, night: NightState, killer: Killer) {
+  const plan = planPurge(night.spots, killer);
+  const script = buildPurgeScript(rng, night, plan);
+  const outcome = resolveNight(night, plan);
+  return { plan, script, outcome };
+}
