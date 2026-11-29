@@ -1,0 +1,53 @@
+/* Dossier, verdict, newspaper, modal */
+.dossier__nights { font-family: var(--font-head); font-size: 10px; color: var(--dim); white-space: nowrap; }
+.dossier__known ul { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 16px; }
+.dossier__known li.known b { color: var(--ok); font-weight: 600; }
+.dossier__rumors { margin-top: 10px; font-size: 15px; }
+.dossier__rumors summary { cursor: pointer; color: var(--violet); }
+.dossier__rumors ul { list-style: none; padding: 0; margin: 6px 0 0; display: flex; flex-direction: column; gap: 3px; color: #cfc4f5; }
+.dossier__board h3 { margin-bottom: 2px; }
+.dossier__help { margin: 0 0 8px; font-size: 14px; }
+.dossier__prompt { color: var(--red); align-self: center; font-size: 15px; }
+
+.suspects { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 6px; }
+.suspect {
+  position: relative;
+  display: flex;
+  gap: 6px;
+  padding: 6px;
+  border: 2px solid var(--line);
+  background: var(--panel);
+  color: var(--fg);
+  font-family: var(--font-text);
+  text-align: left;
+  cursor: pointer;
+}
+.suspect:hover { border-color: var(--fg); }
+.suspect__face { width: 32px; height: 32px; flex-shrink: 0; }
+.suspect__info { display: flex; flex-direction: column; min-width: 0; }
+.suspect__name { font-size: 15px; font-weight: 600; line-height: 1.1; }
+.suspect__job { font-size: 12px; color: var(--dim); margin-bottom: 3px; }
+.suspect__trait { font-size: 13px; line-height: 1.25; color: #cbc6dd; }
+.suspect__trait.ok { color: var(--ok); }
+.suspect__trait.bad { color: var(--red); text-decoration: line-through; }
+.suspect--struck { opacity: 0.32; }
+.suspect--struck::after { content: ''; position: absolute; left: 6px; right: 6px; top: 50%; border-top: 3px solid var(--red); }
+.dossier__board--arrest .suspect:not(.suspect--struck) { border-color: var(--red); animation: blink 1s steps(2) infinite; }
+
+.modal { position: fixed; inset: 0; z-index: 800; background: rgba(4, 3, 16, 0.8); display: flex; align-items: center; justify-content: center; padding: var(--gutter); }
+.modal__box { width: min(520px, 100%); background: var(--bg); border: 4px solid var(--fg); box-shadow: 8px 8px 0 var(--red-dark); padding: 18px; }
+.modal__box p { font-size: 17px; }
+.modal__actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+
+.verdict__big { font-size: 22px; }
+.verdict__reward b { color: var(--ok); font-family: var(--font-head); font-size: 14px; }
+.verdict__reward p { margin: 4px 0; }
+.verdict__unlock { color: var(--cyan); font-size: 18px; }
+.verdict__over { border-color: var(--red); }
+
+.paper { background: #e6dfcc; color: #15121c; border: 4px solid #15121c; box-shadow: 8px 8px 0 #000; padding: 18px; max-width: 620px; text-align: left; transform: rotate(-0.6deg); }
+.paper__mast { text-align: center; border-bottom: 4px double #15121c; padding-bottom: 8px; margin-bottom: 6px; font-family: var(--font-head); font-size: 15px; }
+.paper__date { text-align: center; font-size: 13px; margin-bottom: 12px; }
+.paper__head { color: #8a0f24; font-size: 13px; text-align: center; line-height: 1.6; margin-bottom: 10px; }
+.paper p { font-size: 17px; }
+.paper__stars { color: #8a0f24; font-size: 20px; letter-spacing: 2px; }
