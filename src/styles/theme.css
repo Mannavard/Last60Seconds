@@ -16,7 +16,7 @@
   --violet: #b9a2ff;
 
   --font-head: 'Press Start 2P', monospace;
-  --font-text: 'Pixelify Sans', 'Courier New', monospace;
+  --font-text: 'IBM Plex Mono', 'Courier New', monospace;
 
   --gutter: 16px;
   --safe-top: env(safe-area-inset-top, 0px);

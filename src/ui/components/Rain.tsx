@@ -6,7 +6,8 @@ import { useEffect, useRef } from 'preact/hooks';
  * land. Drawn on a low-resolution canvas scaled up crisp, so it sits in the art's pixel grid.
  */
 const SCALE = 3; // one rain pixel = 3 screen pixels, like the art
-const WIND = 0.16; // horizontal drift per pixel fallen
+/** Horizontal drift per pixel fallen: the painted rain in the art falls down-left, about 1 in 6. */
+const WIND = -0.17;
 
 interface Drop {
   x: number;
@@ -50,7 +51,7 @@ export function Rain({ density = 1 }: { density?: number }) {
       const layer = r < LAYERS[0].share ? 0 : r < LAYERS[0].share + LAYERS[1].share ? 1 : 2;
       const L = LAYERS[layer];
       return {
-        x: rand(-h * WIND, w),
+        x: rand(0, w - h * WIND),
         y: rand(-h, 0),
         speed: rand(L.speed[0], L.speed[1]),
         len: rand(L.len[0], L.len[1]),

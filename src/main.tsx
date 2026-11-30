@@ -1,10 +1,10 @@
 import { render } from 'preact';
 import '@fontsource/press-start-2p/latin-400.css';
 import '@fontsource/press-start-2p/cyrillic-400.css';
-import '@fontsource/pixelify-sans/latin-400.css';
-import '@fontsource/pixelify-sans/cyrillic-400.css';
-import '@fontsource/pixelify-sans/latin-600.css';
-import '@fontsource/pixelify-sans/cyrillic-600.css';
+import '@fontsource/ibm-plex-mono/latin-400.css';
+import '@fontsource/ibm-plex-mono/cyrillic-400.css';
+import '@fontsource/ibm-plex-mono/latin-600.css';
+import '@fontsource/ibm-plex-mono/cyrillic-600.css';
 import { App } from './app';
 import { initMusic } from './state/music';
 import './styles/theme.css';
