@@ -7,6 +7,7 @@ import { nightRng } from '../core/run';
 import type { Orientation } from '../core/types';
 import { BALANCE } from '../data/balance';
 import { nightMods, type NightMods } from '../core/mods';
+import { seenFrom, visibleRooms } from '../core/observe';
 import { progress } from './progress';
 import { recordRumor, run } from './run';
 
@@ -233,7 +234,11 @@ export function endHide(): void {
   }
   phase.value = 'purge';
   timeLeft.value = 0;
-  purge.value = runPurge(nightRng(r).fork('purge'), n, r.cs.killer);
+  const result = runPurge(nightRng(r).fork('purge'), n, r.cs.killer);
+  // Experiment: from inside a spot you only see your own room (and next door, from an open spot).
+  const view = limitedViewRooms();
+  if (view && result.outcome.survived) result.observations = seenFrom(result.observations, n.spots, view);
+  purge.value = result;
 }
 
 /**
@@ -252,6 +257,13 @@ export function doAction(kind: ReconAction): void {
   night.value = { ...n };
   sfx.step(0.6);
   say(`${RECON_ACTIONS[kind].done}${lost ? ' Из-за шума ты что-то пропустил за дверью.' : ''}`);
+}
+
+/** Rooms the hidden player can see, or null when the experiment is off / nobody is hidden. */
+export function limitedViewRooms(): Set<number> | null {
+  const n = night.value;
+  if (!progress.value.limitedView || !n || n.playerSpot === null) return null;
+  return visibleRooms(n.house, n.spots[n.playerSpot]);
 }
 
 /** UV lamp: lights up traces in the room where the evidence is. */

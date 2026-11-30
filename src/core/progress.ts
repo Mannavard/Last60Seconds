@@ -26,6 +26,8 @@ export interface Progress {
   maxThreat: number;
   /** Case of the day: date id → fewest nights it took. */
   daily: Record<string, number>;
+  /** Experiment: during the purge you only see what's visible from your spot. */
+  limitedView: boolean;
 }
 
 export interface KeyValueStore {
@@ -40,7 +42,7 @@ export const MAX_STARS = 3;
 export function defaultProgress(): Progress {
   return {
     version: 1, unlockedCase: 1, solvedCases: [], stars: MAX_STARS, budget: 0, seenTraits: [], introSeen: false,
-    gadgets: ['uv'], loadout: ['uv'], perks: [], perkOffer: [], copycats: 0, threat: 0, maxThreat: 0, daily: {},
+    gadgets: ['uv'], loadout: ['uv'], perks: [], perkOffer: [], copycats: 0, threat: 0, maxThreat: 0, daily: {}, limitedView: false,
   };
 }
 

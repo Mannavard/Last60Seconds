@@ -191,3 +191,5 @@
 }
 @keyframes doorflicker { 50% { opacity: 0.55; } }
 .night__tools { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 14px; }
+.fog { position: absolute; z-index: 5; background: #030210; pointer-events: none; }
+.pin--unseen { visibility: hidden; }

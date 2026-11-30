@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { ROOM_NAMES } from '../../data/rooms';
 import { renderHouse } from '../../render/mapRenderer';
 import { spriteUrl } from '../../render/sprites';
-import { bubble, choose, chosen, hovered, night, phase, purge, searchTick, searching, timeLeft, uvRoom } from '../../state/night';
+import { bubble, choose, chosen, hovered, limitedViewRooms, night, phase, purge, searchTick, searching, timeLeft, uvRoom } from '../../state/night';
 import { finished, ghost, hunter, hunterMark, sniffing, speed, struck, targeting, trail } from '../../state/purgePlayer';
 
 const pct = (v: number, of: number) => `${(v / of) * 100}%`;
@@ -59,6 +59,11 @@ export function HouseMap() {
       : { opacity: 0 };
   // Light under the front door in the last seconds before he comes in.
   const doorLight = phase.value === 'hide' && timeLeft.value <= 3.5;
+  // Experiment: hidden and alive, you only see the rooms visible from your spot.
+  const view = useMemo(() => (inPurge ? limitedViewRooms() : null), [inPurge, n, n.playerSpot]);
+  const blind = Boolean(view && !ghost.value && !done);
+  const hunterRoom = h ? house.roomOf[h.y]?.[h.x] ?? -1 : -1;
+  const hunterSeen = !blind || hunterRoom < 0 || view!.has(hunterRoom);
 
   return (
     <div
@@ -73,7 +78,10 @@ export function HouseMap() {
         ))}
       </div>
       <div class="map__dark" style={dark} aria-hidden="true" />
-      {inPurge && h && !done && (
+      {blind && house.rooms.filter((rm) => !view!.has(rm.id)).map((rm) => (
+        <span key={rm.id} class="fog" style={{ left: pct(rm.x - 0.5, house.w), top: pct(rm.y - 0.5, house.h), width: pct(rm.w + 1, house.w), height: pct(rm.h + 1, house.h) }} aria-hidden="true" />
+      ))}
+      {inPurge && h && !done && hunterSeen && (
         <div
           class="beam"
           style={{ left: pct(h.x + 0.5, house.w), top: pct(h.y + 0.5, house.h), width: `${tile * 6}px`, height: `${tile * 4}px`, transform: `translateY(-50%) rotate(${facing.current}deg)` }}
@@ -101,6 +109,7 @@ export function HouseMap() {
           if (chosen.value === s.index) cls.push('pin--me');
           if (hovered.value === s.index) cls.push('pin--hl');
           if (uvRoom.value === s.roomId) cls.push('pin--uv');
+          if (blind && !view!.has(s.roomId)) cls.push('pin--unseen');
           void searchTick.value;
           const empty = n.searched.includes(s.index) && s.index !== n.evidenceIndex;
           const showEvidence = s.index === n.evidenceIndex && (n.foundEvidence || done);
@@ -135,7 +144,7 @@ export function HouseMap() {
           );
         })}
 
-        {inPurge && h && (
+        {inPurge && h && hunterSeen && (
           <div
             class={`hunter${hunterMark.value === '!' ? ' hunter--strike' : ''}`}
             style={{ left: pct(h.x - 0.2, house.w), top: pct(h.y - 0.9, house.h), width: pct(1.4, house.w) }}

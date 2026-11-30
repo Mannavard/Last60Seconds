@@ -142,3 +142,26 @@ describe('observe', () => {
     expect(accuracy(1).whole).toBeLessThan(0.25);
   });
 });
+
+describe('limited view (experiment)', () => {
+  it('sees its own room, more from an open spot, and keeps only what was visible', async () => {
+    const { visibleRooms, seenFrom } = await import('../src/core/observe');
+    let wider = 0;
+    for (let i = 0; i < 100; i++) {
+      const { nights } = nightsFor(12000 + i, 1);
+      const { night, obs } = nights[0];
+      for (const s of night.spots) {
+        const rooms = visibleRooms(night.house, s);
+        expect(rooms.has(s.roomId)).toBe(true);
+        if (!s.tags.has('open')) expect(rooms.size).toBe(1);
+        else if (rooms.size > 1) wider++;
+        const kept = seenFrom(obs, night.spots, rooms);
+        for (const o of kept) {
+          if (o.spot) expect(rooms.has(night.spots[o.spot.num - 1].roomId)).toBe(true);
+          for (const x of o.spots ?? []) expect(rooms.has(night.spots[x.num - 1].roomId)).toBe(true);
+        }
+      }
+    }
+    expect(wider).toBeGreaterThan(50);
+  });
+});

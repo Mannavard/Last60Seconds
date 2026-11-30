@@ -3,7 +3,7 @@ import { TAG_NAMES, type TagId } from '../data/tags';
 import { TRAITS, type Killer, type PatternId, type TraitDef } from '../data/traits';
 import type { PurgePlan } from './killer';
 import type { Rng } from './rng';
-import type { NightSpot } from './types';
+import { TILE, type House, type NightSpot } from './types';
 
 /**
  * What the player SAW during the purge. Always true, never names a trait:
@@ -21,7 +21,9 @@ export type ObservationKind =
   /** How he moved through the house. */
   | 'pattern'
   /** The spots he left alone — what did NOT interest him. */
-  | 'untouched';
+  | 'untouched'
+  /** Hidden too deep to see anything (limited-view experiment). */
+  | 'blind';
 
 export interface SeenSpot {
   /** Player-facing number (1-based). */
@@ -159,4 +161,43 @@ export function observe(rng: Rng, spots: readonly NightSpot[], killer: Killer, p
   }
 
   return out.slice(0, count);
+}
+
+/* ---------- Experiment: you only see what is visible from your hiding spot ---------- */
+
+/**
+ * Rooms visible from a spot: always its own room; from an open spot (curtain, coats,
+ * window…) also the rooms right behind its room's doors.
+ */
+export function visibleRooms(house: House, spot: NightSpot): Set<number> {
+  const rooms = new Set([spot.roomId]);
+  if (!spot.tags.has('open')) return rooms;
+  for (let y = 0; y < house.h; y++) {
+    for (let x = 0; x < house.w; x++) {
+      if (house.tiles[y][x] !== TILE.DOOR) continue;
+      const sides = [house.roomOf[y - 1]?.[x], house.roomOf[y + 1]?.[x], house.roomOf[y]?.[x - 1], house.roomOf[y]?.[x + 1]].filter(
+        (r): r is number => r !== undefined && r >= 0,
+      );
+      if (sides.includes(spot.roomId)) for (const r of sides) rooms.add(r);
+    }
+  }
+  return rooms;
+}
+
+/** Keep only what could be seen from the spot; habits and fearlessness are heard or sensed anyway. */
+export function seenFrom(obs: readonly Observation[], spots: readonly NightSpot[], rooms: Set<number>): Observation[] {
+  const visible = (num: number) => rooms.has(spots[num - 1].roomId);
+  const out: Observation[] = [];
+  for (const o of obs) {
+    if (o.spot && !visible(o.spot.num)) continue;
+    if (o.kind === 'untouched') {
+      const left = o.spots!.filter((x) => visible(x.num));
+      if (!left.length) continue;
+      out.push({ ...o, spots: left, text: `Из укрытия видел: не тронул ${left.map((x) => `№${x.num} «${x.name}»`).join(', ')}.` });
+      continue;
+    }
+    out.push(o);
+  }
+  if (!out.some((o) => o.spot)) out.push({ kind: 'blind', text: 'Из укрытия почти ничего не было видно — только шаги и удары.' });
+  return out;
 }

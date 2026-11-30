@@ -3,7 +3,7 @@ import { sfx } from '../audio/sfx';
 import type { Clue } from '../core/caseGen';
 import type { Observation } from '../core/observe';
 import type { Point } from '../core/types';
-import { night, purge } from './night';
+import { limitedViewRooms, night, purge } from './night';
 import { awardClues, recordDeath, recordObservations, run } from './run';
 
 /**
@@ -70,6 +70,9 @@ export async function playPurge(): Promise<void> {
   resetPurge();
   const my = token;
   const lame = r.cs.killer.phobia === 'lame';
+  // Experiment: what you can't see from your spot, you only hear.
+  const view = limitedViewRooms();
+  const seen = (spot: number) => !view || ghost.value || view.has(n.spots[spot].roomId);
   const me = n.playerSpot !== null ? n.spots[n.playerSpot] : null;
 
   if (p.outcome.caughtInOpen) {
@@ -129,7 +132,7 @@ export async function playPurge(): Promise<void> {
         holding = false;
         sniffing.value = null;
         hunterMark.value = '';
-        say(mine ? `Он стоял прямо у твоего укрытия… и ушёл.` : `Он постоял у ${step.spot + 1}… и пошёл дальше.`);
+        say(mine ? `Он стоял прямо у твоего укрытия… и ушёл.` : seen(step.spot) ? `Он постоял у ${step.spot + 1}… и пошёл дальше.` : 'Шаги стихли где-то в доме… и снова пошли.');
         break;
       }
       case 'strike': {
@@ -142,7 +145,8 @@ export async function playPurge(): Promise<void> {
         targeting.value = null;
         hunterMark.value = '';
         bloody = true;
-        if (step.throughWall) say(`Удар сквозь стену — укрытие ${step.spot + 1}!`);
+        if (!seen(step.spot)) say('Удар где-то в доме.');
+        else if (step.throughWall) say(`Удар сквозь стену — укрытие ${step.spot + 1}!`);
         if (step.spot === n.playerSpot && !ghost.value) {
           ghost.value = true;
           flash.value++;

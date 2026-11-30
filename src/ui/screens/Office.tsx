@@ -55,6 +55,16 @@ export function Office() {
       </section>
 
       <section class="panel office__section">
+        <h3>ЭКСПЕРИМЕНТ: ОБЗОР ИЗ УКРЫТИЯ</h3>
+        <p class="dim">
+          Из укрытия видно только свою комнату (из открытого — ещё соседние). Остальное — темнота и звук. Наблюдения — только о том, что видел.
+        </p>
+        <Button small selected={p.limitedView} onClick={() => updateProgress((x) => (x.limitedView = !x.limitedView))}>
+          {p.limitedView ? 'ВКЛЮЧЁН ✓' : 'ВЫКЛЮЧЕН'}
+        </Button>
+      </section>
+
+      <section class="panel office__section">
         <h3>РЕПУТАЦИЯ</h3>
         <p class="dim">Ошибся с арестом или упустил убийцу — минус звезда. Раскрыл дело и ни разу не погиб в трансе — звезда возвращается.</p>
       </section>
