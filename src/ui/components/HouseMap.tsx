@@ -35,7 +35,6 @@ export function HouseMap() {
   const inPurge = phase.value === 'purge' && purge.value !== null;
   const hits = inPurge ? struck.value : [];
   const done = inPurge && finished.value;
-  const showWeights = done && ghost.value;
   const pickable = phase.value === 'hide';
   const rumor = bubble.value;
   const h = hunter.value;
@@ -80,7 +79,6 @@ export function HouseMap() {
           else if (done) cls.push('pin--safe');
           if (sniffing.value === s.index) cls.push('pin--sniff');
           if (targeting.value === s.index) cls.push('pin--target');
-          const weight = purge.value?.plan.ranking.find((x) => x.index === s.index)?.weight;
           return (
             <button
               key={s.index}
@@ -98,7 +96,7 @@ export function HouseMap() {
                 {order >= 0 ? <em>✕</em> : ''}
               </span>
               {s.index === n.evidenceIndex && <span class="pin__flag" title="Улика">✉</span>}
-              {showWeights && weight !== undefined && <span class="pin__weight">{weight}</span>}
+              {done && order >= 0 && <span class="pin__order" title={`Проверил ${order + 1}-м`}>{order + 1}-й</span>}
             </button>
           );
         })}

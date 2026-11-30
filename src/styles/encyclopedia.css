@@ -19,9 +19,6 @@
 .rule { border-left: 4px solid var(--cyan); background: var(--panel); padding: 10px 12px; }
 .rule b { color: var(--cyan); font-weight: 600; }
 .rule p { margin: 4px 0 0; }
-.weights { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin-top: 6px; }
-.weights .plus { color: var(--ok); font-family: var(--font-head); font-size: 10px; }
-.weights .minus { color: var(--red); font-family: var(--font-head); font-size: 10px; }
 
 .ency-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
 .ency-card { display: flex; gap: 10px; align-items: flex-start; border: 2px solid var(--line); background: var(--panel); padding: 8px; }

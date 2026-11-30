@@ -128,9 +128,9 @@
 @keyframes shake { 0% { transform: translate(-2px, 1px); } 100% { transform: translate(2px, -1px); } }
 .pin--sniff .pin__num::after { content: ' ?'; color: var(--warn); }
 .pin--target::after { border-color: var(--red); animation: blink 0.15s steps(2) infinite; }
-.pin__weight { position: absolute; left: 100%; top: -2px; margin-left: 2px; font-family: var(--font-head); font-size: clamp(7px, 1vw, 10px); color: #9ad; text-shadow: 1px 1px 0 #000; white-space: nowrap; z-index: 3; }
-.spot__weight { font-size: 12px; color: #9ad; }
-.spot__weight b { font-family: var(--font-head); font-size: 10px; color: #cfe; }
+.pin__order { position: absolute; left: 100%; top: -2px; margin-left: 2px; font-family: var(--font-head); font-size: clamp(7px, 1vw, 10px); color: #f88; text-shadow: 1px 1px 0 #000; white-space: nowrap; z-index: 3; }
+.spot__order { font-size: 12px; color: var(--red); }
+.spot__order--safe { color: var(--ok); }
 
 .flash { position: fixed; inset: 0; background: var(--red); opacity: 0; pointer-events: none; z-index: 900; transition: opacity 0.6s; }
 .flash--on { opacity: 0.6; transition: none; }

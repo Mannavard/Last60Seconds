@@ -62,7 +62,7 @@ export function Night() {
   else if (ph === 'hide') hint = chosenSpot
     ? <>Ты в укрытии <b>{chosenSpot.index + 1} · {chosenSpot.template.name}</b>. Можно передумать.</>
     : <>Шаги на лестнице. <b>Выбери укрытие</b> — тап по мебели или карточке.</>;
-  else if (ghost.value) hint = <>Ты погиб. Смотри, <b>как он выбирает</b> — в конце откроются веса.</>;
+  else if (ghost.value) hint = <>Ты погиб. Смотри, <b>куда он идёт</b> — и что обходит стороной.</>;
   else hint = chosenSpot ? <>Ты в укрытии <b>{chosenSpot.index + 1}</b>. Не дыши.</> : null;
 
   return (
@@ -131,7 +131,7 @@ function NightResult() {
     ? 'Ты не успел спрятаться — он увидел тебя первым.'
     : o.survived
       ? `Он прошёл мимо.${o.foundEvidence ? ' В укрытии лежала улика ✉ — ещё одна примета.' : ''}`
-      : `Он нашёл тебя ${o.killedAtOrder}-м по счёту. Примет нет — но ниже видно, как он считал веса укрытий.`;
+      : `Он нашёл тебя ${o.killedAtOrder}-м по счёту. Примет нет. Но ты видел, куда он шёл первым — и куда не заглянул.`;
 
   return (
     <div class={`night-result panel${o.survived ? '' : ' night-result--dead'}`}>
