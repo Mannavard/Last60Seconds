@@ -22,6 +22,11 @@ export const BALANCE = {
   rumorsPerNight: 2,
   /** Chance a rumour describes the real killer. */
   rumorTruth: 0.75,
+  /** Observations after surviving the purge / after being killed in a spot (caught in the open: none). */
+  observationsAlive: 5,
+  observationsDead: 1,
+  /** Chance a survivor notices his habit tonight. */
+  habitObservationChance: 0.6,
   /** Evidence lands at this 0-based danger rank range (inclusive): risky but not certain death. */
   evidenceRank: [4, 7] as const,
 

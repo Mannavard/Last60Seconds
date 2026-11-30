@@ -3,6 +3,7 @@ import { LAYERS, TRAITS, traitIds, type Killer, type LayerId, type TraitDef } fr
 import type { TagId } from '../data/tags';
 import { generateHouse } from './house';
 import { planPurge, rankSpots, type PurgePlan } from './killer';
+import { observe } from './observe';
 import { findPath } from './path';
 import type { Rng } from './rng';
 import type { House, NightSpot, Orientation, Point } from './types';
@@ -147,23 +148,28 @@ export interface NightOutcome {
   /** 1-based strike order that killed the player, if any. */
   killedAtOrder: number | null;
   foundEvidence: boolean;
-  /** Clues earned: 1 for surviving, +1 for surviving on the evidence. */
+  /** Confirmed traits earned: only the evidence ✉ gives a hard fact. */
   clues: number;
+  /** How many observations the player keeps: the whole purge if alive, his first move if killed in a spot. */
+  seen: number;
 }
 
 export function resolveNight(night: NightState, plan: PurgePlan): NightOutcome {
   const p = night.playerSpot;
-  if (p === null) return { survived: false, caughtInOpen: true, killedAtOrder: null, foundEvidence: false, clues: 0 };
+  if (p === null) return { survived: false, caughtInOpen: true, killedAtOrder: null, foundEvidence: false, clues: 0, seen: 0 };
   const at = plan.targets.indexOf(p);
-  if (at >= 0) return { survived: false, caughtInOpen: false, killedAtOrder: at + 1, foundEvidence: false, clues: 0 };
+  if (at >= 0) {
+    return { survived: false, caughtInOpen: false, killedAtOrder: at + 1, foundEvidence: false, clues: 0, seen: BALANCE.observationsDead };
+  }
   const foundEvidence = p === night.evidenceIndex;
-  return { survived: true, caughtInOpen: false, killedAtOrder: null, foundEvidence, clues: 1 + (foundEvidence ? 1 : 0) };
+  return { survived: true, caughtInOpen: false, killedAtOrder: null, foundEvidence, clues: foundEvidence ? 1 : 0, seen: BALANCE.observationsAlive };
 }
 
-/** Convenience: plan + script + outcome for the current hiding choice. */
+/** Convenience: plan + script + outcome + what the player saw, for the current hiding choice. */
 export function runPurge(rng: Rng, night: NightState, killer: Killer) {
   const plan = planPurge(night.spots, killer);
   const script = buildPurgeScript(rng, night, plan);
   const outcome = resolveNight(night, plan);
-  return { plan, script, outcome };
+  const observations = observe(rng.fork('observe'), night.spots, killer, plan, outcome.seen);
+  return { plan, script, outcome, observations };
 }

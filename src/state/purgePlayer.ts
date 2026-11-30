@@ -1,9 +1,10 @@
 import { signal } from '@preact/signals';
 import { sfx } from '../audio/sfx';
 import type { Clue } from '../core/caseGen';
+import type { Observation } from '../core/observe';
 import type { Point } from '../core/types';
 import { night, purge } from './night';
-import { awardClues, run } from './run';
+import { awardClues, recordObservations, run } from './run';
 
 /**
  * Plays the purge script produced by core: the killer walks tile by tile,
@@ -22,6 +23,7 @@ export const speed = signal(1);
 export const flash = signal(0);
 export const log = signal<string[]>([]);
 export const nightClues = signal<Clue[]>([]);
+export const nightSeen = signal<Observation[]>([]);
 
 let token = 0;
 
@@ -53,6 +55,7 @@ export function resetPurge(): void {
   speed.value = 1;
   log.value = [];
   nightClues.value = [];
+  nightSeen.value = [];
 }
 
 export function toggleSpeed(): void {
@@ -153,9 +156,11 @@ export async function playPurge(): Promise<void> {
   beating = false;
   if (!(await wait(700, my))) return;
 
+  recordObservations(p.observations);
+  nightSeen.value = p.observations;
   const clues = awardClues(p.outcome.clues);
   nightClues.value = clues;
-  if (clues.length) sfx.good();
+  if (p.outcome.survived) sfx.good();
   else sfx.sting();
   finished.value = true;
 }

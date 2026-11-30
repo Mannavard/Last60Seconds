@@ -1,10 +1,12 @@
 import { signal } from '@preact/signals';
-import { revealClues, toggleStruck, type Clue } from '../core/caseGen';
+import { revealClues, toggleGuess, toggleStruck, type Clue } from '../core/caseGen';
 import type { Rumor } from '../core/night';
+import type { Observation } from '../core/observe';
 import { markTraitSeen } from '../core/progress';
 import { advanceNight, createRun, nightRng, type Run } from '../core/run';
 import { settleCase, type Verdict } from '../core/verdict';
 import { caseById } from '../data/cases';
+import { LAYERS, type LayerId } from '../data/traits';
 import { updateProgress } from './progress';
 
 /** The case being played right now (null outside a case). */
@@ -37,7 +39,23 @@ export function recordRumor(r: Rumor): void {
   };
 }
 
-/** Turn earned clues into confirmed traits for this case and the encyclopedia. */
+/** Keep what the player saw tonight for the dossier. */
+export function recordObservations(obs: readonly Observation[]): void {
+  const cur = run.value;
+  if (!cur || !obs.length) return;
+  run.value = { ...cur, observations: [...cur.observations, ...obs.map((o) => ({ ...o, night: cur.cs.night }))] };
+}
+
+/** The player's guess for a layer (tap again to clear). */
+export function setGuess(layer: LayerId, traitId: string): void {
+  const cur = run.value;
+  if (!cur) return;
+  const cs = structuredClone(cur.cs);
+  toggleGuess(cs, layer, traitId);
+  run.value = { ...cur, cs };
+}
+
+/** Turn evidence into confirmed traits for this case and the encyclopedia. */
 export function awardClues(count: number): Clue[] {
   const cur = run.value;
   if (!cur || count <= 0) return [];
@@ -67,6 +85,8 @@ export function closeCase(suspect: number | null): Verdict | null {
   let verdict: Verdict | null = null;
   updateProgress((p) => {
     verdict = settleCase(p, cur, suspect);
+    // The case is over and the killer is known either way: his traits go to the encyclopedia.
+    for (const l of LAYERS) markTraitSeen(p, l, cur.cs.killer[l]);
   });
   return verdict;
 }

@@ -3,7 +3,8 @@ import { sfx } from '../../audio/sfx';
 import { MAX_STARS } from '../../core/progress';
 import type { Verdict as VerdictResult } from '../../core/verdict';
 import { CASES, caseById } from '../../data/cases';
-import { TRAITS } from '../../data/traits';
+import { LAYERS, LAYER_NAMES, TRAITS, type TraitDef } from '../../data/traits';
+import type { Run } from '../../core/run';
 import { progress, resetProgress } from '../../state/progress';
 import { endRun, run } from '../../state/run';
 import { Button } from '../components/Button';
@@ -46,6 +47,7 @@ export function Verdict() {
           <p>Награда: <b>${v.reward}</b></p>
           <p class="dim">$1000 + $250 × {v.savedNights} сэкономленных ночей</p>
         </div>
+        <Debrief r={r} />
         {next && <p class="verdict__unlock">Открыто новое дело: №{next.id} «{next.title}»</p>}
         {!next && <p class="verdict__unlock">Ты раскрыл все дела этой версии. Спасибо, что играл!</p>}
       </Screen>
@@ -82,6 +84,7 @@ export function Verdict() {
         </p>
         <p>Бюджет отдела урезан на ${v.penalty}. Репутация детектива: <span class="paper__stars">{starLine}</span></p>
       </article>
+      <Debrief r={r} />
       {v.gameOver && (
         <div class="panel verdict__over">
           <h2>ОТСТРАНЁН ОТ СЛУЖБЫ</h2>
@@ -89,5 +92,33 @@ export function Verdict() {
         </div>
       )}
     </Screen>
+  );
+}
+
+const traitName = (layer: (typeof LAYERS)[number], id: string) => (TRAITS[layer] as Record<string, TraitDef>)[id].name;
+
+/** Who he really was, layer by layer, against what the player believed. */
+function Debrief({ r }: { r: Run }) {
+  const { cs } = r;
+  return (
+    <div class="panel debrief">
+      <h3>РАЗБОР</h3>
+      <ul>
+        {LAYERS.map((l) => {
+          const real = cs.killer[l];
+          const guess = cs.guesses[l];
+          const status = cs.revealed[l] ? 'fact' : !guess ? 'none' : guess === real ? 'right' : 'wrong';
+          return (
+            <li key={l} class={`debrief__${status}`}>
+              <span class="dim">{LAYER_NAMES[l]}:</span> <b>{traitName(l, real)}</b>
+              {status === 'fact' && <span class="dim"> — было известно</span>}
+              {status === 'right' && <span> — ты угадал</span>}
+              {status === 'wrong' && <span> — ты думал: {traitName(l, guess!)}</span>}
+              {status === 'none' && <span class="dim"> — догадки не было</span>}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }

@@ -2,6 +2,7 @@ import { signal } from '@preact/signals';
 import { sfx, rumorSound } from '../audio/sfx';
 import { createNight, hide, mostDangerous, runPurge, type NightOutcome, type NightState, type PurgeStep, type Rumor } from '../core/night';
 import type { PurgePlan } from '../core/killer';
+import type { Observation } from '../core/observe';
 import { nightRng } from '../core/run';
 import type { Orientation } from '../core/types';
 import { BALANCE } from '../data/balance';
@@ -17,6 +18,7 @@ export interface PurgeResult {
   plan: PurgePlan;
   script: PurgeStep[];
   outcome: NightOutcome;
+  observations: Observation[];
 }
 
 export const night = signal<NightState | null>(null);

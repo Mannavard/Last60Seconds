@@ -1,5 +1,6 @@
 import type { CaseInfo } from '../data/cases';
 import type { LayerId } from '../data/traits';
+import type { Observation } from './observe';
 import { generateCase, type CaseState } from './caseGen';
 import { Rng } from './rng';
 
@@ -12,12 +13,18 @@ export interface HeardRumor {
   sure: boolean;
 }
 
+/** Something the player saw during a purge, kept for the dossier. */
+export interface NightObservation extends Observation {
+  night: number;
+}
+
 /** One attempt at a case: its seed and live case state. */
 export interface Run {
   caseId: number;
   seed: string;
   cs: CaseState;
   rumors: HeardRumor[];
+  observations: NightObservation[];
 }
 
 /**
@@ -31,7 +38,7 @@ export function createRun(info: CaseInfo, seed: string): Run {
     revealed: info.hint ? [info.hint.layer] : [],
   });
   cs.night = 1;
-  return { caseId: info.id, seed, cs, rumors: [] };
+  return { caseId: info.id, seed, cs, rumors: [], observations: [] };
 }
 
 /** Deterministic per-night generator for this run. */

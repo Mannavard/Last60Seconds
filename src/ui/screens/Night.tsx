@@ -4,10 +4,11 @@ import {
   beginNight, choose, chosen, endHide, night, nightNumber, notice, pauseNight, phase, phaseTotal, purge,
   resumeNight, startHide, timeLeft, useUv, uvCharges,
 } from '../../state/night';
-import { finished, flash, ghost, log, nightClues, playPurge, resetPurge, speed, toggleSpeed } from '../../state/purgePlayer';
+import { finished, flash, ghost, log, nightClues, nightSeen, playPurge, resetPurge, speed, toggleSpeed } from '../../state/purgePlayer';
 import { run } from '../../state/run';
 import { Button } from '../components/Button';
 import { HouseMap } from '../components/HouseMap';
+import { Observations } from '../components/Observations';
 import { SoundToggle } from '../components/SoundToggle';
 import { SpotStrip } from '../components/SpotStrip';
 import { go, reset } from '../router';
@@ -126,27 +127,30 @@ function PurgeLog() {
 function NightResult() {
   const o = purge.value!.outcome;
   const clues = nightClues.value;
+  const seen = nightSeen.value;
   const title = o.survived ? 'ТЫ ВЫЖИЛ' : 'СВЯЗЬ ПРЕРВАНА';
   const detail = o.caughtInOpen
-    ? 'Ты не успел спрятаться — он увидел тебя первым.'
+    ? 'Ты не успел спрятаться — он увидел тебя первым. Ты ничего не разглядел.'
     : o.survived
-      ? `Он прошёл мимо.${o.foundEvidence ? ' В укрытии лежала улика ✉ — ещё одна примета.' : ''}`
-      : `Он нашёл тебя ${o.killedAtOrder}-м по счёту. Примет нет. Но ты видел, куда он шёл первым — и куда не заглянул.`;
+      ? 'Он прошёл мимо. Вот что ты успел заметить:'
+      : `Он нашёл тебя ${o.killedAtOrder}-м по счёту. Ты успел заметить только одно:`;
 
   return (
     <div class={`night-result panel${o.survived ? '' : ' night-result--dead'}`}>
       <h2>{title}</h2>
       <p>{detail}</p>
+      {seen.length > 0 && <Observations items={seen} />}
       {clues.map((c, i) =>
         c.kind === 'trait' ? (
           <div key={i} class="quote">
-            «{c.trait.clue}»
+            <span class="quote__head">✉ Улика в укрытии:</span> «{c.trait.clue}»
             <span class="quote__fact">→ {LAYER_NAMES[c.layer]}: <b>{c.trait.name}</b> — {c.trait.desc}</span>
           </div>
         ) : (
-          <p key={i} class="dim">Всё о нём уже известно. Лишняя улика ушла прессе: +$100.</p>
+          <p key={i} class="dim">✉ Всё о нём уже известно. Лишняя улика ушла прессе: +$100.</p>
         ),
       )}
+      {o.survived && <p class="dim">Что это значит — решать тебе. Запиши догадки в досье.</p>}
       <Button variant="danger" onClick={() => go('dossier', { fromNight: false })}>В ДОСЬЕ ▶</Button>
     </div>
   );

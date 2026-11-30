@@ -20,6 +20,8 @@ export interface CaseState {
   revealed: Partial<Record<LayerId, true>>;
   /** Suspects the player crossed out — player opinion, not truth. */
   struck: number[];
+  /** The player's own guess per layer (trait id) — opinion, not truth. */
+  guesses: Partial<Record<LayerId, string>>;
   night: number;
   maxNights: number;
 }
@@ -66,7 +68,7 @@ export function generateCase(rng: Rng, opts: CaseOptions = {}): CaseState {
   const killerIndex = suspects.findIndex((s) => killerKey(s.traits) === killerKey(killer));
   const revealed: CaseState['revealed'] = {};
   for (const l of opts.revealed ?? []) revealed[l] = true;
-  return { killer, killerIndex, suspects, revealed, struck: [], night: 0, maxNights: BALANCE.maxNights };
+  return { killer, killerIndex, suspects, revealed, struck: [], guesses: {}, night: 0, maxNights: BALANCE.maxNights };
 }
 
 export type Clue = { kind: 'trait'; layer: LayerId; trait: TraitDef } | { kind: 'surplus' };
@@ -98,6 +100,12 @@ export function toggleStruck(cs: CaseState, index: number): void {
   const at = cs.struck.indexOf(index);
   if (at >= 0) cs.struck.splice(at, 1);
   else cs.struck.push(index);
+}
+
+/** Set the player's guess for a layer; picking the same trait again clears it. */
+export function toggleGuess(cs: CaseState, layer: LayerId, traitId: string): void {
+  if (cs.guesses[layer] === traitId) delete cs.guesses[layer];
+  else cs.guesses[layer] = traitId;
 }
 
 export function isKiller(cs: CaseState, index: number): boolean {

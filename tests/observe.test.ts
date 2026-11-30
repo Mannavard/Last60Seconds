@@ -1,0 +1,136 @@
+import { describe, expect, it } from 'vitest';
+import { planPurge, randomKiller } from '../src/core/killer';
+import { createNight } from '../src/core/night';
+import { observe, type Observation } from '../src/core/observe';
+import { Rng } from '../src/core/rng';
+import { BALANCE } from '../src/data/balance';
+import type { TagId } from '../src/data/tags';
+import { LAYER_NAMES, LAYERS, TRAITS, traitIds, type Killer, type LayerId, type TraitDef } from '../src/data/traits';
+
+const def = (layer: LayerId, id: string): TraitDef => (TRAITS[layer] as Record<string, TraitDef>)[id];
+const effectTags = (layer: LayerId, id: string): readonly TagId[] => def(layer, id).effect?.tags ?? [];
+
+function nightsFor(seed: number, n: number) {
+  const rng = new Rng(seed);
+  const killer = randomKiller(rng);
+  const nights = Array.from({ length: n }, (_, i) => {
+    const night = createNight(rng.fork(`n${i}`), killer);
+    const plan = planPurge(night.spots, killer);
+    return { night, plan, obs: observe(rng.fork(`o${i}`), night.spots, killer, plan, BALANCE.observationsAlive) };
+  });
+  return { killer, nights };
+}
+
+describe('observe', () => {
+  const runs = Array.from({ length: 300 }, (_, i) => nightsFor(7000 + i, 1));
+
+  it('survivors get 2–4 observations, the dead get 1, nobody gets a trait name', () => {
+    const names = LAYERS.flatMap((l) => traitIds(l).map((id) => def(l, id).name.toLowerCase()));
+    for (const { killer, nights } of runs) {
+      const { night, plan, obs } = nights[0];
+      expect(obs.length).toBeGreaterThanOrEqual(2);
+      expect(obs.length).toBeLessThanOrEqual(BALANCE.observationsAlive);
+      expect(observe(new Rng(1), night.spots, killer, plan, BALANCE.observationsDead)).toHaveLength(1);
+      expect(observe(new Rng(1), night.spots, killer, plan, 0)).toHaveLength(0);
+      for (const o of obs) {
+        for (const n of names) expect(o.text.toLowerCase()).not.toContain(n);
+        for (const l of LAYERS) expect(o.text).not.toContain(LAYER_NAMES[l]);
+      }
+    }
+  });
+
+  it('every observation is true about the purge', () => {
+    for (const { killer, nights } of runs) {
+      const { night, plan, obs } = nights[0];
+      const targeted = (num: number) => plan.targets.includes(num - 1);
+      for (const o of obs) {
+        if (o.kind === 'drawn') {
+          expect(targeted(o.spot!.num)).toBe(true);
+          const pulls = (['sense', 'tool'] as const).some((l) => effectTags(l, killer[l]).some((t) => o.spot!.tags.includes(t)));
+          expect(pulls).toBe(true);
+        }
+        if (o.kind === 'avoided') {
+          expect(targeted(o.spot!.num)).toBe(false);
+          expect(effectTags('phobia', killer.phobia).some((t) => o.spot!.tags.includes(t))).toBe(true);
+        }
+        if (o.kind === 'fearless') {
+          for (const t of o.tags!) {
+            expect(effectTags('phobia', killer.phobia)).not.toContain(t);
+            expect(night.spots.some((s) => s.tags.has(t))).toBe(true);
+          }
+        }
+        if (o.kind === 'pattern') expect(o.pattern).toBe(killer.pattern);
+        if (o.kind === 'untouched') expect(o.spots!.map((x) => x.num - 1).sort()).toEqual(night.spots.map((x) => x.index).filter((i) => !plan.targets.includes(i)).sort());
+        if (o.kind === 'aimless') {
+          for (const s of night.spots) {
+            for (const l of ['sense', 'tool'] as const) expect(effectTags(l, killer[l]).some((t) => s.tags.has(t))).toBe(false);
+          }
+        }
+      }
+    }
+  });
+
+  /**
+   * A reasoner that tries every possible killer against what was seen: hard facts must hold,
+   * "left a spot he'd want alone" counts against. A layer is guessed when all best fits agree on it.
+   */
+  function solve(all: Observation[]): Partial<Killer> {
+    const has = (tags: readonly TagId[], spotTags: readonly TagId[]) => tags.some((t) => spotTags.includes(t));
+    let best: Killer[] = [];
+    let bestScore = -Infinity;
+    for (const sense of traitIds('sense'))
+      for (const phobia of traitIds('phobia'))
+        for (const tool of traitIds('tool'))
+          for (const pattern of traitIds('pattern')) {
+            const want = [...effectTags('sense', sense), ...effectTags('tool', tool)];
+            const fear = effectTags('phobia', phobia);
+            let ok = true;
+            let score = 0;
+            for (const o of all) {
+              if (o.kind === 'drawn' && !has(want, o.spot!.tags)) ok = false;
+              if (o.kind === 'avoided' && !has(fear, o.spot!.tags)) ok = false;
+              if (o.kind === 'fearless' && has(fear, o.tags!)) ok = false;
+              if (o.kind === 'pattern' && o.pattern !== pattern) ok = false;
+              if (o.kind === 'untouched') {
+                for (const x of o.spots!) if (has(want, x.tags) && !has(fear, x.tags)) score--;
+              }
+            }
+            if (!ok) continue;
+            const k: Killer = { sense, phobia, tool, pattern };
+            if (score > bestScore) [best, bestScore] = [[k], score];
+            else if (score === bestScore) best.push(k);
+          }
+    const guess: Partial<Killer> = {};
+    for (const l of LAYERS) {
+      const ids = new Set(best.map((k) => k[l]));
+      if (ids.size === 1) (guess as Record<string, string>)[l] = [...ids][0];
+    }
+    return guess;
+  }
+
+  function accuracy(nights: number, trials = 400) {
+    const right: Record<LayerId, number> = { sense: 0, phobia: 0, pattern: 0, tool: 0 };
+    let whole = 0;
+    for (let i = 0; i < trials; i++) {
+      const run = nightsFor(9000 + i, nights);
+      const g = solve(run.nights.flatMap((n) => n.obs));
+      let all = true;
+      for (const l of LAYERS) {
+        if (g[l] === run.killer[l]) right[l]++;
+        else all = false;
+      }
+      if (all) whole++;
+    }
+    return { layers: LAYERS.map((l) => [l, right[l] / trials] as const), whole: whole / trials };
+  }
+
+  it('three survived nights are usually enough to work him out', () => {
+    const { layers, whole } = accuracy(3);
+    for (const [l, share] of layers) expect(share, l).toBeGreaterThan(0.8);
+    expect(whole).toBeGreaterThan(0.65);
+  });
+
+  it('one night is never enough — the player has to come back', () => {
+    expect(accuracy(1).whole).toBeLessThan(0.25);
+  });
+});

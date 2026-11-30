@@ -109,17 +109,18 @@ describe('buildPurgeScript', () => {
 });
 
 describe('resolveNight', () => {
-  it('dies on a target, survives elsewhere, evidence gives +1', () => {
+  it('dies on a target, survives elsewhere; only the evidence gives a hard fact', () => {
     for (const { killer, night } of cases) {
       const plan = planPurge(night.spots, killer);
       for (let i = 0; i < night.spots.length; i++) {
         hide(night, i);
         const o = resolveNight(night, plan);
         if (plan.targets.includes(i)) {
-          expect(o).toMatchObject({ survived: false, clues: 0, killedAtOrder: plan.targets.indexOf(i) + 1 });
+          expect(o).toMatchObject({ survived: false, clues: 0, seen: BALANCE.observationsDead, killedAtOrder: plan.targets.indexOf(i) + 1 });
         } else {
           expect(o.survived).toBe(true);
-          expect(o.clues).toBe(i === night.evidenceIndex ? 2 : 1);
+          expect(o.clues).toBe(i === night.evidenceIndex ? 1 : 0);
+          expect(o.seen).toBe(BALANCE.observationsAlive);
         }
       }
     }
@@ -128,7 +129,7 @@ describe('resolveNight', () => {
   it('not hiding means death', () => {
     const { killer, night } = cases[1];
     night.playerSpot = null;
-    expect(resolveNight(night, planPurge(night.spots, killer))).toMatchObject({ survived: false, caughtInOpen: true });
+    expect(resolveNight(night, planPurge(night.spots, killer))).toMatchObject({ survived: false, caughtInOpen: true, seen: 0 });
   });
 
   it('there is always a way to survive (3 safe spots each night)', () => {

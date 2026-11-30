@@ -1,11 +1,12 @@
 import { useState } from 'preact/hooks';
 import type { Suspect } from '../../core/caseGen';
 import { isLastNight } from '../../core/run';
-import { LAYERS, LAYER_NAMES, TRAITS, type LayerId, type TraitDef } from '../../data/traits';
+import { LAYERS, LAYER_NAMES, TRAITS, traitIds, type LayerId, type TraitDef } from '../../data/traits';
 import { spriteUrl } from '../../render/sprites';
-import { closeCase, nextNight, run, toggleSuspect } from '../../state/run';
+import { closeCase, nextNight, run, setGuess, toggleSuspect } from '../../state/run';
 import { Button } from '../components/Button';
 import { Modal } from '../components/Modal';
+import { Observations } from '../components/Observations';
 import { Screen } from '../components/Screen';
 import { back, reset, route } from '../router';
 
@@ -25,6 +26,7 @@ export function Dossier() {
   const fromNight = Boolean(route.value.params?.fromNight);
   const { cs } = r;
   const left = cs.suspects.length - cs.struck.length;
+  const nightsSeen = [...new Set(r.observations.map((o) => o.night))].sort((a, b) => b - a);
 
   const finish = (suspect: number | null) => {
     const verdict = closeCase(suspect);
@@ -58,33 +60,71 @@ export function Dossier() {
     <Screen title="ДОСЬЕ" footer={footer} headerRight={<span class="dossier__nights">Ночь {cs.night}/{cs.maxNights}</span>}>
       <section class="dossier__known panel">
         <h3>ПРИМЕТЫ УБИЙЦЫ</h3>
+        <p class="dim dossier__help">Факты — из брифинга и улик ✉. Остальное — твои догадки: выбери, что думаешь.</p>
         <ul>
           {LAYERS.map((l) => {
-            const def = traitDef(l, cs.killer[l]);
+            if (cs.revealed[l]) {
+              const def = traitDef(l, cs.killer[l]);
+              return (
+                <li key={l} class="known">
+                  <span class="dim">{LAYER_NAMES[l]}:</span> <b>{def.name}</b> <span class="dim">— {def.desc}</span>
+                  <span class="fact-mark">факт</span>
+                </li>
+              );
+            }
+            const g = cs.guesses[l];
             return (
-              <li key={l} class={cs.revealed[l] ? 'known' : ''}>
-                <span class="dim">{LAYER_NAMES[l]}:</span>{' '}
-                {cs.revealed[l] ? <><b>{def.name}</b> <span class="dim">— {def.desc}</span></> : <span class="dim">неизвестно</span>}
+              <li key={l} class="guess-row">
+                <span class="dim">{LAYER_NAMES[l]}:</span>
+                <span class="guess-opts">
+                  {traitIds(l).map((id) => (
+                    <button
+                      key={id}
+                      type="button"
+                      class={`guess${g === id ? ' guess--on' : ''}`}
+                      aria-pressed={g === id}
+                      onClick={() => setGuess(l, id)}
+                    >
+                      {traitDef(l, id).name}
+                    </button>
+                  ))}
+                </span>
+                {g && <span class="dim guess-desc">думаю: {traitDef(l, g).desc}</span>}
               </li>
             );
           })}
         </ul>
-        {r.rumors.length > 0 && (
-          <details class="dossier__rumors">
-            <summary>Слухи из-за двери ({r.rumors.length}) — могут врать</summary>
-            <ul>
-              {[...r.rumors].reverse().map((x, i) => (
-                <li key={i}><span class="dim">н{x.night}:</span> {x.text}</li>
-              ))}
-            </ul>
-          </details>
-        )}
       </section>
+
+      {nightsSeen.length > 0 && (
+        <section class="dossier__seen panel">
+          <h3>ЧТО ТЫ ВИДЕЛ</h3>
+          {nightsSeen.map((nightNo, i) => (
+            <details key={nightNo} open={i === 0}>
+              <summary>Ночь {nightNo}</summary>
+              <Observations items={r.observations.filter((o) => o.night === nightNo)} />
+            </details>
+          ))}
+        </section>
+      )}
+
+      {r.rumors.length > 0 && (
+        <details class="dossier__rumors panel">
+          <summary>Слухи из-за двери ({r.rumors.length}) — могут врать</summary>
+          <ul>
+            {[...r.rumors].reverse().map((x, i) => (
+              <li key={i}><span class="dim">н{x.night}:</span> {x.text}</li>
+            ))}
+          </ul>
+        </details>
+      )}
 
       <section class={`dossier__board${arresting ? ' dossier__board--arrest' : ''}`}>
         <h3>ПОДОЗРЕВАЕМЫЕ · осталось {left} из {cs.suspects.length}</h3>
         <p class="dim dossier__help">
-          {arresting ? 'Ошибёшься — газета и минус звезда.' : 'Тап — вычеркнуть. Зелёное совпадает с приметами, красное — нет.'}
+          {arresting
+            ? 'Ошибёшься — газета и минус звезда.'
+            : 'Тап — вычеркнуть. Зелёное/красное — сходится с фактами или нет. Жёлтое/серое — с твоими догадками.'}
         </p>
         <div class="suspects">
           {cs.suspects.map((s) => {
@@ -102,7 +142,10 @@ export function Dossier() {
                   <span class="suspect__name">{s.name}</span>
                   <span class="suspect__job">{s.job}</span>
                   {LAYERS.map((l) => {
-                    const match = cs.revealed[l] ? (s.traits[l] === cs.killer[l] ? 'ok' : 'bad') : '';
+                    const guess = cs.guesses[l];
+                    const match = cs.revealed[l]
+                      ? s.traits[l] === cs.killer[l] ? 'ok' : 'bad'
+                      : guess ? s.traits[l] === guess ? 'guess-ok' : 'guess-bad' : '';
                     return <span key={l} class={`suspect__trait ${match}`}>{traitDef(l, s.traits[l]).name}</span>;
                   })}
                 </span>

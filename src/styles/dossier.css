@@ -51,3 +51,34 @@
 .paper__head { color: #8a0f24; font-size: 13px; text-align: center; line-height: 1.6; margin-bottom: 10px; }
 .paper p { font-size: 17px; }
 .paper__stars { color: #8a0f24; font-size: 20px; letter-spacing: 2px; }
+
+/* Facts vs the player's own guesses */
+.dossier__known .dossier__help { margin: 2px 0 0; }
+.fact-mark { margin-left: 6px; font-family: var(--font-head); font-size: 8px; color: #000; background: var(--ok); padding: 1px 4px; vertical-align: middle; }
+.guess-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.guess-opts { display: flex; flex-wrap: wrap; gap: 4px; }
+.guess {
+  font-family: var(--font-text);
+  font-size: 14px;
+  min-height: 32px;
+  padding: 2px 8px;
+  border: 2px dashed var(--line);
+  background: transparent;
+  color: var(--dim);
+  cursor: pointer;
+}
+.guess:hover:not(:disabled) { border-color: var(--fg); color: var(--fg); }
+.guess--on { border-style: solid; border-color: var(--warn); color: var(--warn); background: #2a2210; }
+.guess:disabled { cursor: default; }
+.guess-desc { flex-basis: 100%; font-size: 14px; }
+.dossier__seen details { margin-top: 6px; }
+.dossier__seen summary { cursor: pointer; color: var(--cyan); margin-bottom: 4px; }
+.dossier__rumors.panel { margin-top: 0; }
+.suspect__trait.guess-ok { color: var(--warn); }
+.suspect__trait.guess-bad { color: #6a6488; text-decoration: line-through; }
+
+.debrief { text-align: left; width: min(620px, 100%); }
+.debrief ul { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 3px; font-size: 16px; }
+.debrief__right b, .debrief__right span:last-child { color: var(--ok); }
+.debrief__wrong b { color: var(--fg); }
+.debrief__wrong span:last-child { color: var(--red); }
