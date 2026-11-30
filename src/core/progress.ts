@@ -1,5 +1,6 @@
 import { GADGETS, LOADOUT_SIZE, PERKS, type GadgetId, type PerkId } from '../data/office';
 import type { Rng } from './rng';
+import { MEMORIES } from '../data/memories';
 
 /** Saved progress across sessions (localStorage in the app, in-memory in tests). */
 export interface Progress {
@@ -28,6 +29,11 @@ export interface Progress {
   daily: Record<string, number>;
   /** Experiment: during the purge you only see what's visible from your spot. */
   limitedView: boolean;
+  /** Memory shards to spend (Part 23) and all ever found (each one unlocks the next memory). */
+  shards: number;
+  shardsTotal: number;
+  /** The final case has been closed. */
+  endingSeen: boolean;
 }
 
 export interface KeyValueStore {
@@ -43,6 +49,7 @@ export function defaultProgress(): Progress {
   return {
     version: 1, unlockedCase: 1, solvedCases: [], stars: MAX_STARS, budget: 0, seenTraits: [], introSeen: false,
     gadgets: ['uv'], loadout: ['uv'], perks: [], perkOffer: [], copycats: 0, threat: 0, maxThreat: 0, daily: {}, limitedView: false,
+    shards: 0, shardsTotal: 0, endingSeen: false,
   };
 }
 
@@ -92,6 +99,23 @@ export function markTraitSeen(p: Progress, layer: string, traitId: string): void
 export function loseStar(p: Progress): boolean {
   p.stars = Math.max(0, p.stars - 1);
   return p.stars === 0;
+}
+
+/** Memories unlocked so far (one per shard ever found). */
+export function memoriesUnlocked(p: Progress): number {
+  return Math.min(p.shardsTotal, MEMORIES.length);
+}
+
+/** Add shards; returns the memories they unlocked (first-person flashes, in order). */
+export function gainShards(p: Progress, n: number): string[] {
+  const before = memoriesUnlocked(p);
+  p.shards += n;
+  p.shardsTotal += n;
+  return MEMORIES.slice(before, memoriesUnlocked(p)).map((m) => m.text);
+}
+
+export function allMemories(p: Progress): boolean {
+  return memoriesUnlocked(p) >= MEMORIES.length;
 }
 
 export function gainStar(p: Progress): void {

@@ -50,6 +50,15 @@ export function Verdict() {
           <p>Награда: <b>${v.reward}</b></p>
           <p class="dim">$1000 + $250 × {v.savedNights} сэкономленных ночей</p>
         </div>
+        {v.ending && (
+          <div class="panel verdict__ending">
+            <h2>КОНЕЦ ТРАНСА</h2>
+            <p>Ты защёлкнул наручники на собственных запястьях. Психотерапевт закрыла папку и впервые за четыре года посмотрела тебе в глаза.</p>
+            <p>«Счёт сошёлся», — сказала она. В Отделе 60 погас свет над дверью с номером 60.</p>
+            <p class="dim">Город не перестанет убивать. Подражатели и дело дня ждут — но теперь ты знаешь, кем был.</p>
+          </div>
+        )}
+        <Memories list={v.memories} />
         {v.flawless && <p class="verdict__unlock">Ни одной смерти в трансе — репутация растёт: {starLine}</p>}
         <Debrief r={r} />
         {progress.value.perkOffer.length > 0 && (
@@ -102,6 +111,7 @@ export function Verdict() {
         <p>Бюджет отдела урезан на ${v.penalty}. Репутация детектива: <span class="paper__stars">{starLine}</span></p>
       </article>
       <Debrief r={r} />
+      <Memories list={v.memories} />
       {v.gameOver && (
         <div class="panel verdict__over">
           <h2>ОТСТРАНЁН ОТ СЛУЖБЫ</h2>
@@ -136,6 +146,17 @@ function Debrief({ r }: { r: Run }) {
           );
         })}
       </ul>
+    </div>
+  );
+}
+
+/** Memory flashes the verdict brought back. */
+function Memories({ list }: { list: readonly string[] }) {
+  if (!list?.length) return null;
+  return (
+    <div class="panel verdict__memories">
+      <h3>ОСКОЛКИ ПАМЯТИ</h3>
+      {list.map((m) => <p key={m} class="quote quote--memory">{m}</p>)}
     </div>
   );
 }

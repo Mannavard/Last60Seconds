@@ -122,3 +122,33 @@ describe('flawless case and interrogation', () => {
     }
   });
 });
+
+describe('memory shards and the final case', () => {
+  it('every shard unlocks the next memory, up to all of them; verdicts bring shards', async () => {
+    const { defaultProgress, gainShards, memoriesUnlocked, allMemories } = await import('../src/core/progress');
+    const { MEMORIES } = await import('../src/data/memories');
+    const p = defaultProgress();
+    expect(gainShards(p, 2)).toEqual([MEMORIES[0].text, MEMORIES[1].text]);
+    expect(memoriesUnlocked(p)).toBe(2);
+    gainShards(p, 100);
+    expect(allMemories(p)).toBe(true);
+    expect(gainShards(p, 1)).toEqual([]);
+    expect(p.shards).toBe(103);
+  });
+
+  it('in the final case the killer has the agent’s traits and is called "Ты"', async () => {
+    const { createRun } = await import('../src/core/run');
+    const { FINAL_CASE } = await import('../src/data/cases');
+    const { AGENT } = await import('../src/data/memories');
+    const { settleCase } = await import('../src/core/verdict');
+    const { defaultProgress } = await import('../src/core/progress');
+    const run = createRun(FINAL_CASE, 'mirror');
+    expect(run.cs.killer).toEqual(AGENT);
+    expect(run.cs.suspects[run.cs.killerIndex].name).toBe('Ты');
+    const p = defaultProgress();
+    const v = settleCase(p, run, run.cs.killerIndex);
+    expect(v).toMatchObject({ kind: 'solved', ending: true });
+    expect(v.memories.length).toBe(2);
+    expect(p.endingSeen).toBe(true);
+  });
+});

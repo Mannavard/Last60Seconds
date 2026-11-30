@@ -5,15 +5,18 @@ import { SPOT_TEMPLATES } from '../../data/spots';
 import { LAYERS, LAYER_NAMES, TRAITS, traitIds, type TraitDef } from '../../data/traits';
 import { hasSprite, spriteUrl } from '../../render/sprites';
 import { progress } from '../../state/progress';
+import { ACTS, MEMORIES } from '../../data/memories';
+import { memoriesUnlocked } from '../../core/progress';
 import { Button } from '../components/Button';
 import { Screen } from '../components/Screen';
 import { TagChip } from '../components/TagChip';
 
-type Tab = 'how' | 'spots' | 'traits';
+type Tab = 'how' | 'spots' | 'traits' | 'memory';
 const TABS: { id: Tab; label: string }[] = [
   { id: 'how', label: 'КАК ИГРАТЬ' },
   { id: 'spots', label: 'УКРЫТИЯ' },
   { id: 'traits', label: 'УБИЙЦЫ' },
+  { id: 'memory', label: 'ПАМЯТЬ' },
 ];
 
 export function Encyclopedia() {
@@ -30,6 +33,7 @@ export function Encyclopedia() {
       {tab === 'how' && <HowToPlay />}
       {tab === 'spots' && <Spots />}
       {tab === 'traits' && <Traits />}
+      {tab === 'memory' && <MemoryArchive />}
     </Screen>
   );
 }
@@ -130,6 +134,24 @@ function Traits() {
               );
             })}
           </div>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+/** Every memory shard found so far, by act. Locked ones stay dark. */
+function MemoryArchive() {
+  const open = memoriesUnlocked(progress.value);
+  return (
+    <section class="ency-section">
+      <p class="counter">Вспомнено {open} из {MEMORIES.length}. Осколки приходят, когда гибнешь в трансе, ошибаешься, раскрываешь дела — и иногда при обыске.</p>
+      {([1, 2, 3, 4] as const).map((act) => (
+        <div key={act} class="memory-act">
+          <h3>{open > MEMORIES.findIndex((m) => m.act === act) ? ACTS[act].toUpperCase() : '???'}</h3>
+          {MEMORIES.map((m, i) => (m.act === act ? (
+            <p key={i} class={i < open ? 'quote quote--memory' : 'memory--locked'}>{i < open ? m.text : '· · ·'}</p>
+          ) : null))}
         </div>
       ))}
     </section>

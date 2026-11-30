@@ -104,3 +104,11 @@
 .debrief__right b, .debrief__right span:last-child { color: var(--ok); }
 .debrief__wrong b { color: var(--fg); }
 .debrief__wrong span:last-child { color: var(--red); }
+
+/* Memory shards */
+.quote--memory { border-left-color: var(--violet); color: #d8ccff; font-style: italic; }
+.memory-act { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+.memory--locked { color: var(--line); margin: 0; }
+.verdict__memories, .verdict__ending { text-align: left; width: min(620px, 100%); }
+.verdict__ending { border-color: var(--violet); }
+.verdict__ending h2 { color: var(--violet); }

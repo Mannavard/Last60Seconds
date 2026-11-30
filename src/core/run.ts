@@ -2,6 +2,8 @@ import type { CaseInfo } from '../data/cases';
 import { BASE_POOL, type LayerId, type TraitPool } from '../data/traits';
 import type { Observation } from './observe';
 import { ALIBI_HOLDS } from '../data/office';
+import { AGENT } from '../data/memories';
+import { FINAL_CASE } from '../data/cases';
 import { generateCase, type CaseState } from './caseGen';
 import { Rng } from './rng';
 
@@ -49,6 +51,15 @@ export function createRun(info: CaseInfo, seed: string, pool: TraitPool = BASE_P
     revealed: info.hint ? [info.hint.layer] : [],
     pool,
   });
+  if (info.id === FINAL_CASE.id) {
+    // The final case: his traits are the agent's own, and the agent is on the board.
+    const cs2 = generateCase(new Rng(seed).fork('case'), { fixed: AGENT, pool });
+    const me = cs2.suspects[cs2.killerIndex];
+    me.name = 'Ты';
+    me.job = 'агент Отдела 60';
+    cs2.night = 1;
+    return { caseId: info.id, seed, cs: cs2, rumors: [], observations: [], deaths: 0, alibis: {}, pool, threat };
+  }
   cs.night = 1;
   return { caseId: info.id, seed, cs, rumors: [], observations: [], deaths: 0, alibis: {}, pool, threat };
 }

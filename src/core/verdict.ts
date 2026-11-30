@@ -1,15 +1,19 @@
 import { isKiller } from './caseGen';
-import { gainStar, loseStar, markSolved, offerPerks, type Progress } from './progress';
+import { gainShards, gainStar, loseStar, markSolved, offerPerks, type Progress } from './progress';
+import { SHARDS } from '../data/memories';
+import { FINAL_CASE } from '../data/cases';
 import { Rng } from './rng';
 import { COPYCAT_BASE, DAILY_MIN, THREAT_REWARD, THREATS } from '../data/cases';
 import type { Run } from './run';
 
 export const REWARD = { base: 1000, perSavedNight: 250, wrongArrest: 600, escaped: 300 } as const;
 
-export type Verdict =
-  | { kind: 'solved'; caseId: number; suspect: number; reward: number; savedNights: number; flawless: boolean }
+/** Every verdict, good or bad, brings memories back (`memories` = the flashes it unlocked). */
+export type Verdict = (
+  | { kind: 'solved'; caseId: number; suspect: number; reward: number; savedNights: number; flawless: boolean; ending: boolean }
   | { kind: 'wrong'; caseId: number; suspect: number; penalty: number; gameOver: boolean }
-  | { kind: 'escaped'; caseId: number; penalty: number; gameOver: boolean };
+  | { kind: 'escaped'; caseId: number; penalty: number; gameOver: boolean }
+) & { memories: string[] };
 
 /**
  * Close a case and apply its consequences to saved progress.
@@ -33,12 +37,17 @@ export function settleCase(p: Progress, run: Run, suspect: number | null): Verdi
     const flawless = run.deaths === 0;
     if (flawless) gainStar(p);
     offerPerks(p, new Rng(run.seed).fork('perks'));
-    return { kind: 'solved', caseId, suspect, reward, savedNights, flawless };
+    const ending = caseId === FINAL_CASE.id;
+    if (ending) p.endingSeen = true;
+    const memories = gainShards(p, SHARDS.solved);
+    return { kind: 'solved', caseId, suspect, reward, savedNights, flawless, ending, memories };
   }
   if (suspect !== null) {
     p.budget -= REWARD.wrongArrest;
-    return { kind: 'wrong', caseId, suspect, penalty: REWARD.wrongArrest, gameOver: loseStar(p) };
+    const memories = gainShards(p, SHARDS.wrongArrest);
+    return { kind: 'wrong', caseId, suspect, penalty: REWARD.wrongArrest, gameOver: loseStar(p), memories };
   }
   p.budget -= REWARD.escaped;
-  return { kind: 'escaped', caseId, penalty: REWARD.escaped, gameOver: loseStar(p) };
+  const memories = gainShards(p, SHARDS.escaped);
+  return { kind: 'escaped', caseId, penalty: REWARD.escaped, gameOver: loseStar(p), memories };
 }

@@ -144,7 +144,22 @@ export function dailyCase(id: number = dailyId()): CaseInfo {
   };
 }
 
+/** The last case: opens once every memory is back. His traits are the agent's own. */
+export const FINAL_CASE: CaseInfo = {
+  id: 99,
+  title: 'Зеркало',
+  district: 'Отдел 60, подвал',
+  victims: 11,
+  teaser: 'Последнее дело. Ты знаешь его почерк.',
+  plot: [
+    'Одиннадцать старых дел, которые никто не раскрыл. Один почерк. Его архив лежал в подвале Отдела все эти годы.',
+    'Психотерапевт отдала папку молча. На последней странице — пустая графа «подозреваемый».',
+  ],
+  photo: { x: 86, y: 40, zoom: 2.6 },
+};
+
 export function caseById(id: number): CaseInfo {
+  if (id === FINAL_CASE.id) return FINAL_CASE;
   if (id >= DAILY_MIN) return dailyCase(id);
   if (id > COPYCAT_BASE) return copycatCase(id - COPYCAT_BASE);
   const c = CASES.find((x) => x.id === id);

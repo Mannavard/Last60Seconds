@@ -8,7 +8,9 @@ import type { Orientation } from '../core/types';
 import { BALANCE } from '../data/balance';
 import { nightMods, type NightMods } from '../core/mods';
 import { seenFrom, visibleRooms } from '../core/observe';
-import { progress } from './progress';
+import { progress, updateProgress } from './progress';
+import { gainShards } from '../core/progress';
+import { SHARDS } from '../data/memories';
 import { recordRumor, run } from './run';
 
 /**
@@ -42,6 +44,8 @@ export const searching = signal<{ spot: number; progress: number } | null>(null)
 export const searchTick = signal(0);
 export const uvCharges = signal(0);
 export const actionsLeft = signal(0);
+/** Memories that came back tonight (from dying or an empty search). */
+export const nightMemories = signal<string[]>([]);
 export const purge = signal<PurgeResult | null>(null);
 /** Short feedback line, e.g. "too early". */
 export const notice = signal<string | null>(null);
@@ -55,6 +59,7 @@ let lastWholeSecond = 0;
 let heartbeatAt = 0;
 let rumorsShown = 0;
 let handleTurned = false;
+let memoryTonight = false;
 let mods: NightMods = nightMods([], ['uv']);
 
 function preferredOrientation(): Orientation {
@@ -88,6 +93,8 @@ export function beginNight(): void {
   purge.value = null;
   rumorsShown = 0;
   handleTurned = false;
+  memoryTonight = false;
+  nightMemories.value = [];
   startPhase('recon', mods.reconSeconds);
 }
 
@@ -160,6 +167,16 @@ function advanceSearch(dt: number): void {
   }
   searching.value = null;
   const found = search(n, cur.spot);
+  // Rummaging through someone else's things sometimes brings back something of your own.
+  if (!found && !memoryTonight && Math.random() < SHARDS.emptySearchChance) {
+    memoryTonight = true;
+    updateProgress((x) => {
+      nightMemories.value = [...nightMemories.value, ...gainShards(x, 1)];
+    });
+    sfx.rumor();
+    say(`№${cur.spot + 1} — пусто. Но в голове что-то вспыхнуло…`);
+    return;
+  }
   searchTick.value++;
   if (found) {
     sfx.good();

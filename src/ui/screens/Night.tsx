@@ -2,7 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { LAYER_NAMES } from '../../data/traits';
 import { RECON_ACTIONS, type ReconAction } from '../../core/night';
 import {
-  actionsLeft, beginNight, choose, doAction, chosen, endHide, night, nightNumber, notice, pauseNight, phase, phaseTotal, purge,
+  actionsLeft, beginNight, choose, doAction, nightMemories, chosen, endHide, night, nightNumber, notice, pauseNight, phase, phaseTotal, purge,
   resumeNight, searching, startHide, startSearch, timeLeft, useUv, uvCharges,
 } from '../../state/night';
 import { finished, flash, ghost, log, nightClues, nightSeen, playPurge, resetPurge, speed, toggleSpeed } from '../../state/purgePlayer';
@@ -170,6 +170,11 @@ function NightResult() {
           <p key={i} class="dim">✉ Всё о нём уже известно. Лишняя улика ушла прессе: +$100.</p>
         ),
       )}
+      {nightMemories.value.map((m) => (
+        <div key={m} class="quote quote--memory">
+          <span class="quote__head">Осколок памяти:</span> {m}
+        </div>
+      ))}
       {o.survived && <p class="dim">Что это значит — решать тебе. Отметь признаки в журнале.</p>}
       <Button variant="danger" onClick={() => go('dossier', { fromNight: false })}>В ЖУРНАЛ ▶</Button>
     </div>

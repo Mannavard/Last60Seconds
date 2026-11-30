@@ -5,6 +5,10 @@ import type { Observation } from '../core/observe';
 import type { Point } from '../core/types';
 import { limitedViewRooms, night, purge } from './night';
 import { awardClues, recordDeath, recordObservations, run } from './run';
+import { gainShards } from '../core/progress';
+import { SHARDS } from '../data/memories';
+import { updateProgress } from './progress';
+import { nightMemories } from './night';
 
 /**
  * Plays the purge script produced by core: the killer walks tile by tile,
@@ -166,7 +170,13 @@ export async function playPurge(): Promise<void> {
   if (!(await wait(700, my))) return;
 
   recordObservations(p.observations);
-  if (!p.outcome.survived) recordDeath();
+  if (!p.outcome.survived) {
+    recordDeath();
+    // Dying in the trance shakes a memory loose.
+    updateProgress((x) => {
+      nightMemories.value = [...nightMemories.value, ...gainShards(x, SHARDS.death)];
+    });
+  }
   nightSeen.value = p.observations;
   const clues = awardClues(p.outcome.clues);
   nightClues.value = clues;

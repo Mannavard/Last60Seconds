@@ -1,5 +1,6 @@
 import { MAX_STARS } from '../../core/progress';
-import { CASES, copycatCase, dailyCase, dailyId, THREATS, THREAT_REWARD, type CaseInfo } from '../../data/cases';
+import { allMemories } from '../../core/progress';
+import { CASES, FINAL_CASE, copycatCase, dailyCase, dailyId, THREATS, THREAT_REWARD, type CaseInfo } from '../../data/cases';
 import { updateProgress } from '../../state/progress';
 import { progress } from '../../state/progress';
 import { Button } from '../components/Button';
@@ -19,6 +20,7 @@ export function CaseSelect() {
   const today = dailyId();
   const best = p.daily[today];
   const extra: { info: CaseInfo; label: string }[] = [];
+  if (storyDone && allMemories(p)) extra.push({ info: FINAL_CASE, label: p.endingSeen ? 'ЗЕРКАЛО · закрыто' : 'ПОСЛЕДНЕЕ ДЕЛО' });
   if (storyDone) extra.push({ info: copycatCase(p.copycats + 1), label: `ПОДРАЖАТЕЛЬ · угроза: ${THREATS[p.threat].name}` });
   if (p.solvedCases.length > 0) extra.push({ info: dailyCase(today), label: best ? `ДЕЛО ДНЯ · лучший итог: ${best} ноч.` : 'ДЕЛО ДНЯ · общее для всех' });
 
