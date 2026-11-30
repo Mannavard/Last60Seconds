@@ -6,7 +6,7 @@ export const BALANCE = {
   /** Checks per night, nights 1..5: the longer the case drags on, the more thorough he gets. */
   clearByNight: [6, 7, 7, 8, 8] as const,
   /** His habit changes how many spots he checks: the pedant is thorough, the brawler rushes. */
-  habitChecks: { pedant: 1, brawler: -1, sadist: 0 } as const,
+  habitChecks: { pedant: 1, brawler: -1, sadist: 0, returner: 1 } as const,
   /** Random per-spot weight, 0..noiseMax, so the same traits don't give the same order. */
   noiseMax: 25,
   senseBonus: 50,

@@ -98,3 +98,7 @@
 .alibi { font-size: 12px; }
 .alibi--clear { color: var(--ok); }
 .alibi--none { color: var(--red); }
+.threat { display: flex; flex-direction: column; gap: 6px; }
+.threat p { margin: 0; }
+.threat__opts { display: flex; gap: 6px; flex-wrap: wrap; }
+.case-card--extra { border-color: var(--violet); }

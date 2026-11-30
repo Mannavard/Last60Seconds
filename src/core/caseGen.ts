@@ -1,6 +1,6 @@
 import { BALANCE } from '../data/balance';
 import { SUSPECT_NAMES, SUSPECT_TINTS } from '../data/suspects';
-import { LAYERS, TRAITS, traitIds, type Killer, type LayerId, type TraitDef } from '../data/traits';
+import { BASE_POOL, LAYERS, TRAITS, traitIds, type Killer, type LayerId, type TraitDef, type TraitPool } from '../data/traits';
 import { killerKey, randomKiller } from './killer';
 import type { Rng } from './rng';
 
@@ -36,21 +36,24 @@ export interface CaseOptions {
   fixed?: Partial<Killer>;
   /** Layers known from the start (the briefing clue). */
   revealed?: readonly LayerId[];
+  /** Traits killers and suspects are built from (more unlock as cases get solved). */
+  pool?: TraitPool;
 }
 
 export function generateCase(rng: Rng, opts: CaseOptions = {}): CaseState {
   const suspectCount = opts.suspectCount ?? BALANCE.suspectCount;
-  const killer: Killer = { ...randomKiller(rng), ...opts.fixed };
+  const pool = opts.pool ?? BASE_POOL;
+  const killer: Killer = { ...randomKiller(rng, pool), ...opts.fixed };
   const combos: Killer[] = [killer];
   const seen = new Set([killerKey(killer)]);
   for (let guard = 0; combos.length < suspectCount && guard < 1000; guard++) {
     const share = rng.chance(0.6) ? 2 : rng.chance(0.5) ? 1 : 3;
     const keep = new Set(rng.shuffle(LAYERS).slice(0, share));
     const c = {
-      sense: keep.has('sense') ? killer.sense : rng.pick(traitIds('sense')),
-      phobia: keep.has('phobia') ? killer.phobia : rng.pick(traitIds('phobia')),
-      pattern: keep.has('pattern') ? killer.pattern : rng.pick(traitIds('pattern')),
-      tool: keep.has('tool') ? killer.tool : rng.pick(traitIds('tool')),
+      sense: keep.has('sense') ? killer.sense : rng.pick(pool.sense),
+      phobia: keep.has('phobia') ? killer.phobia : rng.pick(pool.phobia),
+      pattern: keep.has('pattern') ? killer.pattern : rng.pick(pool.pattern),
+      tool: keep.has('tool') ? killer.tool : rng.pick(pool.tool),
     };
     const k = killerKey(c);
     if (seen.has(k)) continue;

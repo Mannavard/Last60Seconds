@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks';
 import { contradicts, fitsJournal, isLocked, markOf, pickedTrait, type Suspect } from '../../core/caseGen';
 import { isLastNight } from '../../core/run';
-import { LAYERS, LAYER_NAMES, TRAITS, traitIds, type LayerId, type TraitDef } from '../../data/traits';
+import { LAYERS, LAYER_NAMES, TRAITS, type LayerId, type TraitDef } from '../../data/traits';
 import { spriteUrl } from '../../render/sprites';
 import { closeCase, interrogateSuspect, nextNight, run, toggleMark, toggleSuspect } from '../../state/run';
 import type { Alibi } from '../../core/run';
@@ -112,7 +112,7 @@ export function Dossier() {
           {LAYERS.map((l) => (
             <div key={l} class="signs__layer">
               <span class="signs__head">{LAYER_NAMES[l]}</span>
-              {traitIds(l).map((id) => {
+              {(r.pool[l] as readonly string[]).map((id) => {
                 const m = markOf(cs, l, id);
                 const locked = isLocked(cs, l);
                 const def = traitDef(l, id);

@@ -64,7 +64,8 @@ describe('planPurge', () => {
     for (const { killer, night } of scenarios()) {
       if (killer.pattern === 'pedant') continue;
       const plan = planPurge(night.spots, killer, { house: night.house });
-      const walked = plan.targets.filter((t) => t !== plan.throughWall);
+      // The returner comes back for his last spot on purpose.
+      const walked = plan.targets.filter((t) => t !== plan.throughWall).slice(0, killer.pattern === 'returner' ? -1 : undefined);
       const parts = killer.pattern === 'brawler'
         ? [walked.filter((i) => night.spots[i].nearDoor), walked.filter((i) => !night.spots[i].nearDoor)]
         : [walked];

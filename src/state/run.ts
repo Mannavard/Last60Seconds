@@ -5,8 +5,9 @@ import type { Observation } from '../core/observe';
 import { markTraitSeen } from '../core/progress';
 import { advanceNight, createRun, interrogate, nightRng, type Alibi, type Run } from '../core/run';
 import { settleCase, type Verdict } from '../core/verdict';
-import { caseById } from '../data/cases';
-import { LAYERS, type LayerId } from '../data/traits';
+import { caseById, COPYCAT_BASE, DAILY_MIN, isStoryCase } from '../data/cases';
+import { FULL_POOL, LAYERS, poolFor, type LayerId } from '../data/traits';
+import { progress } from './progress';
 import { updateProgress } from './progress';
 
 /** The case being played right now (null outside a case). */
@@ -14,7 +15,13 @@ export const run = signal<Run | null>(null);
 
 export function startRun(caseId: number): void {
   const info = caseById(caseId);
-  run.value = createRun(info, `${caseId}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`);
+  const p = progress.value;
+  const story = isStoryCase(caseId);
+  // Story cases grow their trait pool with every solved case; copycats and the daily use everything.
+  const pool = story ? poolFor(p.solvedCases.length) : FULL_POOL;
+  const threat = caseId > COPYCAT_BASE && caseId < DAILY_MIN ? p.threat : 0;
+  const seed = caseId >= DAILY_MIN ? `daily-${caseId}` : `${caseId}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+  run.value = createRun(info, seed, pool, threat);
   if (info.hint) {
     const { layer, trait } = info.hint;
     updateProgress((p) => markTraitSeen(p, layer, trait));

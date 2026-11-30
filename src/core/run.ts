@@ -1,5 +1,5 @@
 import type { CaseInfo } from '../data/cases';
-import type { LayerId } from '../data/traits';
+import { BASE_POOL, type LayerId, type TraitPool } from '../data/traits';
 import type { Observation } from './observe';
 import { ALIBI_HOLDS } from '../data/office';
 import { generateCase, type CaseState } from './caseGen';
@@ -30,6 +30,10 @@ export interface Run {
   deaths: number;
   /** Interrogated suspects: 'clear' = alibi holds, 'none' = no alibi. */
   alibis: Record<number, Alibi>;
+  /** Traits this case's killer and suspects come from. */
+  pool: TraitPool;
+  /** Threat level (0 = story); see THREATS. */
+  threat: number;
 }
 
 export type Alibi = 'clear' | 'none';
@@ -38,14 +42,15 @@ export type Alibi = 'clear' | 'none';
  * Start a case. The story's hinted trait is fixed and already confirmed;
  * everything else comes from the seed, so every replay is a new killer.
  */
-export function createRun(info: CaseInfo, seed: string): Run {
+export function createRun(info: CaseInfo, seed: string, pool: TraitPool = BASE_POOL, threat = 0): Run {
   const fixed = info.hint ? { [info.hint.layer]: info.hint.trait } : {};
   const cs = generateCase(new Rng(seed).fork('case'), {
     fixed,
     revealed: info.hint ? [info.hint.layer] : [],
+    pool,
   });
   cs.night = 1;
-  return { caseId: info.id, seed, cs, rumors: [], observations: [], deaths: 0, alibis: {} };
+  return { caseId: info.id, seed, cs, rumors: [], observations: [], deaths: 0, alibis: {}, pool, threat };
 }
 
 /** Deterministic per-night generator for this run. */

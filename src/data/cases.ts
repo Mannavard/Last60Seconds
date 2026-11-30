@@ -92,8 +92,80 @@ export const CASES: readonly CaseInfo[] = [
   },
 ];
 
+/* ---------- After the story: copycats and the case of the day ---------- */
+
+export const COPYCAT_BASE = 100;
+/** Daily case ids are the date as a number: 20261130. */
+export const DAILY_MIN = 20_000_000;
+
+const DISTRICTS = ['Промзона за вокзалом', 'Старый фонд на Набережной', 'Посёлок у карьера', 'Общежития у порта', 'Коттеджи за кольцевой', 'Слобода у кладбища', 'Микрорайон Северный'];
+const NICKS = ['Тень', 'Сосед снизу', 'Гость в дождь', 'Почтальон', 'Ночной сторож', 'Звонарь', 'Человек без лица', 'Мастер на час'];
+const LINES = [
+  'Почерк знакомый — но это не он. Кто-то начитался газет.',
+  'Дома открыты изнутри. Свидетелей нет. Отдел снова зовёт тебя.',
+  'Он подражает тем, кого ты уже поймал. Но у него свои привычки.',
+  'Город затих после твоих дел. И вот — снова.',
+];
+
+function pick<T>(list: readonly T[], n: number): T {
+  return list[((n % list.length) + list.length) % list.length];
+}
+
+/** Endless procedural cases after the story: no starting clue, any trait. */
+export function copycatCase(n: number): CaseInfo {
+  return {
+    id: COPYCAT_BASE + n,
+    title: `${pick(NICKS, n * 3 + 1)} (подражатель №${n})`,
+    district: pick(DISTRICTS, n * 5 + 2),
+    victims: 2 + (n % 4),
+    teaser: 'Подражатель. Без зацепок.',
+    plot: [pick(LINES, n), 'Ни одной зацепки в брифинге. Только ты, его привычки и пять ночей.'],
+    photo: { x: 40 + ((n * 17) % 40), y: 35 + ((n * 11) % 40), zoom: 1.8 + (n % 3) * 0.4 },
+  };
+}
+
+export function dailyId(date: Date = new Date()): number {
+  return date.getFullYear() * 10_000 + (date.getMonth() + 1) * 100 + date.getDate();
+}
+
+/** The same case for everyone on a given day. */
+export function dailyCase(id: number = dailyId()): CaseInfo {
+  const y = Math.floor(id / 10_000);
+  const m = Math.floor(id / 100) % 100;
+  const d = id % 100;
+  return {
+    id,
+    title: `Дело дня · ${String(d).padStart(2, '0')}.${String(m).padStart(2, '0')}.${y}`,
+    district: pick(DISTRICTS, id),
+    victims: 1 + (id % 5),
+    teaser: 'Одно дело на всех. Чем меньше ночей — тем лучше.',
+    plot: ['Сегодня у всех агентов Отдела 60 одно и то же дело. Один и тот же убийца, одни и те же дома.', pick(LINES, id)],
+    photo: { x: 40 + (id % 40), y: 35 + ((id >> 3) % 40), zoom: 2 },
+  };
+}
+
 export function caseById(id: number): CaseInfo {
+  if (id >= DAILY_MIN) return dailyCase(id);
+  if (id > COPYCAT_BASE) return copycatCase(id - COPYCAT_BASE);
   const c = CASES.find((x) => x.id === id);
   if (!c) throw new Error(`Unknown case ${id}`);
   return c;
 }
+
+export const isStoryCase = (id: number) => id < COPYCAT_BASE;
+
+/** Short case number for stamps and titles: 3, П-2, ДЕНЬ. */
+export function caseLabel(id: number): string {
+  if (id >= DAILY_MIN) return 'ДЕНЬ';
+  if (id > COPYCAT_BASE) return `П-${id - COPYCAT_BASE}`;
+  return `№${id}`;
+}
+
+/** Threat levels after the story: each adds one twist on top of the previous. */
+export const THREATS: readonly { name: string; desc: string }[] = [
+  { name: 'Обычная', desc: 'Как в сюжете.' },
+  { name: 'Слухи лгут', desc: 'Слух правдив только в 60% случаев.' },
+  { name: 'Дотошный', desc: '+1 проверка каждую ночь.' },
+  { name: 'Без света', desc: 'УФ-фонарь не работает.' },
+];
+export const THREAT_REWARD = 0.25;

@@ -19,6 +19,13 @@ export interface Progress {
   perks: PerkId[];
   /** Perks offered after a solved case, waiting for the player's pick. */
   perkOffer: PerkId[];
+  /** Copycat cases solved after the story. */
+  copycats: number;
+  /** Chosen threat level for copycats, and the highest unlocked. */
+  threat: number;
+  maxThreat: number;
+  /** Case of the day: date id → fewest nights it took. */
+  daily: Record<string, number>;
 }
 
 export interface KeyValueStore {
@@ -33,7 +40,7 @@ export const MAX_STARS = 3;
 export function defaultProgress(): Progress {
   return {
     version: 1, unlockedCase: 1, solvedCases: [], stars: MAX_STARS, budget: 0, seenTraits: [], introSeen: false,
-    gadgets: ['uv'], loadout: ['uv'], perks: [], perkOffer: [],
+    gadgets: ['uv'], loadout: ['uv'], perks: [], perkOffer: [], copycats: 0, threat: 0, maxThreat: 0, daily: {},
   };
 }
 

@@ -1,5 +1,5 @@
 import art from '../../assets/menu-bg-sm.webp';
-import type { CaseInfo } from '../../data/cases';
+import { caseLabel, type CaseInfo } from '../../data/cases';
 
 /** Case "evidence photo": a crop of the key art, desaturated, with a case-number stamp. */
 export function CasePhoto({ info, locked, large }: { info: CaseInfo; locked?: boolean; large?: boolean }) {
@@ -11,7 +11,7 @@ export function CasePhoto({ info, locked, large }: { info: CaseInfo; locked?: bo
         alt=""
         style={{ objectPosition: `${x}% ${y}%`, transformOrigin: `${x}% ${y}%`, transform: `scale(${zoom})` }}
       />
-      <span class="case-photo__stamp">№{info.id}</span>
+      <span class="case-photo__stamp">{caseLabel(info.id)}</span>
       {locked && <span class="case-photo__lock">???</span>}
     </div>
   );

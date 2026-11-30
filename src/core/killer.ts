@@ -1,15 +1,15 @@
 import { BALANCE } from '../data/balance';
-import { LAYERS, TRAITS, traitIds, type Killer, type TraitDef } from '../data/traits';
+import { BASE_POOL, LAYERS, TRAITS, type Killer, type TraitDef, type TraitPool } from '../data/traits';
 import type { Rng } from './rng';
 import { distanceMap } from './path';
 import type { Grid, NightSpot, Point } from './types';
 
-export function randomKiller(rng: Rng): Killer {
+export function randomKiller(rng: Rng, pool: TraitPool = BASE_POOL): Killer {
   return {
-    sense: rng.pick(traitIds('sense')),
-    phobia: rng.pick(traitIds('phobia')),
-    pattern: rng.pick(traitIds('pattern')),
-    tool: rng.pick(traitIds('tool')),
+    sense: rng.pick(pool.sense),
+    phobia: rng.pick(pool.phobia),
+    pattern: rng.pick(pool.pattern),
+    tool: rng.pick(pool.tool),
   };
 }
 
@@ -78,7 +78,8 @@ export function checksFor(killer: Killer, base: number = BALANCE.clearCount, spo
  * IN WHAT ORDER comes from how he moves through a house:
  *  - pedant (organised): one careful round by the numbers, one extra check;
  *  - brawler (blitz attack): everything at the door first, then rushes — one check fewer;
- *  - sadist (plays with the victim): hits through a wall next to his first strike.
+ *  - sadist (plays with the victim): hits through a wall next to his first strike;
+ *  - returner: walks his round, leaves — and comes back for one more spot.
  * Others walk room by room, never zig-zagging across the house.
  */
 export function planPurge(spots: readonly NightSpot[], killer: Killer, opts: PurgeOptions = {}): PurgePlan {
@@ -110,7 +111,11 @@ function order(spots: readonly NightSpot[], killer: Killer, set: number[], wall:
   if (killer.pattern === 'pedant') return [...set].sort((a, b) => a - b);
   const walked = set.filter((i) => i !== wall);
   let out: number[];
-  if (killer.pattern === 'brawler') {
+  if (killer.pattern === 'returner') {
+    // The least wanted spot of his set is the one he comes back for, at the very end.
+    const back = [...walked].sort((a, b) => spotWeight(spots[a], killer) - spotWeight(spots[b], killer) || b - a)[0];
+    out = [...walk(spots, walked.filter((i) => i !== back), house), back];
+  } else if (killer.pattern === 'brawler') {
     const door = walked.filter((i) => spots[i].nearDoor);
     out = [...walk(spots, door, house), ...walk(spots, walked.filter((i) => !door.includes(i)), house, door)];
   } else {

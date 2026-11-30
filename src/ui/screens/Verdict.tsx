@@ -2,7 +2,7 @@ import { useEffect } from 'preact/hooks';
 import { sfx } from '../../audio/sfx';
 import { MAX_STARS } from '../../core/progress';
 import type { Verdict as VerdictResult } from '../../core/verdict';
-import { CASES, caseById } from '../../data/cases';
+import { CASES, caseById, isStoryCase } from '../../data/cases';
 import { LAYERS, LAYER_NAMES, TRAITS, type TraitDef } from '../../data/traits';
 import type { Run } from '../../core/run';
 import { pickedTrait } from '../../core/caseGen';
@@ -65,8 +65,8 @@ export function Verdict() {
             </div>
           </>
         )}
-        {next && <p class="verdict__unlock">Открыто новое дело: №{next.id} «{next.title}»</p>}
-        {!next && <p class="verdict__unlock">Ты раскрыл все дела этой версии. Спасибо, что играл!</p>}
+        {isStoryCase(v.caseId) && next && <p class="verdict__unlock">Открыто новое дело: №{next.id} «{next.title}»</p>}
+        {isStoryCase(v.caseId) && !next && <p class="verdict__unlock">Сюжет раскрыт. Но в городе появились подражатели — и каждый день новое общее дело.</p>}
       </Screen>
     );
   }

@@ -60,3 +60,22 @@ describe('generateCase options', () => {
     expect(cs.revealed).toEqual({ tool: true });
   });
 });
+
+describe('after the story', () => {
+  it('copycats and the daily case have no starting clue; the daily is the same for everyone', async () => {
+    const { caseById, copycatCase, dailyCase, dailyId } = await import('../src/data/cases');
+    const { FULL_POOL, poolFor, BASE_POOL } = await import('../src/data/traits');
+    expect(copycatCase(3).hint).toBeUndefined();
+    expect(caseById(103).title).toBe(copycatCase(3).title);
+    const id = dailyId(new Date(2026, 10, 30));
+    expect(id).toBe(20261130);
+    expect(caseById(id).title).toBe(dailyCase(id).title);
+    const a = createRun(dailyCase(id), `daily-${id}`, FULL_POOL);
+    const b = createRun(dailyCase(id), `daily-${id}`, FULL_POOL);
+    expect(a.cs.killer).toEqual(b.cs.killer);
+    expect(poolFor(0)).toEqual(BASE_POOL);
+    expect(poolFor(2).sense).toContain('smell');
+    expect(poolFor(2).tool).toContain('hammer');
+    expect(poolFor(2).phobia).not.toContain('nycto');
+  });
+});

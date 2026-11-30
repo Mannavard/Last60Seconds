@@ -1,5 +1,5 @@
 import { BALANCE } from '../../data/balance';
-import { caseById } from '../../data/cases';
+import { caseById, caseLabel } from '../../data/cases';
 import { LAYER_NAMES, TRAITS, type TraitDef } from '../../data/traits';
 import { startRun } from '../../state/run';
 import { GADGETS } from '../../data/office';
@@ -22,7 +22,7 @@ export function Briefing() {
 
   return (
     <Screen
-      title={`ДЕЛО №${info.id}`}
+      title={`ДЕЛО ${caseLabel(info.id)}`}
       canGoBack
       footer={<Button variant="danger" wide onClick={enter}>ВОЙТИ В ТРАНС ▶</Button>}
     >

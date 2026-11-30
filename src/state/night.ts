@@ -72,6 +72,9 @@ export function beginNight(): void {
     extraRumors: mods.extraRumors,
     sureRumors: mods.sureRumors,
     deadSeen: mods.deadSeen,
+    pool: r.pool,
+    rumorTruth: r.threat >= 1 ? 0.6 : BALANCE.rumorTruth,
+    extraChecks: r.threat >= 2 ? 1 : 0,
   });
   nightNumber.value = r.cs.night;
   chosen.value = null;
@@ -79,7 +82,7 @@ export function beginNight(): void {
   bubble.value = null;
   uvRoom.value = null;
   searching.value = null;
-  uvCharges.value = mods.uvCharges;
+  uvCharges.value = r.threat >= 3 ? 0 : mods.uvCharges;
   actionsLeft.value = mods.actions;
   purge.value = null;
   rumorsShown = 0;

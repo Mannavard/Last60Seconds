@@ -4,10 +4,10 @@ import type { TagId } from './tags';
 export const LAYERS = ['sense', 'phobia', 'pattern', 'tool'] as const;
 export type LayerId = (typeof LAYERS)[number];
 
-export type SenseId = 'ear' | 'night' | 'sharp';
-export type PhobiaId = 'lame' | 'claustro' | 'hydro';
-export type PatternId = 'pedant' | 'brawler' | 'sadist';
-export type ToolId = 'axe' | 'shock' | 'knife';
+export type SenseId = 'ear' | 'night' | 'sharp' | 'smell';
+export type PhobiaId = 'lame' | 'claustro' | 'hydro' | 'nycto';
+export type PatternId = 'pedant' | 'brawler' | 'sadist' | 'returner';
+export type ToolId = 'axe' | 'shock' | 'knife' | 'hammer';
 
 export interface Killer {
   sense: SenseId;
@@ -58,6 +58,13 @@ export const TRAITS: { [L in LayerId]: Record<Killer[L], TraitDef> } = {
       clue: 'Он сразу смотрел туда, где светло и всё на виду.',
       effect: { tags: ['light', 'open'], kind: 'sense' },
     },
+    smell: {
+      name: 'Нюх',
+      desc: 'идёт на запах одежды и белья',
+      rumors: ['Он долго втягивает воздух у порога.', 'Он поднёс к лицу чей-то шарф с вешалки.'],
+      clue: 'Он шёл по запаху — к одежде, к белью, к шторам.',
+      effect: { tags: ['cloth'], kind: 'sense' },
+    },
   },
   phobia: {
     lame: {
@@ -81,6 +88,13 @@ export const TRAITS: { [L in LayerId]: Record<Killer[L], TraitDef> } = {
       clue: 'Воды он боялся. Ванную обошёл стороной.',
       effect: { tags: ['water'], kind: 'phobia' },
     },
+    nycto: {
+      name: 'Боится темноты',
+      desc: 'не суётся в темноту',
+      rumors: ['Он щёлкает каждым выключателем на лестнице.', 'Он светит фонарём в каждый угол, прежде чем шагнуть.'],
+      clue: 'Темноты он боялся — в чёрные углы не лез.',
+      effect: { tags: ['dark'], kind: 'phobia' },
+    },
   },
   pattern: {
     pedant: {
@@ -100,6 +114,12 @@ export const TRAITS: { [L in LayerId]: Record<Killer[L], TraitDef> } = {
       desc: 'бьёт сквозь стены',
       rumors: ['Смех. Он колотит кулаком по стенам.', 'Удар прошёл сквозь стену соседней квартиры.'],
       clue: 'Он бил прямо через стены — и попадал.',
+    },
+    returner: {
+      name: 'Возвращается',
+      desc: 'уходит — и возвращается проверить ещё раз',
+      rumors: ['Шаги затихли внизу… и снова пошли наверх.', 'Он уходил. И вернулся. Дважды.'],
+      clue: 'Он уже уходил — и вдруг вернулся. За последним.',
     },
   },
   tool: {
@@ -124,8 +144,42 @@ export const TRAITS: { [L in LayerId]: Record<Killer[L], TraitDef> } = {
       clue: 'Нож. Он резал ткань, будто знал, что там кто-то есть.',
       effect: { tags: ['cloth'], kind: 'tool' },
     },
+    hammer: {
+      name: 'Молоток',
+      desc: 'бьёт по железу',
+      rumors: ['Звон металла о металл.', 'На перилах — свежие вмятины.'],
+      clue: 'Молоток. Он колотил по железу — по трубам, по ванне, по котлу.',
+      effect: { tags: ['metal'], kind: 'tool' },
+    },
   },
 };
+
+/** Which traits killers can be built from. */
+export type TraitPool = { [L in LayerId]: readonly Killer[L][] };
+
+/** The first three of every layer — what the story starts with. */
+export const BASE_POOL: TraitPool = {
+  sense: ['ear', 'night', 'sharp'],
+  phobia: ['lame', 'claustro', 'hydro'],
+  pattern: ['pedant', 'brawler', 'sadist'],
+  tool: ['axe', 'shock', 'knife'],
+};
+
+/** New traits join the pool one by one as cases get solved (index = solved cases needed - 1). */
+export const EXTRA_TRAITS: readonly { layer: LayerId; id: string }[] = [
+  { layer: 'sense', id: 'smell' },
+  { layer: 'tool', id: 'hammer' },
+  { layer: 'phobia', id: 'nycto' },
+  { layer: 'pattern', id: 'returner' },
+];
+
+export function poolFor(solvedCases: number): TraitPool {
+  const pool = { sense: [...BASE_POOL.sense], phobia: [...BASE_POOL.phobia], pattern: [...BASE_POOL.pattern], tool: [...BASE_POOL.tool] };
+  EXTRA_TRAITS.slice(0, solvedCases).forEach(({ layer, id }) => (pool[layer] as string[]).push(id));
+  return pool as TraitPool;
+}
+
+export const FULL_POOL: TraitPool = poolFor(EXTRA_TRAITS.length);
 
 export function traitIds<L extends LayerId>(layer: L): Killer[L][] {
   return Object.keys(TRAITS[layer]) as Killer[L][];

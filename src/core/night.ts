@@ -1,5 +1,5 @@
 import { BALANCE } from '../data/balance';
-import { LAYERS, TRAITS, traitIds, type Killer, type LayerId, type TraitDef } from '../data/traits';
+import { BASE_POOL, LAYERS, TRAITS, type Killer, type LayerId, type TraitDef, type TraitPool } from '../data/traits';
 import type { TagId } from '../data/tags';
 import { generateHouse } from './house';
 import { planPurge, type PurgePlan } from './killer';
@@ -43,6 +43,12 @@ export interface NightOptions {
   extraRumors?: number;
   /** Observations kept when killed in a spot (perk). */
   deadSeen?: number;
+  /** Traits a lying rumour may name. */
+  pool?: TraitPool;
+  /** Chance a rumour is true (threat levels lower it). */
+  rumorTruth?: number;
+  /** Extra checks per night (threat levels). */
+  extraChecks?: number;
   sureRumors?: number;
 }
 
@@ -57,22 +63,27 @@ export function createNight(rng: Rng, killer: Killer, opts: NightOptions = {}): 
   }));
   const evidenceIndex = r.int(0, spots.length - 1);
   const k = Math.min(Math.max((opts.night ?? 2) - 1, 0), BALANCE.clearByNight.length - 1);
-  const rumors = makeRumors(r, killer, opts.rumorCount ?? BALANCE.rumorsByNight[k] + (opts.extraRumors ?? 0), opts.sureRumors ?? 0);
+  const rumors = makeRumors(
+    r, killer, opts.rumorCount ?? BALANCE.rumorsByNight[k] + (opts.extraRumors ?? 0), opts.sureRumors ?? 0,
+    opts.pool ?? BASE_POOL, opts.rumorTruth ?? BALANCE.rumorTruth,
+  );
   return {
-    house, spots, evidenceIndex, rumors, playerSpot: null, clearCount: BALANCE.clearByNight[k], searched: [], foundEvidence: false,
+    house, spots, evidenceIndex, rumors, playerSpot: null, clearCount: BALANCE.clearByNight[k] + (opts.extraChecks ?? 0), searched: [], foundEvidence: false,
     deadSeen: opts.deadSeen ?? BALANCE.observationsDead,
   };
 }
 
 /** Rumours from different layers; each is true with `rumorTruth` chance, "sure" ones always true. */
-export function makeRumors(rng: Rng, killer: Killer, count: number, sure = 0): Rumor[] {
+export function makeRumors(
+  rng: Rng, killer: Killer, count: number, sure = 0, pool: TraitPool = BASE_POOL, truth: number = BALANCE.rumorTruth,
+): Rumor[] {
   const layers = rng.shuffle(LAYERS);
   const out: Rumor[] = [];
   for (let i = 0; i < Math.min(count + sure, layers.length); i++) {
     const layer = layers[i];
     const isSure = i >= count;
-    const truthful = isSure || rng.chance(BALANCE.rumorTruth);
-    const ids = traitIds(layer) as string[];
+    const truthful = isSure || rng.chance(truth);
+    const ids = pool[layer] as readonly string[];
     const real = killer[layer] as string;
     const traitId = truthful ? real : rng.pick(ids.filter((id) => id !== real));
     const def = (TRAITS[layer] as Record<string, TraitDef>)[traitId];

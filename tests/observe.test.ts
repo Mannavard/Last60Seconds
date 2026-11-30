@@ -5,14 +5,14 @@ import { observe, type Observation } from '../src/core/observe';
 import { Rng } from '../src/core/rng';
 import { BALANCE } from '../src/data/balance';
 import type { TagId } from '../src/data/tags';
-import { LAYER_NAMES, LAYERS, TRAITS, traitIds, type Killer, type LayerId, type TraitDef } from '../src/data/traits';
+import { BASE_POOL, FULL_POOL, LAYER_NAMES, LAYERS, TRAITS, traitIds, type Killer, type LayerId, type TraitDef, type TraitPool } from '../src/data/traits';
 
 const def = (layer: LayerId, id: string): TraitDef => (TRAITS[layer] as Record<string, TraitDef>)[id];
 const effectTags = (layer: LayerId, id: string): readonly TagId[] => def(layer, id).effect?.tags ?? [];
 
-function nightsFor(seed: number, n: number) {
+function nightsFor(seed: number, n: number, pool: TraitPool = BASE_POOL) {
   const rng = new Rng(seed);
-  const killer = randomKiller(rng);
+  const killer = randomKiller(rng, pool);
   const nights = Array.from({ length: n }, (_, i) => {
     const night = createNight(rng.fork(`n${i}`), killer);
     const plan = planPurge(night.spots, killer);
@@ -74,14 +74,14 @@ describe('observe', () => {
    * A reasoner that tries every possible killer against what was seen: hard facts must hold,
    * "left a spot he'd want alone" counts against. A layer is guessed when all best fits agree on it.
    */
-  function solve(all: Observation[]): Partial<Killer> {
+  function solve(all: Observation[], pool: TraitPool = BASE_POOL): Partial<Killer> {
     const has = (tags: readonly TagId[], spotTags: readonly TagId[]) => tags.some((t) => spotTags.includes(t));
     let best: Killer[] = [];
     let bestScore = -Infinity;
-    for (const sense of traitIds('sense'))
-      for (const phobia of traitIds('phobia'))
-        for (const tool of traitIds('tool'))
-          for (const pattern of traitIds('pattern')) {
+    for (const sense of pool.sense)
+      for (const phobia of pool.phobia)
+        for (const tool of pool.tool)
+          for (const pattern of pool.pattern) {
             const want = [...effectTags('sense', sense), ...effectTags('tool', tool)];
             const fear = effectTags('phobia', phobia);
             let ok = true;
@@ -108,12 +108,12 @@ describe('observe', () => {
     return guess;
   }
 
-  function accuracy(nights: number, trials = 400) {
+  function accuracy(nights: number, trials = 400, pool: TraitPool = BASE_POOL) {
     const right: Record<LayerId, number> = { sense: 0, phobia: 0, pattern: 0, tool: 0 };
     let whole = 0;
     for (let i = 0; i < trials; i++) {
-      const run = nightsFor(9000 + i, nights);
-      const g = solve(run.nights.flatMap((n) => n.obs));
+      const run = nightsFor(9000 + i, nights, pool);
+      const g = solve(run.nights.flatMap((n) => n.obs), pool);
       let all = true;
       for (const l of LAYERS) {
         if (g[l] === run.killer[l]) right[l]++;
@@ -129,6 +129,14 @@ describe('observe', () => {
     for (const [l, share] of layers) expect(share, l).toBeGreaterThan(0.8);
     expect(whole).toBeGreaterThan(0.65);
   });
+
+  it('with all 16 traits (copycats) it takes longer but stays solvable', () => {
+    const three = accuracy(3, 200, FULL_POOL).whole;
+    const five = accuracy(5, 200, FULL_POOL).whole;
+    // Observations alone; evidence, rumours and interrogation add the rest.
+    expect(five).toBeGreaterThan(0.4);
+    expect(five).toBeGreaterThan(three);
+  }, 30_000);
 
   it('one night is never enough — the player has to come back', () => {
     expect(accuracy(1).whole).toBeLessThan(0.25);

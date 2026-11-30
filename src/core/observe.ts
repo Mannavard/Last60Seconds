@@ -85,6 +85,10 @@ function patternObs(killer: Killer, plan: PurgePlan, spots: readonly NightSpot[]
       ? { kind: 'pattern', pattern, text: 'Начал с самой двери — с тех, кто ближе к выходу.' }
       : null;
   }
+  if (pattern === 'returner') {
+    const last = spots[plan.targets[plan.targets.length - 1]];
+    return { kind: 'pattern', pattern, text: `Уже уходил — и вернулся. Последним проверил ${label(last)}.` };
+  }
   const wall = plan.throughWall !== null ? spots[plan.throughWall] : null;
   return {
     kind: 'pattern',
