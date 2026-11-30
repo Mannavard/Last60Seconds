@@ -1,6 +1,6 @@
 import { signal } from '@preact/signals';
 import { sfx, rumorSound } from '../audio/sfx';
-import { createNight, hide, runPurge, search, tracesRoom, type NightOutcome, type NightState, type PurgeStep, type Rumor } from '../core/night';
+import { applyAction, createNight, hide, RECON_ACTIONS, runPurge, search, tracesRoom, type ReconAction, type NightOutcome, type NightState, type PurgeStep, type Rumor } from '../core/night';
 import type { PurgePlan } from '../core/killer';
 import type { Observation } from '../core/observe';
 import { nightRng } from '../core/run';
@@ -38,6 +38,7 @@ export const searching = signal<{ spot: number; progress: number } | null>(null)
 /** Bumped after each search so the UI re-reads night.searched / foundEvidence. */
 export const searchTick = signal(0);
 export const uvCharges = signal(0);
+export const actionsLeft = signal(0);
 export const purge = signal<PurgeResult | null>(null);
 /** Short feedback line, e.g. "too early". */
 export const notice = signal<string | null>(null);
@@ -69,6 +70,7 @@ export function beginNight(): void {
   uvRoom.value = null;
   searching.value = null;
   uvCharges.value = BALANCE.uvChargesPerNight;
+  actionsLeft.value = BALANCE.actionsPerNight;
   purge.value = null;
   rumorsShown = 0;
   handleTurned = false;
@@ -219,6 +221,24 @@ export function endHide(): void {
   phase.value = 'purge';
   timeLeft.value = 0;
   purge.value = runPurge(nightRng(r).fork('purge'), n, r.cs.killer);
+}
+
+/**
+ * Recon action on the spot you're at. Costs recon time, and the noise you make means
+ * you miss the next thing said behind the door.
+ */
+export function doAction(kind: ReconAction): void {
+  const n = night.value;
+  const at = chosen.value;
+  if (!n || at === null || phase.value !== 'recon' || actionsLeft.value <= 0 || searching.value) return;
+  applyAction(n, kind, at);
+  actionsLeft.value -= 1;
+  elapsedBeforePause += BALANCE.actionSeconds;
+  const lost = rumorsShown < n.rumors.length;
+  if (lost) n.rumors.splice(rumorsShown, 1);
+  night.value = { ...n };
+  sfx.step(0.6);
+  say(`${RECON_ACTIONS[kind].done}${lost ? ' Из-за шума ты что-то пропустил за дверью.' : ''}`);
 }
 
 /** UV lamp: lights up traces in the room where the evidence is. */

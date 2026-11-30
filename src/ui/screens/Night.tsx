@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'preact/hooks';
 import { LAYER_NAMES } from '../../data/traits';
+import { RECON_ACTIONS, type ReconAction } from '../../core/night';
 import {
-  beginNight, choose, chosen, endHide, night, nightNumber, notice, pauseNight, phase, phaseTotal, purge,
+  actionsLeft, beginNight, choose, doAction, chosen, endHide, night, nightNumber, notice, pauseNight, phase, phaseTotal, purge,
   resumeNight, searching, startHide, startSearch, timeLeft, useUv, uvCharges,
 } from '../../state/night';
 import { finished, flash, ghost, log, nightClues, nightSeen, playPurge, resetPurge, speed, toggleSpeed } from '../../state/purgePlayer';
@@ -103,6 +104,16 @@ export function Night() {
             {ph === 'recon' && <Button variant="danger" onClick={startHide}>ДАЛЬШЕ ▶</Button>}
             {ph === 'hide' && <Button variant="danger" disabled={chosen.value === null} onClick={endHide}>Я ГОТОВ ▶</Button>}
           </div>
+          {ph === 'recon' && (
+            <div class="night__tools" role="group" aria-label="Действия с укрытием">
+              <span class="dim">С укрытием ×{actionsLeft.value}:</span>
+              {(Object.keys(RECON_ACTIONS) as ReconAction[]).map((k) => (
+                <Button key={k} small disabled={chosen.value === null || actionsLeft.value <= 0 || searching.value !== null} onClick={() => doAction(k)}>
+                  {RECON_ACTIONS[k].label}
+                </Button>
+              ))}
+            </div>
+          )}
         </div>
       )}
       {(ph !== 'purge' || (finished.value && ghost.value)) && <SpotStrip />}

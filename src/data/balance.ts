@@ -33,6 +33,9 @@ export const BALANCE = {
   observationsDead: 1,
   /** Chance a survivor notices his habit tonight. */
   habitObservationChance: 0.6,
+  /** Recon actions (radio, light, window, water): how many per night and how much recon time each eats. */
+  actionsPerNight: 2,
+  actionSeconds: 3,
   /** Seconds to search one spot for evidence (the clock keeps running). */
   searchSeconds: 2.5,
 

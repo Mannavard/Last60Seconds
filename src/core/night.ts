@@ -89,6 +89,40 @@ export function applyDecoy(night: NightState, spotIndex: number): void {
   night.spots[spotIndex].addedTags.add('noise');
 }
 
+/** Things you can do to a spot during recon, to steer where he goes. */
+export type ReconAction = 'radio' | 'light' | 'window' | 'water';
+
+export const RECON_ACTIONS: Record<ReconAction, { label: string; done: string }> = {
+  radio: { label: 'РАДИО', done: 'Включил радио — теперь шумно только здесь.' },
+  light: { label: 'СВЕТ', done: 'Щёлкнул светом.' },
+  window: { label: 'ОКНО', done: 'Распахнул окно — тут всё на виду.' },
+  water: { label: 'ВОДА', done: 'Разлил воду — тут мокро.' },
+};
+
+function addTag(spot: NightSpot, tag: TagId): void {
+  spot.tags.add(tag);
+  spot.addedTags.add(tag);
+}
+
+/** Change a spot's tags: radio steals all [noise], light swaps [dark]↔[light], window adds [open], water adds [water]. */
+export function applyAction(night: NightState, kind: ReconAction, spotIndex: number): void {
+  const spot = night.spots[spotIndex];
+  if (!spot) throw new Error(`applyAction: bad spot ${spotIndex}`);
+  if (kind === 'radio') applyDecoy(night, spotIndex);
+  else if (kind === 'light') {
+    if (spot.tags.has('light')) {
+      spot.tags.delete('light');
+      spot.addedTags.delete('light');
+      addTag(spot, 'dark');
+    } else {
+      spot.tags.delete('dark');
+      spot.addedTags.delete('dark');
+      addTag(spot, 'light');
+    }
+  } else if (kind === 'window') addTag(spot, 'open');
+  else addTag(spot, 'water');
+}
+
 /** Search a spot for evidence. Returns true if the evidence was there. */
 export function search(night: NightState, spotIndex: number): boolean {
   if (spotIndex < 0 || spotIndex >= night.spots.length) throw new Error(`search: bad spot ${spotIndex}`);

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { planPurge, randomKiller } from '../src/core/killer';
-import { applyDecoy, buildPurgeScript, createNight, hide, makeRumors, resolveNight, runPurge, search, tracesRoom, type PurgeStep } from '../src/core/night';
+import { applyAction, applyDecoy, buildPurgeScript, createNight, hide, makeRumors, resolveNight, runPurge, search, tracesRoom, type PurgeStep } from '../src/core/night';
 import { isWalkable } from '../src/core/path';
 import { Rng } from '../src/core/rng';
 import { BALANCE } from '../src/data/balance';
-import { LAYERS } from '../src/data/traits';
+import { LAYERS, TRAITS } from '../src/data/traits';
 
 const cases = Array.from({ length: 150 }, (_, i) => {
   const rng = new Rng(1000 + i);
@@ -180,5 +180,38 @@ describe('runPurge across a case', () => {
         expect(script.at(-1)!.kind).toBe('leave');
       }
     }
+  });
+});
+
+describe('recon actions', () => {
+  it('change the tags he reacts to, and highlight them', () => {
+    const { night } = cases[5];
+    applyAction(night, 'water', 3);
+    expect(night.spots[3].tags.has('water')).toBe(true);
+    expect(night.spots[3].addedTags.has('water')).toBe(true);
+    applyAction(night, 'window', 3);
+    expect(night.spots[3].tags.has('open')).toBe(true);
+    const wasLight = night.spots[4].tags.has('light');
+    applyAction(night, 'light', 4);
+    expect(night.spots[4].tags.has('light')).toBe(!wasLight);
+    expect(night.spots[4].tags.has('dark')).toBe(wasLight);
+    applyAction(night, 'radio', 6);
+    expect(night.spots.filter((s) => s.tags.has('noise')).map((s) => s.index)).toEqual([6]);
+  });
+
+  it('can turn a safe spot into a target (luring works)', () => {
+    let changed = 0;
+    for (const { killer, night } of cases.slice(0, 60)) {
+      const sense = TRAITS.sense[killer.sense].effect!.tags[0];
+      const before = planPurge(night.spots, killer).targets;
+      const safe = night.spots.find((s) => !before.includes(s.index));
+      if (!safe) continue;
+      if (sense === 'noise') applyAction(night, 'radio', safe.index);
+      else if (sense === 'dark' || sense === 'light') {
+        if (!safe.tags.has(sense)) applyAction(night, 'light', safe.index);
+      } else applyAction(night, 'window', safe.index);
+      if (planPurge(night.spots, killer).targets.includes(safe.index)) changed++;
+    }
+    expect(changed).toBeGreaterThan(20);
   });
 });
