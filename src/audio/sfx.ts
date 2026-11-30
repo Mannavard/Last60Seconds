@@ -16,8 +16,25 @@ function audio(): AudioContext | null {
   }
 }
 
+/** The shared AudioContext, created even while muted (music fades itself). Null if unsupported. */
+export function audioContext(): AudioContext | null {
+  try {
+    ctx ??= new AudioContext();
+    if (ctx.state === 'suspended') void ctx.resume();
+    return ctx;
+  } catch {
+    return null;
+  }
+}
+
+const muteListeners: ((muted: boolean) => void)[] = [];
+export function onMuteChange(fn: (muted: boolean) => void): void {
+  muteListeners.push(fn);
+}
+
 export function setMuted(value: boolean): void {
   muted = value;
+  muteListeners.forEach((fn) => fn(value));
 }
 export function isMuted(): boolean {
   return muted;

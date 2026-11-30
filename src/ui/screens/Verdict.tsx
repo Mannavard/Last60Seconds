@@ -1,5 +1,6 @@
 import { useEffect } from 'preact/hooks';
 import { sfx } from '../../audio/sfx';
+import { memoryMotif } from '../../audio/music';
 import { MAX_STARS } from '../../core/progress';
 import type { Verdict as VerdictResult } from '../../core/verdict';
 import { CASES, caseById, isStoryCase } from '../../data/cases';
@@ -23,6 +24,7 @@ export function Verdict() {
   useEffect(() => {
     if (v?.kind === 'solved') sfx.good();
     else if (v) sfx.sting();
+    if (v?.memories.length) window.setTimeout(memoryMotif, 900);
   }, []);
 
   if (!v || !r) {

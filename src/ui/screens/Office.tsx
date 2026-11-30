@@ -7,6 +7,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { GADGETS, LOADOUT_SIZE, PERKS, type GadgetId } from '../../data/office';
 import { progress, updateProgress } from '../../state/progress';
 import { Button } from '../components/Button';
+import { MusicToggle } from '../components/MusicToggle';
 import { Screen } from '../components/Screen';
 
 /** Between cases: spend the budget on gadgets, pick what to take, see your perks. */
@@ -144,6 +145,8 @@ export function Office() {
       </section>
 
       <section class="panel office__section">
+        <h3>НАСТРОЙКИ</h3>
+        <div class="threat__opts"><MusicToggle /></div>
         <h3>ЭКСПЕРИМЕНТ: ОБЗОР ИЗ УКРЫТИЯ</h3>
         <p class="dim">
           Из укрытия видно только свою комнату (из открытого — ещё соседние). Остальное — темнота и звук. Наблюдения — только о том, что видел.

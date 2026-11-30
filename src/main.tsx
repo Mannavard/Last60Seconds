@@ -6,6 +6,7 @@ import '@fontsource/pixelify-sans/cyrillic-400.css';
 import '@fontsource/pixelify-sans/latin-600.css';
 import '@fontsource/pixelify-sans/cyrillic-600.css';
 import { App } from './app';
+import { initMusic } from './state/music';
 import './styles/theme.css';
 import './styles/components.css';
 import './styles/scenes.css';
@@ -15,6 +16,7 @@ import './styles/dossier.css';
 import './styles/crt.css';
 
 render(<App />, document.getElementById('app')!);
+initMusic();
 
 // Offline play + "add to home screen" (production builds only).
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {

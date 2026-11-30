@@ -1,0 +1,43 @@
+import { effect } from '@preact/signals';
+import { memoryMotif, setMood, setUrgency, startMusic, type Mood } from '../audio/music';
+import { route } from '../ui/router';
+import { nightMemories, phase, phaseTotal, timeLeft } from './night';
+import { finished } from './purgePlayer';
+
+/**
+ * Wires the music to the game: the mood follows the screen and the night phase,
+ * the hide-phase pulse follows the clock, and every returning memory plays its motif.
+ */
+export function initMusic(): void {
+  // Browsers only allow sound after a user gesture.
+  const unlock = () => {
+    startMusic();
+    window.removeEventListener('pointerdown', unlock);
+    window.removeEventListener('keydown', unlock);
+  };
+  window.addEventListener('pointerdown', unlock);
+  window.addEventListener('keydown', unlock);
+
+  effect(() => {
+    let mood: Mood = 'calm';
+    if (route.value.id === 'night') {
+      const ph = phase.value;
+      mood = ph === 'recon' ? 'recon' : ph === 'hide' ? 'hide' : finished.value ? 'calm' : 'purge';
+    }
+    setMood(mood);
+  });
+
+  effect(() => {
+    if (route.value.id === 'night' && phase.value === 'hide') setUrgency(1 - timeLeft.value / phaseTotal.value);
+  });
+
+  let heard = 0;
+  effect(() => {
+    const n = nightMemories.value.length;
+    if (n > heard) memoryMotif();
+    heard = n;
+  });
+}
+
+/** The verdict screen plays the motif itself when it shows memories. */
+export { memoryMotif };
