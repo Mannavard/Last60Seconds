@@ -13,7 +13,7 @@ import { SoundToggle } from '../components/SoundToggle';
 import { SpotStrip } from '../components/SpotStrip';
 import { go, reset } from '../router';
 
-const PHASE_LABEL = { recon: 'РАЗВЕДКА', hide: 'ПРЯЧЬСЯ!', purge: 'ОН ЗДЕСЬ' } as const;
+const PHASE_LABEL = { recon: 'РАЗВЕДКА', hide: 'ПРЯЧЬСЯ', purge: '' } as const;
 
 export function Night() {
   const r = run.value;
@@ -57,23 +57,22 @@ export function Night() {
   const hot = ph !== 'recon';
   const chosenSpot = chosen.value !== null ? n.spots[chosen.value] : null;
 
-  let hint: preact.ComponentChildren;
+  // One short line: what to do right now. Only before he comes in — then there is nothing to decide.
+  let hint: preact.ComponentChildren = null;
   if (notice.value) hint = notice.value;
   else if (ph === 'recon') hint = chosenSpot
-    ? <>Ты у <b>{chosenSpot.index + 1} · {chosenSpot.template.name}</b>. Можно обыскать — улика где-то в доме.</>
-    : <>Слушай, что за красной дверью. Тап по укрытию — подойти и обыскать.</>;
+    ? <>У <b>№{chosenSpot.index + 1} «{chosenSpot.template.name}»</b>. Обыскать — или слушать дверь.</>
+    : <>Тап по укрытию — подойти к нему. Слушай, что за дверью.</>;
   else if (ph === 'hide') hint = chosenSpot
-    ? <>Ты в укрытии <b>{chosenSpot.index + 1} · {chosenSpot.template.name}</b>. Можно передумать.</>
-    : <>Шаги на лестнице. <b>Выбери укрытие</b> — тап по мебели или карточке.</>;
-  else if (ghost.value) hint = <>Ты погиб. Смотри, <b>куда он идёт</b> — и что обходит стороной.</>;
-  else hint = chosenSpot ? <>Ты в укрытии <b>{chosenSpot.index + 1}</b>. Не дыши.</> : null;
+    ? <>Прячешься: <b>№{chosenSpot.index + 1} «{chosenSpot.template.name}»</b>. Можно перейти.</>
+    : <>Он у двери. <b>Выбери укрытие.</b></>;
 
   return (
     <div class={`screen night${ph === 'purge' && ghost.value ? ' night--ghost' : ''}`}>
       <Flash />
       <div class={`hud${hot ? ' hud--hot' : ''}`}>
         <span class="hud__night">НОЧЬ {r.cs.night}/{r.cs.maxNights}</span>
-        <span class="hud__phase">{ph === 'purge' && ghost.value ? 'ПРИЗРАК' : PHASE_LABEL[ph]}</span>
+        {PHASE_LABEL[ph] && <span class="hud__phase">{PHASE_LABEL[ph]}</span>}
         <div class="hud__timer" aria-hidden="true">
           <div style={{ width: `${ph === 'purge' ? 0 : (timeLeft.value / phaseTotal.value) * 100}%` }} />
         </div>
@@ -82,30 +81,31 @@ export function Night() {
         <Button small disabled={ph === 'purge'} onClick={() => go('dossier', { fromNight: true })}>ЖУРНАЛ</Button>
       </div>
 
-      <p class={`night__hint${notice.value ? ' night__hint--notice' : ''}`}>{hint}</p>
-
       <HouseMap />
 
       {ph === 'purge' && !finished.value && <PurgeLog />}
       {ph === 'purge' && finished.value && <NightResult />}
-      {(ph !== 'purge' || (finished.value && ghost.value)) && <SpotStrip />}
 
       {ph !== 'purge' && (
-        <div class="night__actions">
-          <Button small disabled={uvCharges.value <= 0} onClick={useUv}>
-            УФ ×{uvCharges.value}
-          </Button>
-          <Button
-            small
-            disabled={chosen.value === null || searching.value !== null || n.foundEvidence || n.searched.includes(chosen.value)}
-            onClick={startSearch}
-          >
-            {searching.value ? 'ИЩУ…' : chosen.value !== null ? `ОБЫСКАТЬ №${chosen.value + 1}` : 'ОБЫСКАТЬ'}
-          </Button>
-          {ph === 'recon' && <Button variant="danger" onClick={startHide}>ДАЛЬШЕ ▶</Button>}
-          {ph === 'hide' && <Button variant="danger" disabled={chosen.value === null} onClick={endHide}>Я ГОТОВ ▶</Button>}
+        <div class="night__panel">
+          <p class={`night__hint${notice.value ? ' night__hint--notice' : ''}`} aria-live="polite">{hint}</p>
+          <div class="night__actions">
+            <Button small disabled={uvCharges.value <= 0} onClick={useUv}>
+              УФ ×{uvCharges.value}
+            </Button>
+            <Button
+              small
+              disabled={chosen.value === null || searching.value !== null || n.foundEvidence || n.searched.includes(chosen.value)}
+              onClick={startSearch}
+            >
+              {searching.value ? 'ИЩУ…' : chosen.value !== null ? `ОБЫСКАТЬ №${chosen.value + 1}` : 'ОБЫСКАТЬ'}
+            </Button>
+            {ph === 'recon' && <Button variant="danger" onClick={startHide}>ДАЛЬШЕ ▶</Button>}
+            {ph === 'hide' && <Button variant="danger" disabled={chosen.value === null} onClick={endHide}>Я ГОТОВ ▶</Button>}
+          </div>
         </div>
       )}
+      {(ph !== 'purge' || (finished.value && ghost.value)) && <SpotStrip />}
     </div>
   );
 }

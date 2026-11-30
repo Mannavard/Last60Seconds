@@ -3,15 +3,16 @@
 
 .hud { display: flex; align-items: center; gap: 10px; font-family: var(--font-head); font-size: 10px; }
 .hud__night { color: var(--dim); white-space: nowrap; }
-.hud__phase { min-width: 84px; white-space: nowrap; color: var(--cyan); }
-.hud--hot .hud__phase { color: var(--red); animation: blink 0.6s steps(2) infinite; }
+.hud__phase { white-space: nowrap; color: var(--cyan); }
+.hud--hot .hud__phase { color: var(--red); }
 .hud__timer { flex: 1; min-width: 50px; height: 12px; border: 3px solid var(--fg); background: #000; }
 .hud__timer > div { height: 100%; background: var(--cyan); transition: width 0.1s linear; }
 .hud--hot .hud__timer > div { background: var(--red); }
 .hud__secs { min-width: 18px; text-align: right; }
 @media (max-width: 480px) { .hud__night { display: none; } }
 
-.night__hint { margin: 0; min-height: 22px; font-size: 16px; color: var(--dim); }
+.night__panel { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
+.night__hint { margin: 0; flex: 1 1 260px; min-height: 22px; font-size: 16px; color: var(--dim); }
 .night__hint b { color: var(--fg); font-weight: 600; }
 .night__hint--notice { color: var(--warn); }
 
@@ -112,7 +113,7 @@
 .spot .chip { font-size: 11px; line-height: 15px; padding: 0 3px; }
 .spot__flag { position: absolute; top: 2px; right: 4px; color: var(--warn); font-size: 13px; }
 
-.night__actions { display: flex; gap: 8px; justify-content: space-between; align-items: center; }
+.night__actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 
 /* Purge animation */
 .map__trail, .map__dark { position: absolute; inset: 0; pointer-events: none; }
