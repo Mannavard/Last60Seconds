@@ -1,4 +1,5 @@
-import { buyGadget, MAX_STARS, toggleLoadout } from '../../core/progress';
+import { buyGadget, gadgetPrice, MAX_STARS, openSlot, switchSlot, toggleLoadout } from '../../core/progress';
+import { CABINET } from '../../data/cabinet';
 import { GADGETS, LOADOUT_SIZE, PERKS, type GadgetId } from '../../data/office';
 import { progress, updateProgress } from '../../state/progress';
 import { Button } from '../components/Button';
@@ -31,10 +32,45 @@ export function Office() {
                     {taken ? 'БЕРУ ✓' : 'ВЗЯТЬ'}
                   </Button>
                 ) : (
-                  <Button small disabled={p.budget < g.price} onClick={() => updateProgress((x) => void buyGadget(x, id))}>
-                    КУПИТЬ ${g.price}
+                  <Button small disabled={p.budget < gadgetPrice(p, id)} onClick={() => updateProgress((x) => void buyGadget(x, id))}>
+                    КУПИТЬ ${gadgetPrice(p, id)}
                   </Button>
                 )}
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      <section class="panel office__section">
+        <h3>КАБИНЕТ ПАМЯТИ · осколков: {p.shards}</h3>
+        <p class="dim">Осколки остаются, даже когда всё идёт не так. Открытую ячейку можно переключать бесплатно.</p>
+        <div class="cabinet">
+          {CABINET.map((slot, i) => {
+            const chosen = p.cabinet[i];
+            if (chosen === undefined) {
+              return (
+                <div key={i} class="cabinet__slot cabinet__slot--locked">
+                  <span class="dim">{slot.options[0].name} / {slot.options[1].name}</span>
+                  <Button small disabled={p.shards < slot.cost} onClick={() => updateProgress((x) => void openSlot(x, i))}>
+                    ОТКРЫТЬ · {slot.cost} осколк.
+                  </Button>
+                </div>
+              );
+            }
+            return (
+              <div key={i} class="cabinet__slot">
+                {slot.options.map((t, k) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    class={`cabinet__opt${chosen === k ? ' cabinet__opt--on' : ''}`}
+                    onClick={() => chosen !== k && updateProgress((x) => switchSlot(x, i))}
+                  >
+                    <b>{t.name}</b>
+                    <span>{t.desc}</span>
+                  </button>
+                ))}
               </div>
             );
           })}

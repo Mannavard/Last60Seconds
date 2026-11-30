@@ -102,3 +102,12 @@
 .threat p { margin: 0; }
 .threat__opts { display: flex; gap: 6px; flex-wrap: wrap; }
 .case-card--extra { border-color: var(--violet); }
+
+/* Memory cabinet */
+.cabinet { display: flex; flex-direction: column; gap: 6px; }
+.cabinet__slot { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.cabinet__slot--locked { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; border: 2px dashed var(--line); padding: 6px 8px; }
+.cabinet__opt { display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 6px 8px; border: 2px solid var(--line); background: transparent; color: var(--dim); font-family: var(--font-text); font-size: 14px; cursor: pointer; }
+.cabinet__opt b { color: var(--fg); }
+.cabinet__opt--on { border-color: var(--violet); color: #d8ccff; background: #1c1640; }
+@media (max-width: 480px) { .cabinet__slot { grid-template-columns: 1fr; } }

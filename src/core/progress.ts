@@ -1,6 +1,7 @@
 import { GADGETS, LOADOUT_SIZE, PERKS, type GadgetId, type PerkId } from '../data/office';
 import type { Rng } from './rng';
 import { MEMORIES } from '../data/memories';
+import { CABINET, type TalentId } from '../data/cabinet';
 
 /** Saved progress across sessions (localStorage in the app, in-memory in tests). */
 export interface Progress {
@@ -34,6 +35,8 @@ export interface Progress {
   shardsTotal: number;
   /** The final case has been closed. */
   endingSeen: boolean;
+  /** Memory cabinet: opened slot → chosen option (0 or 1). */
+  cabinet: Record<number, 0 | 1>;
 }
 
 export interface KeyValueStore {
@@ -49,7 +52,7 @@ export function defaultProgress(): Progress {
   return {
     version: 1, unlockedCase: 1, solvedCases: [], stars: MAX_STARS, budget: 0, seenTraits: [], introSeen: false,
     gadgets: ['uv'], loadout: ['uv'], perks: [], perkOffer: [], copycats: 0, threat: 0, maxThreat: 0, daily: {}, limitedView: false,
-    shards: 0, shardsTotal: 0, endingSeen: false,
+    shards: 0, shardsTotal: 0, endingSeen: false, cabinet: {},
   };
 }
 
@@ -123,8 +126,36 @@ export function gainStar(p: Progress): void {
 }
 
 /** Buy a gadget. Returns false if already owned or too expensive. */
+/** Talents currently active in the memory cabinet. */
+export function talents(p: Progress): TalentId[] {
+  return Object.entries(p.cabinet).map(([slot, opt]) => CABINET[Number(slot)].options[opt].id);
+}
+
+export function hasTalent(p: Progress, id: TalentId): boolean {
+  return talents(p).includes(id);
+}
+
+/** Open a cabinet slot (pays shards, starts on the first option). */
+export function openSlot(p: Progress, slot: number): boolean {
+  const def = CABINET[slot];
+  if (!def || p.cabinet[slot] !== undefined || p.shards < def.cost) return false;
+  p.shards -= def.cost;
+  p.cabinet[slot] = 0;
+  return true;
+}
+
+/** Switch an opened slot to its other option — free. */
+export function switchSlot(p: Progress, slot: number): void {
+  if (p.cabinet[slot] === undefined) return;
+  p.cabinet[slot] = p.cabinet[slot] === 0 ? 1 : 0;
+}
+
+export function gadgetPrice(p: Progress, id: GadgetId): number {
+  return Math.round(GADGETS[id].price * (hasTalent(p, 'ties') ? 0.7 : 1));
+}
+
 export function buyGadget(p: Progress, id: GadgetId): boolean {
-  const price = GADGETS[id].price;
+  const price = gadgetPrice(p, id);
   if (p.gadgets.includes(id) || p.budget < price) return false;
   p.budget -= price;
   p.gadgets.push(id);

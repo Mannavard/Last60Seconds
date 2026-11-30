@@ -9,7 +9,7 @@ import { BALANCE } from '../data/balance';
 import { nightMods, type NightMods } from '../core/mods';
 import { seenFrom, visibleRooms } from '../core/observe';
 import { progress, updateProgress } from './progress';
-import { gainShards } from '../core/progress';
+import { gainShards, talents } from '../core/progress';
 import { SHARDS } from '../data/memories';
 import { recordRumor, run } from './run';
 
@@ -71,7 +71,7 @@ export function beginNight(): void {
   const r = run.value;
   if (!r) return;
   stopTimer();
-  mods = nightMods(progress.value.perks, progress.value.loadout);
+  mods = nightMods(progress.value.perks, progress.value.loadout, talents(progress.value));
   night.value = createNight(nightRng(r), r.cs.killer, {
     orientation: preferredOrientation(),
     night: r.cs.night,

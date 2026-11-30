@@ -152,3 +152,24 @@ describe('memory shards and the final case', () => {
     expect(p.endingSeen).toBe(true);
   });
 });
+
+describe('memory cabinet', () => {
+  it('opens slots for shards, switches for free, and talents change the night', async () => {
+    const { defaultProgress, openSlot, switchSlot, talents, gadgetPrice } = await import('../src/core/progress');
+    const { nightMods } = await import('../src/core/mods');
+    const p = defaultProgress();
+    expect(openSlot(p, 0)).toBe(false);
+    p.shards = 30;
+    expect(openSlot(p, 0)).toBe(true);
+    expect(openSlot(p, 0)).toBe(false);
+    expect(p.shards).toBe(27);
+    expect(talents(p)).toEqual(['habit']);
+    expect(nightMods([], ['uv'], talents(p)).actions).toBe(nightMods([], ['uv']).actions + 1);
+    switchSlot(p, 0);
+    expect(talents(p)).toEqual(['quiet']);
+    expect(p.shards).toBe(27);
+    openSlot(p, 4);
+    switchSlot(p, 4);
+    expect(gadgetPrice(p, 'recorder')).toBe(560);
+  });
+});

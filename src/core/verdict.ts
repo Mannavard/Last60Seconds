@@ -1,5 +1,5 @@
 import { isKiller } from './caseGen';
-import { gainShards, gainStar, loseStar, markSolved, offerPerks, type Progress } from './progress';
+import { gainShards, gainStar, hasTalent, loseStar, markSolved, offerPerks, type Progress } from './progress';
 import { SHARDS } from '../data/memories';
 import { FINAL_CASE } from '../data/cases';
 import { Rng } from './rng';
@@ -23,7 +23,8 @@ export function settleCase(p: Progress, run: Run, suspect: number | null): Verdi
   const { cs, caseId } = run;
   if (suspect !== null && isKiller(cs, suspect)) {
     const savedNights = cs.maxNights - cs.night;
-    const reward = Math.round((REWARD.base + REWARD.perSavedNight * savedNights) * (1 + THREAT_REWARD * run.threat));
+    const bonus = hasTalent(p, 'debtor') ? 300 : 0;
+    const reward = bonus + Math.round((REWARD.base + REWARD.perSavedNight * savedNights) * (1 + THREAT_REWARD * run.threat));
     p.budget += reward;
     if (caseId >= DAILY_MIN) {
       const best = p.daily[caseId];
@@ -34,7 +35,7 @@ export function settleCase(p: Progress, run: Run, suspect: number | null): Verdi
       if (run.threat >= p.maxThreat) p.maxThreat = Math.min(THREATS.length - 1, p.maxThreat + 1);
     } else markSolved(p, caseId);
     // Not a single death in the trance: the bureau trusts you again.
-    const flawless = run.deaths === 0;
+    const flawless = run.deaths === 0 || (run.deaths === 1 && hasTalent(p, 'secondChance'));
     if (flawless) gainStar(p);
     offerPerks(p, new Rng(run.seed).fork('perks'));
     const ending = caseId === FINAL_CASE.id;
@@ -43,11 +44,13 @@ export function settleCase(p: Progress, run: Run, suspect: number | null): Verdi
     return { kind: 'solved', caseId, suspect, reward, savedNights, flawless, ending, memories };
   }
   if (suspect !== null) {
-    p.budget -= REWARD.wrongArrest;
+    const penalty = hasTalent(p, 'calm') ? REWARD.wrongArrest / 2 : REWARD.wrongArrest;
+    p.budget -= penalty;
     const memories = gainShards(p, SHARDS.wrongArrest);
-    return { kind: 'wrong', caseId, suspect, penalty: REWARD.wrongArrest, gameOver: loseStar(p), memories };
+    return { kind: 'wrong', caseId, suspect, penalty, gameOver: loseStar(p), memories };
   }
-  p.budget -= REWARD.escaped;
+  const penalty = hasTalent(p, 'calm') ? REWARD.escaped / 2 : REWARD.escaped;
+  p.budget -= penalty;
   const memories = gainShards(p, SHARDS.escaped);
-  return { kind: 'escaped', caseId, penalty: REWARD.escaped, gameOver: loseStar(p), memories };
+  return { kind: 'escaped', caseId, penalty, gameOver: loseStar(p), memories };
 }
