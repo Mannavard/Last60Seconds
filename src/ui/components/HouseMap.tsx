@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { ROOM_NAMES } from '../../data/rooms';
 import { renderHouse } from '../../render/mapRenderer';
 import { spriteUrl } from '../../render/sprites';
-import { bubble, choose, chosen, hovered, night, phase, purge, searchTick, searching, uvRoom } from '../../state/night';
+import { bubble, choose, chosen, hovered, night, phase, purge, searchTick, searching, timeLeft, uvRoom } from '../../state/night';
 import { finished, ghost, hunter, hunterMark, sniffing, speed, struck, targeting, trail } from '../../state/purgePlayer';
 
 const pct = (v: number, of: number) => `${(v / of) * 100}%`;
@@ -14,6 +14,9 @@ export function HouseMap() {
   const canvas = useRef<HTMLCanvasElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const [widthPx, setWidthPx] = useState(0);
+  // Which way he faces: from his last tile to this one (his torch points there).
+  const lastPos = useRef<{ x: number; y: number } | null>(null);
+  const facing = useRef(0);
 
   useEffect(() => {
     const c = canvas.current;
@@ -40,13 +43,22 @@ export function HouseMap() {
   const h = hunter.value;
   const tile = widthPx / house.w;
 
+  if (h) {
+    const prev = lastPos.current;
+    if (prev && (prev.x !== h.x || prev.y !== h.y)) facing.current = (Math.atan2(h.y - prev.y, h.x - prev.x) * 180) / Math.PI;
+    lastPos.current = h;
+  } else lastPos.current = null;
+
+  // The house goes dark when he is inside; only his torch and a small halo around him are lit.
   const dark =
     inPurge && h && !done
       ? {
-          background: `radial-gradient(circle at ${((h.x + 0.5) / house.w) * 100}% ${((h.y + 0.5) / house.h) * 100}%, rgba(0,0,0,0) ${tile * 2}px, rgba(4,3,16,.45) ${tile * 4}px, rgba(4,3,16,.8) ${tile * 9}px)`,
+          background: `radial-gradient(circle at ${((h.x + 0.5) / house.w) * 100}% ${((h.y + 0.5) / house.h) * 100}%, rgba(0,0,0,0) ${tile * 1.2}px, rgba(4,3,16,.6) ${tile * 3}px, rgba(4,3,16,.9) ${tile * 7}px)`,
           opacity: 1,
         }
       : { opacity: 0 };
+  // Light under the front door in the last seconds before he comes in.
+  const doorLight = phase.value === 'hide' && timeLeft.value <= 3.5;
 
   return (
     <div
@@ -61,6 +73,16 @@ export function HouseMap() {
         ))}
       </div>
       <div class="map__dark" style={dark} aria-hidden="true" />
+      {inPurge && h && !done && (
+        <div
+          class="beam"
+          style={{ left: pct(h.x + 0.5, house.w), top: pct(h.y + 0.5, house.h), width: `${tile * 6}px`, height: `${tile * 4}px`, transform: `translateY(-50%) rotate(${facing.current}deg)` }}
+          aria-hidden="true"
+        />
+      )}
+      {doorLight && (
+        <div class="door-light" style={{ left: pct(house.entry.x - 0.5, house.w), top: pct(house.entry.y - 0.5, house.h), width: pct(2, house.w), height: pct(2, house.h) }} aria-hidden="true" />
+      )}
       <div class="map__ov">
         {uvRoom.value !== null && (() => {
           const r = house.rooms[uvRoom.value];
@@ -116,7 +138,7 @@ export function HouseMap() {
         {inPurge && h && (
           <div
             class={`hunter${hunterMark.value === '!' ? ' hunter--strike' : ''}`}
-            style={{ left: pct(h.x, house.w), top: pct(h.y - 0.45, house.h), width: pct(1, house.w) }}
+            style={{ left: pct(h.x - 0.2, house.w), top: pct(h.y - 0.9, house.h), width: pct(1.4, house.w) }}
             aria-hidden="true"
           >
             <span class="hunter__mark">{hunterMark.value}</span>

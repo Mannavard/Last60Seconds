@@ -79,13 +79,14 @@ export async function playPurge(): Promise<void> {
     say('Ты не успел спрятаться.');
   }
 
-  // Heartbeat: faster and louder as he gets closer to you.
+  // Heartbeat: faster and louder as he gets closer to you. Stops dead while he listens at your spot.
   let beating = true;
+  let holding = false;
   const dist = () => (me && hunter.value ? Math.abs(hunter.value.x - me.x) + Math.abs(hunter.value.y - me.y) : 99);
   void (async () => {
     while (beating && my === token) {
       const d = dist();
-      if (!ghost.value) sfx.heart(d < 4 ? 1 : d < 9 ? 0.7 : 0.4);
+      if (!ghost.value && !holding) sfx.heart(d < 4 ? 1 : d < 9 ? 0.7 : 0.4);
       await wait(d < 3 ? 280 : d < 6 ? 420 : d < 10 ? 600 : 850, my);
     }
   })();
@@ -106,12 +107,14 @@ export async function playPurge(): Promise<void> {
           hunter.value = pt;
           if (bloody && steps % 3 === 0) trail.value = [...trail.value, pt];
           steps++;
+          // Footsteps get louder as he comes closer to you.
+          const near = Math.max(0.25, Math.min(1.2, 1.3 - dist() / 12));
           if (lame) {
-            if (steps % 2) sfx.step(0.8);
+            if (steps % 2) sfx.step(0.8 * near);
             else sfx.drag();
             if (!(await wait(steps % 2 ? 100 : 230, my))) return;
           } else {
-            if (steps % 2) sfx.step(0.8);
+            if (steps % 2) sfx.step(0.8 * near);
             if (!(await wait(110, my))) return;
           }
         }
@@ -121,7 +124,9 @@ export async function playPurge(): Promise<void> {
         hunterMark.value = '?';
         sfx.sniff();
         const mine = step.spot === n.playerSpot;
-        if (!(await wait(mine ? 1700 : 900, my))) return;
+        holding = mine;
+        if (!(await wait(mine ? 2200 : 900, my))) return;
+        holding = false;
         sniffing.value = null;
         hunterMark.value = '';
         say(mine ? `Он стоял прямо у твоего укрытия… и ушёл.` : `Он постоял у ${step.spot + 1}… и пошёл дальше.`);

@@ -52,7 +52,7 @@ const SPRITES = {
   toilet: ['............', '...wwwwww...', '...wggggw...', '...wwwwww...', '....wwww....', '...wwwwww...', '..wwbbbbww..', '..wbbbbbbw..', '..wwbbbbww..', '...wwwwww...', '....wwww....', '............'],
   desk: ['NNNNNNNNNNNN', 'NnnnnnnnnnnN', 'NnwwwnnnnnnN', 'NnwwwnnnyynN', 'NNNNNNNNNNNN', 'N..........N', 'N..........N', 'NNNN....NNNN', 'NnnN....NnnN', 'NnyN....NynN', 'NnnN....NnnN', 'NNNN....NNNN'],
   rug: ['............', '.pppppppppp.', '.pRRRRRRRRp.', '.pRppppppRp.', '.pRpRRRRpRp.', '.pRpRppRpRp.', '.pRpRppRpRp.', '.pRpRRRRpRp.', '.pRppppppRp.', '.pRRRRRRRRp.', '.pppppppppp.', '............'],
-  maniac: ['...kkkkkk...', '..kkkkkkkk..', '..kwwkkwwk..', '..kkrkkrkk..', '..kkkkkkkk..', '...kwwwwk...', '..kkkkkkkkr.', '.kkkkkkkkkr.', '.kkkkkkkkkrr', 'kkk.kkkk..r.', 'kk..kkkk....', '....kkkk....', '....kk.kk...', '....kk.kk...', '...kkk.kkk..', '...kkk.kkk..'],
+  maniac: ['....kkkk....', '...kddddk...', '..kddddddk..', '.kkkkkkkkkk.', '...kkwkwk...', '...kkkkkk...', '..kddddddk..', '.kddddddddk.', '.kddkddkddk.', 'kdddkddkdddk', 'kdd.kddk.ddk', 'kk..kddk..kk', '....kddk....', '....kk.kk...', '...kkk.kkk..', '..kkkk.kkkk.'],
   face: ['..gggggggg..', '.gwwwwwwwwg.', '.gwwwwwwwwg.', '.gwkwwwwkwg.', '.gwwwwwwwwg.', '.gwwwggwwwg.', '.gwwwwwwwwg.', '.gwwkkkkwwg.', '..gwwwwwwg..', '...gggggg...', '..dddddddd..', '.dddddddddd.'],
 } satisfies Record<string, string[]>;
 

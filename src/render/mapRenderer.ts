@@ -105,6 +105,48 @@ export function renderHouse(house: House): HTMLCanvasElement {
     }
   }
 
+  // Depth: walls cast a shadow onto the floor below them and darken the floor beside them.
+  const isFloor = (x: number, y: number) => {
+    const t = house.tiles[y]?.[x];
+    return t === TILE.FLOOR || t === TILE.FURNITURE || t === TILE.DECOR;
+  };
+  for (let ty = 0; ty < house.h; ty++) {
+    for (let tx = 0; tx < house.w; tx++) {
+      if (!isFloor(tx, ty)) continue;
+      const px = tx * T;
+      const py = ty * T;
+      if (house.tiles[ty - 1]?.[tx] === TILE.WALL) {
+        g.fillStyle = 'rgba(0,0,0,.45)';
+        g.fillRect(px, py, T, 3);
+        g.fillStyle = 'rgba(0,0,0,.2)';
+        g.fillRect(px, py + 3, T, 3);
+      }
+      if (house.tiles[ty]?.[tx - 1] === TILE.WALL) {
+        g.fillStyle = 'rgba(0,0,0,.25)';
+        g.fillRect(px, py, 2, T);
+      }
+      if (house.tiles[ty]?.[tx + 1] === TILE.WALL) {
+        g.fillStyle = 'rgba(0,0,0,.18)';
+        g.fillRect(px + T - 2, py, 2, T);
+      }
+    }
+  }
+
+  // Pools of light: warm under lamps, cold moonlight at windows. The rest of the house stays dim.
+  const glow = (x: number, y: number, r: number, color: string) => {
+    const cx = x * T + T / 2;
+    const cy = y * T + T / 2;
+    const grad = g.createRadialGradient(cx, cy, 1, cx, cy, r * T);
+    grad.addColorStop(0, color);
+    grad.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = grad;
+    g.fillRect(cx - r * T, cy - r * T, r * T * 2, r * T * 2);
+  };
+  g.globalCompositeOperation = 'lighter';
+  for (const d of house.decor) if (d.id === 'lamp' || d.id === 'tv') glow(d.x, d.y, d.id === 'lamp' ? 3.2 : 2, d.id === 'lamp' ? 'rgba(255,190,90,.22)' : 'rgba(120,170,255,.18)');
+  for (const s of house.spots) if (s.template.tags.includes('light')) glow(s.x, s.y, 2.6, 'rgba(150,190,255,.16)');
+  g.globalCompositeOperation = 'source-over';
+
   // Rugs on the floor first, then the rest of the furniture, then hiding spots on top.
   for (const d of [...house.decor].sort((a, b) => Number(a.blocks) - Number(b.blocks) || a.y - b.y)) {
     if (!hasSprite(d.sprite)) continue;

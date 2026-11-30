@@ -50,6 +50,7 @@ let elapsedBeforePause = 0;
 let lastWholeSecond = 0;
 let heartbeatAt = 0;
 let rumorsShown = 0;
+let handleTurned = false;
 
 function preferredOrientation(): Orientation {
   return window.innerWidth < 760 && window.innerHeight > window.innerWidth ? 'portrait' : 'landscape';
@@ -70,6 +71,7 @@ export function beginNight(): void {
   uvCharges.value = BALANCE.uvChargesPerNight;
   purge.value = null;
   rumorsShown = 0;
+  handleTurned = false;
   startPhase('recon', BALANCE.reconSeconds);
 }
 
@@ -119,6 +121,10 @@ function tick(): void {
     }
     if (left <= 0) startHide();
   } else if (phase.value === 'hide') {
+    if (!handleTurned && left <= 3) {
+      handleTurned = true;
+      sfx.handle();
+    }
     if (elapsed >= heartbeatAt) {
       heartbeatAt += 0.85;
       sfx.heart(0.7);

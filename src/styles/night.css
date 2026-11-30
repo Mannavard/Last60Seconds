@@ -170,3 +170,23 @@
 .spot__search { bottom: 0; }
 .spot--empty { opacity: 0.7; }
 .spot__empty { position: absolute; top: 2px; right: 4px; font-size: 11px; color: var(--dim); }
+
+/* Atmosphere: his torch, light under the door */
+.beam {
+  position: absolute;
+  z-index: 3;
+  transform-origin: 0 50%;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 0% 50%, rgba(255, 236, 170, 0.55), rgba(255, 220, 140, 0.18) 55%, rgba(255, 220, 140, 0) 75%);
+  clip-path: polygon(0 45%, 100% 0, 100% 100%, 0 55%);
+  mix-blend-mode: screen;
+  transition: left var(--step) linear, top var(--step) linear, transform 0.25s;
+}
+.door-light {
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+  background: radial-gradient(circle, rgba(255, 210, 120, 0.6), rgba(255, 210, 120, 0) 70%);
+  animation: doorflicker 0.4s steps(3) infinite;
+}
+@keyframes doorflicker { 50% { opacity: 0.55; } }
