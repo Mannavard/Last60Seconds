@@ -173,3 +173,32 @@ describe('memory cabinet', () => {
     expect(gadgetPrice(p, 'recorder')).toBe(560);
   });
 });
+
+describe('people of the bureau', () => {
+  it('each person says one new thing per closed case, chosen by what happened', async () => {
+    const { defaultProgress, markHeard, addFlag } = await import('../src/core/progress');
+    const { PEOPLE, nextLine } = await import('../src/data/people');
+    const chief = PEOPLE.find((x) => x.id === 'chief')!;
+    const p = defaultProgress();
+    const first = nextLine(chief, p);
+    expect(first.line?.id).toBe('c-hello');
+    markHeard(p, 'chief', first.line!.id);
+    expect(nextLine(chief, p).line).toBeNull();
+    expect(nextLine(chief, p).text).toBe(chief.idle);
+    addFlag(p, 'wrong');
+    p.closed += 1;
+    expect(nextLine(chief, p).line?.id).toBe('c-wrong');
+  });
+
+  it('the doctor follows the memories', async () => {
+    const { defaultProgress, gainShards, markHeard } = await import('../src/core/progress');
+    const { PEOPLE, nextLine } = await import('../src/data/people');
+    const doc = PEOPLE.find((x) => x.id === 'doctor')!;
+    const p = defaultProgress();
+    markHeard(p, 'doctor', 'd-hello');
+    p.closed = 1;
+    expect(nextLine(doc, p).line).toBeNull();
+    gainShards(p, 10);
+    expect(nextLine(doc, p).line?.id).toBe('d-m3');
+  });
+});

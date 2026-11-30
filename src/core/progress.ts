@@ -37,6 +37,14 @@ export interface Progress {
   endingSeen: boolean;
   /** Memory cabinet: opened slot → chosen option (0 or 1). */
   cabinet: Record<number, 0 | 1>;
+  /** Things that happened (for what people in the bureau say): 'wrong', 'died', 'killer:tool:axe'… */
+  flags: string[];
+  /** Lines already heard, per person. */
+  heard: Record<string, string[]>;
+  /** Cases closed in any way — people only have something new once per case. */
+  closed: number;
+  /** Per person: `closed` when they last said something new. */
+  talkedAt: Record<string, number>;
 }
 
 export interface KeyValueStore {
@@ -52,7 +60,7 @@ export function defaultProgress(): Progress {
   return {
     version: 1, unlockedCase: 1, solvedCases: [], stars: MAX_STARS, budget: 0, seenTraits: [], introSeen: false,
     gadgets: ['uv'], loadout: ['uv'], perks: [], perkOffer: [], copycats: 0, threat: 0, maxThreat: 0, daily: {}, limitedView: false,
-    shards: 0, shardsTotal: 0, endingSeen: false, cabinet: {},
+    shards: 0, shardsTotal: 0, endingSeen: false, cabinet: {}, flags: [], heard: {}, closed: 0, talkedAt: {},
   };
 }
 
@@ -119,6 +127,16 @@ export function gainShards(p: Progress, n: number): string[] {
 
 export function allMemories(p: Progress): boolean {
   return memoriesUnlocked(p) >= MEMORIES.length;
+}
+
+export function addFlag(p: Progress, flag: string): void {
+  if (!p.flags.includes(flag)) p.flags.push(flag);
+}
+
+export function markHeard(p: Progress, person: string, lineId: string): void {
+  const list = (p.heard[person] ??= []);
+  if (!list.includes(lineId)) list.push(lineId);
+  p.talkedAt[person] = p.closed;
 }
 
 export function gainStar(p: Progress): void {

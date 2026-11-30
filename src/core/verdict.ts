@@ -1,5 +1,5 @@
 import { isKiller } from './caseGen';
-import { gainShards, gainStar, hasTalent, loseStar, markSolved, offerPerks, type Progress } from './progress';
+import { addFlag, gainShards, gainStar, hasTalent, loseStar, markSolved, offerPerks, type Progress } from './progress';
 import { SHARDS } from '../data/memories';
 import { FINAL_CASE } from '../data/cases';
 import { Rng } from './rng';
@@ -21,6 +21,8 @@ export type Verdict = (
  */
 export function settleCase(p: Progress, run: Run, suspect: number | null): Verdict {
   const { cs, caseId } = run;
+  p.closed += 1;
+  if (run.deaths > 0) addFlag(p, 'died');
   if (suspect !== null && isKiller(cs, suspect)) {
     const savedNights = cs.maxNights - cs.night;
     const bonus = hasTalent(p, 'debtor') ? 300 : 0;
@@ -36,6 +38,9 @@ export function settleCase(p: Progress, run: Run, suspect: number | null): Verdi
     } else markSolved(p, caseId);
     // Not a single death in the trance: the bureau trusts you again.
     const flawless = run.deaths === 0 || (run.deaths === 1 && hasTalent(p, 'secondChance'));
+    addFlag(p, 'solved');
+    if (flawless) addFlag(p, 'flawless');
+    for (const l of ['sense', 'phobia', 'pattern', 'tool'] as const) addFlag(p, `killer:${l}:${cs.killer[l]}`);
     if (flawless) gainStar(p);
     offerPerks(p, new Rng(run.seed).fork('perks'));
     const ending = caseId === FINAL_CASE.id;
@@ -44,11 +49,13 @@ export function settleCase(p: Progress, run: Run, suspect: number | null): Verdi
     return { kind: 'solved', caseId, suspect, reward, savedNights, flawless, ending, memories };
   }
   if (suspect !== null) {
+    addFlag(p, 'wrong');
     const penalty = hasTalent(p, 'calm') ? REWARD.wrongArrest / 2 : REWARD.wrongArrest;
     p.budget -= penalty;
     const memories = gainShards(p, SHARDS.wrongArrest);
     return { kind: 'wrong', caseId, suspect, penalty, gameOver: loseStar(p), memories };
   }
+  addFlag(p, 'escaped');
   const penalty = hasTalent(p, 'calm') ? REWARD.escaped / 2 : REWARD.escaped;
   p.budget -= penalty;
   const memories = gainShards(p, SHARDS.escaped);

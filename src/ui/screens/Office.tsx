@@ -1,5 +1,8 @@
 import { buyGadget, gadgetPrice, MAX_STARS, openSlot, switchSlot, toggleLoadout } from '../../core/progress';
 import { CABINET } from '../../data/cabinet';
+import { nextLine, PEOPLE } from '../../data/people';
+import { markHeard } from '../../core/progress';
+import { useEffect, useState } from 'preact/hooks';
 import { GADGETS, LOADOUT_SIZE, PERKS, type GadgetId } from '../../data/office';
 import { progress, updateProgress } from '../../state/progress';
 import { Button } from '../components/Button';
@@ -8,6 +11,11 @@ import { Screen } from '../components/Screen';
 /** Between cases: spend the budget on gadgets, pick what to take, see your perks. */
 export function Office() {
   const p = progress.value;
+  // What everyone says this visit is fixed when you walk in; new lines count as heard.
+  const [talk] = useState(() => PEOPLE.map((person) => ({ person, ...nextLine(person, progress.value) })));
+  useEffect(() => {
+    updateProgress((x) => talk.forEach(({ person, line }) => line && markHeard(x, person.id, line.id)));
+  }, []);
   const stats = (
     <span class="case-stats">
       <span class="stars">{'★'.repeat(p.stars)}{'☆'.repeat(MAX_STARS - p.stars)}</span> ${p.budget}
@@ -15,6 +23,18 @@ export function Office() {
   );
   return (
     <Screen title="ОФИС" canGoBack headerRight={stats}>
+      <section class="panel office__section">
+        <h3>ОТДЕЛ 60</h3>
+        <div class="people">
+          {talk.map(({ person, line, text }) => (
+            <div key={person.id} class={`person${line ? ' person--new' : ''}`}>
+              <span class="person__name">{person.name} <span class="dim">· {person.role}</span>{line && <span class="person__new">новое</span>}</span>
+              <span class="person__text">«{text}»</span>
+            </div>
+          ))}
+        </div>
+      </section>
+
       <section class="panel office__section">
         <h3>СНАРЯЖЕНИЕ · с собой {p.loadout.length} из {LOADOUT_SIZE}</h3>
         <p class="dim">Купленное остаётся навсегда. В дело берёшь не больше {LOADOUT_SIZE}.</p>

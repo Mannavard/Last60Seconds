@@ -1,5 +1,6 @@
 import { MAX_STARS } from '../../core/progress';
 import { allMemories } from '../../core/progress';
+import { nextLine, PEOPLE } from '../../data/people';
 import { CASES, FINAL_CASE, copycatCase, dailyCase, dailyId, THREATS, THREAT_REWARD, type CaseInfo } from '../../data/cases';
 import { updateProgress } from '../../state/progress';
 import { progress } from '../../state/progress';
@@ -16,6 +17,7 @@ export function CaseSelect() {
     </span>
   );
 
+  const news = PEOPLE.filter((person) => nextLine(person, p).line).length;
   const storyDone = CASES.every((c) => p.solvedCases.includes(c.id));
   const today = dailyId();
   const best = p.daily[today];
@@ -28,7 +30,7 @@ export function CaseSelect() {
     <Screen title="ДЕЛА" canGoBack onBack={() => reset('menu')} headerRight={stats}>
       <div class="case-select__top">
         <p class="dim" style={{ margin: 0 }}>Раскрой дело, чтобы открыть следующее.</p>
-        <Button small onClick={() => go('office')}>ОФИС ▶</Button>
+        <Button small onClick={() => go('office')}>ОФИС{news ? ` · ${news} нов.` : ''} ▶</Button>
       </div>
       {storyDone && (
         <div class="threat panel">
