@@ -20,8 +20,8 @@ export interface CaseState {
   revealed: Partial<Record<LayerId, true>>;
   /** Suspects the player crossed out — player opinion, not truth. */
   struck: number[];
-  /** The player's own guess per layer (trait id) — opinion, not truth. */
-  guesses: Partial<Record<LayerId, string>>;
+  /** The player's journal marks, "layer:traitId" → seen / ruled out. Opinion, not truth. */
+  marks: Record<string, Mark>;
   night: number;
   maxNights: number;
 }
@@ -68,7 +68,7 @@ export function generateCase(rng: Rng, opts: CaseOptions = {}): CaseState {
   const killerIndex = suspects.findIndex((s) => killerKey(s.traits) === killerKey(killer));
   const revealed: CaseState['revealed'] = {};
   for (const l of opts.revealed ?? []) revealed[l] = true;
-  return { killer, killerIndex, suspects, revealed, struck: [], guesses: {}, night: 0, maxNights: BALANCE.maxNights };
+  return { killer, killerIndex, suspects, revealed, struck: [], marks: {}, night: 0, maxNights: BALANCE.maxNights };
 }
 
 export type Clue = { kind: 'trait'; layer: LayerId; trait: TraitDef } | { kind: 'surplus' };
@@ -102,10 +102,48 @@ export function toggleStruck(cs: CaseState, index: number): void {
   else cs.struck.push(index);
 }
 
-/** Set the player's guess for a layer; picking the same trait again clears it. */
-export function toggleGuess(cs: CaseState, layer: LayerId, traitId: string): void {
-  if (cs.guesses[layer] === traitId) delete cs.guesses[layer];
-  else cs.guesses[layer] = traitId;
+/* ---------- Journal: ✓ seen / ✗ ruled out, like a ghost-hunting journal ---------- */
+
+export type Mark = 'yes' | 'no';
+const markKey = (layer: LayerId, traitId: string) => `${layer}:${traitId}`;
+
+/** Facts (briefing, evidence) are locked: the real trait ✓, the others ✗. */
+export function markOf(cs: CaseState, layer: LayerId, traitId: string): Mark | null {
+  if (cs.revealed[layer]) return cs.killer[layer] === traitId ? 'yes' : 'no';
+  return cs.marks[markKey(layer, traitId)] ?? null;
+}
+
+export function isLocked(cs: CaseState, layer: LayerId): boolean {
+  return Boolean(cs.revealed[layer]);
+}
+
+/** Tap: nothing → ✓ → ✗ → nothing. A ✓ clears any other ✓ in the same layer (he has one of each). */
+export function cycleMark(cs: CaseState, layer: LayerId, traitId: string): void {
+  if (isLocked(cs, layer)) return;
+  const key = markKey(layer, traitId);
+  const cur = cs.marks[key];
+  if (!cur) {
+    for (const id of traitIds(layer) as string[]) if (cs.marks[markKey(layer, id)] === 'yes') delete cs.marks[markKey(layer, id)];
+    cs.marks[key] = 'yes';
+  } else if (cur === 'yes') cs.marks[key] = 'no';
+  else delete cs.marks[key];
+}
+
+/** What the journal says the killer has in this layer: a fact or the player's ✓. */
+export function pickedTrait(cs: CaseState, layer: LayerId): string | null {
+  if (cs.revealed[layer]) return cs.killer[layer];
+  return (traitIds(layer) as string[]).find((id) => cs.marks[markKey(layer, id)] === 'yes') ?? null;
+}
+
+/** Does a suspect contradict the journal (facts, ✓ or ✗)? */
+export function contradicts(cs: CaseState, s: Suspect, layer: LayerId): boolean {
+  const picked = pickedTrait(cs, layer);
+  if (picked) return s.traits[layer] !== picked;
+  return markOf(cs, layer, s.traits[layer]) === 'no';
+}
+
+export function fitsJournal(cs: CaseState, s: Suspect): boolean {
+  return LAYERS.every((l) => !contradicts(cs, s, l));
 }
 
 export function isKiller(cs: CaseState, index: number): boolean {

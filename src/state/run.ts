@@ -1,5 +1,5 @@
 import { signal } from '@preact/signals';
-import { revealClues, toggleGuess, toggleStruck, type Clue } from '../core/caseGen';
+import { cycleMark, revealClues, toggleStruck, type Clue } from '../core/caseGen';
 import type { Rumor } from '../core/night';
 import type { Observation } from '../core/observe';
 import { markTraitSeen } from '../core/progress';
@@ -46,12 +46,12 @@ export function recordObservations(obs: readonly Observation[]): void {
   run.value = { ...cur, observations: [...cur.observations, ...obs.map((o) => ({ ...o, night: cur.cs.night }))] };
 }
 
-/** The player's guess for a layer (tap again to clear). */
-export function setGuess(layer: LayerId, traitId: string): void {
+/** Journal tap on a sign: nothing → ✓ → ✗ → nothing. */
+export function toggleMark(layer: LayerId, traitId: string): void {
   const cur = run.value;
   if (!cur) return;
   const cs = structuredClone(cur.cs);
-  toggleGuess(cs, layer, traitId);
+  cycleMark(cs, layer, traitId);
   run.value = { ...cur, cs };
 }
 

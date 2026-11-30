@@ -1,9 +1,9 @@
 import { useState } from 'preact/hooks';
-import type { Suspect } from '../../core/caseGen';
+import { contradicts, fitsJournal, isLocked, markOf, pickedTrait, type Suspect } from '../../core/caseGen';
 import { isLastNight } from '../../core/run';
 import { LAYERS, LAYER_NAMES, TRAITS, traitIds, type LayerId, type TraitDef } from '../../data/traits';
 import { spriteUrl } from '../../render/sprites';
-import { closeCase, nextNight, run, setGuess, toggleSuspect } from '../../state/run';
+import { closeCase, nextNight, run, toggleMark, toggleSuspect } from '../../state/run';
 import { Button } from '../components/Button';
 import { Modal } from '../components/Modal';
 import { Observations } from '../components/Observations';
@@ -12,11 +12,19 @@ import { back, reset, route } from '../router';
 
 const traitDef = (layer: LayerId, id: string): TraitDef => (TRAITS[layer] as Record<string, TraitDef>)[id];
 
+type JTab = 'notes' | 'signs' | 'board';
+const JTABS: { id: JTab; label: string }[] = [
+  { id: 'notes', label: 'ЗАМЕТКИ' },
+  { id: 'signs', label: 'ПРИЗНАКИ' },
+  { id: 'board', label: 'ПОДОЗРЕВАЕМЫЕ' },
+];
+
 export function Dossier() {
   const r = run.value;
   const [arresting, setArresting] = useState(false);
   const [confirm, setConfirm] = useState<Suspect | null>(null);
   const [confirmEscape, setConfirmEscape] = useState(false);
+  const [tab, setTab] = useState<JTab>('signs');
 
   if (!r) {
     queueMicrotask(() => reset('caseSelect'));
@@ -25,7 +33,6 @@ export function Dossier() {
   // Opened mid-night: read-only peek, return to the map.
   const fromNight = Boolean(route.value.params?.fromNight);
   const { cs } = r;
-  const left = cs.suspects.length - cs.struck.length;
   const nightsSeen = [...new Set(r.observations.map((o) => o.night))].sort((a, b) => b - a);
 
   const finish = (suspect: number | null) => {
@@ -47,7 +54,7 @@ export function Dossier() {
     </>
   ) : (
     <>
-      <Button variant="danger" onClick={() => setArresting(true)}>АРЕСТОВАТЬ</Button>
+      <Button variant="danger" onClick={() => { setArresting(true); setTab('board'); }}>АРЕСТОВАТЬ</Button>
       {isLastNight(r) ? (
         <Button onClick={() => setConfirmEscape(true)}>ДОЖДАТЬСЯ УТРА</Button>
       ) : (
@@ -56,104 +63,102 @@ export function Dossier() {
     </>
   );
 
-  return (
-    <Screen title="ДОСЬЕ" footer={footer} headerRight={<span class="dossier__nights">Ночь {cs.night}/{cs.maxNights}</span>}>
-      <section class="dossier__known panel">
-        <h3>ПРИМЕТЫ УБИЙЦЫ</h3>
-        <p class="dim dossier__help">Факты — из брифинга и улик ✉. Остальное — твои догадки: выбери, что думаешь.</p>
-        <ul>
-          {LAYERS.map((l) => {
-            if (cs.revealed[l]) {
-              const def = traitDef(l, cs.killer[l]);
-              return (
-                <li key={l} class="known">
-                  <span class="dim">{LAYER_NAMES[l]}:</span> <b>{def.name}</b> <span class="dim">— {def.desc}</span>
-                  <span class="fact-mark">факт</span>
-                </li>
-              );
-            }
-            const g = cs.guesses[l];
-            return (
-              <li key={l} class="guess-row">
-                <span class="dim">{LAYER_NAMES[l]}:</span>
-                <span class="guess-opts">
-                  {traitIds(l).map((id) => (
-                    <button
-                      key={id}
-                      type="button"
-                      class={`guess${g === id ? ' guess--on' : ''}`}
-                      aria-pressed={g === id}
-                      onClick={() => setGuess(l, id)}
-                    >
-                      {traitDef(l, id).name}
-                    </button>
-                  ))}
-                </span>
-                {g && <span class="dim guess-desc">думаю: {traitDef(l, g).desc}</span>}
-              </li>
-            );
-          })}
-        </ul>
-      </section>
+  const fits = cs.suspects.filter((x) => fitsJournal(cs, x) && !cs.struck.includes(x.index)).length;
+  const cap = (t: string) => t[0].toUpperCase() + t.slice(1);
 
-      {nightsSeen.length > 0 && (
-        <section class="dossier__seen panel">
-          <h3>ЧТО ТЫ ВИДЕЛ</h3>
+  return (
+    <Screen title="ЖУРНАЛ" footer={footer} headerRight={<span class="dossier__nights">Ночь {cs.night}/{cs.maxNights}</span>}>
+      <div class="tabs journal__tabs" role="tablist">
+        {JTABS.map((t) => (
+          <Button key={t.id} small selected={tab === t.id} onClick={() => setTab(t.id)}>{t.label}</Button>
+        ))}
+      </div>
+
+      <div class={`journal journal--${tab}`}>
+        <section class="journal__notes panel">
+          <h3>ЗАМЕТКИ</h3>
+          {nightsSeen.length === 0 && r.rumors.length === 0 && <p class="dim">Пока пусто. Переживи ночь — и запиши, что видел.</p>}
           {nightsSeen.map((nightNo, i) => (
             <details key={nightNo} open={i === 0}>
               <summary>Ночь {nightNo}</summary>
               <Observations items={r.observations.filter((o) => o.night === nightNo)} />
             </details>
           ))}
+          {r.rumors.length > 0 && (
+            <details class="dossier__rumors">
+              <summary>Слухи из-за двери ({r.rumors.length}) — могут врать</summary>
+              <ul>
+                {[...r.rumors].reverse().map((x, i) => (
+                  <li key={i}><span class="dim">н{x.night}:</span> {x.text}</li>
+                ))}
+              </ul>
+            </details>
+          )}
         </section>
-      )}
 
-      {r.rumors.length > 0 && (
-        <details class="dossier__rumors panel">
-          <summary>Слухи из-за двери ({r.rumors.length}) — могут врать</summary>
-          <ul>
-            {[...r.rumors].reverse().map((x, i) => (
-              <li key={i}><span class="dim">н{x.night}:</span> {x.text}</li>
-            ))}
-          </ul>
-        </details>
-      )}
+        <section class="journal__signs panel">
+          <h3>ПРИЗНАКИ</h3>
+          <p class="dim dossier__help">Тап: ✓ видел → ✗ исключаю → пусто. Факты из брифинга и улик отмечены сами.</p>
+          {LAYERS.map((l) => (
+            <div key={l} class="signs__layer">
+              <span class="signs__head">{LAYER_NAMES[l]}</span>
+              {traitIds(l).map((id) => {
+                const m = markOf(cs, l, id);
+                const locked = isLocked(cs, l);
+                const def = traitDef(l, id);
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    class={`sign${m ? ` sign--${m}` : ''}${locked ? ' sign--locked' : ''}`}
+                    disabled={locked}
+                    aria-label={`${cap(def.desc)}: ${m === 'yes' ? 'видел' : m === 'no' ? 'исключено' : 'не отмечено'}`}
+                    onClick={() => toggleMark(l, id)}
+                  >
+                    <span class="sign__box">{m === 'yes' ? '✓' : m === 'no' ? '✗' : ''}</span>
+                    <span class="sign__text">{cap(def.desc)}</span>
+                    <span class="sign__name">{locked && m === 'yes' ? 'факт · ' : ''}{def.name}</span>
+                  </button>
+                );
+              })}
+            </div>
+          ))}
+        </section>
 
-      <section class={`dossier__board${arresting ? ' dossier__board--arrest' : ''}`}>
-        <h3>ПОДОЗРЕВАЕМЫЕ · осталось {left} из {cs.suspects.length}</h3>
-        <p class="dim dossier__help">
-          {arresting
-            ? 'Ошибёшься — газета и минус звезда.'
-            : 'Тап — вычеркнуть. Зелёное/красное — сходится с фактами или нет. Жёлтое/серое — с твоими догадками.'}
-        </p>
-        <div class="suspects">
-          {cs.suspects.map((s) => {
-            const struckOut = cs.struck.includes(s.index);
-            return (
-              <button
-                key={s.index}
-                type="button"
-                class={`suspect${struckOut ? ' suspect--struck' : ''}`}
-                onClick={() => onSuspect(s)}
-                aria-pressed={struckOut}
-              >
-                <img class="px suspect__face" src={spriteUrl('face', s.tint)} alt="" />
-                <span class="suspect__info">
-                  <span class="suspect__name">{s.name}</span>
-                  <span class="suspect__job">{s.job}</span>
-                  {LAYERS.map((l) => {
-                    const guess = cs.guesses[l];
-                    const match = cs.revealed[l]
-                      ? s.traits[l] === cs.killer[l] ? 'ok' : 'bad'
-                      : guess ? s.traits[l] === guess ? 'guess-ok' : 'guess-bad' : '';
-                    return <span key={l} class={`suspect__trait ${match}`}>{traitDef(l, s.traits[l]).name}</span>;
-                  })}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </section>
+        <section class={`journal__board dossier__board${arresting ? ' dossier__board--arrest' : ''}`}>
+          <h3>ПОДОЗРЕВАЕМЫЕ · подходят {fits} из {cs.suspects.length}</h3>
+          <p class="dim dossier__help">
+            {arresting ? 'Ошибёшься — газета и минус звезда.' : 'Кто противоречит журналу — погашен сам. Тап — вычеркнуть вручную.'}
+          </p>
+          <div class="suspects">
+            {cs.suspects.map((s) => {
+              const struckOut = cs.struck.includes(s.index);
+              const off = !fitsJournal(cs, s);
+              return (
+                <button
+                  key={s.index}
+                  type="button"
+                  class={`suspect${struckOut ? ' suspect--struck' : ''}${off ? ' suspect--off' : ''}`}
+                  onClick={() => onSuspect(s)}
+                  aria-pressed={struckOut}
+                >
+                  <img class="px suspect__face" src={spriteUrl('face', s.tint)} alt="" />
+                  <span class="suspect__info">
+                    <span class="suspect__name">{s.name}</span>
+                    <span class="suspect__job">{s.job}</span>
+                    {LAYERS.map((l) => {
+                      const picked = pickedTrait(cs, l);
+                      const bad = contradicts(cs, s, l);
+                      const cls = bad ? (cs.revealed[l] ? 'bad' : 'guess-bad') : picked ? (cs.revealed[l] ? 'ok' : 'guess-ok') : '';
+                      return <span key={l} class={`suspect__trait ${cls}`}>{traitDef(l, s.traits[l]).name}</span>;
+                    })}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      </div>
 
       {confirm && (
         <Modal title={`АРЕСТ: ${confirm.name}`} onClose={() => setConfirm(null)}>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { consistentSuspects, generateCase, isKiller, revealClues, toggleStruck } from '../src/core/caseGen';
+import { consistentSuspects, cycleMark, fitsJournal, generateCase, isKiller, markOf, pickedTrait, revealClues, toggleStruck } from '../src/core/caseGen';
 import { killerKey } from '../src/core/killer';
 import { Rng } from '../src/core/rng';
 import { BALANCE } from '../src/data/balance';
@@ -63,5 +63,41 @@ describe('clues and deduction', () => {
     toggleStruck(cs, 5);
     toggleStruck(cs, 3);
     expect(cs.struck).toEqual([5]);
+  });
+});
+
+describe('journal marks', () => {
+  it('cycles nothing → ✓ → ✗ → nothing, one ✓ per layer', () => {
+    const { cs } = fresh()[2];
+    cycleMark(cs, 'sense', 'ear');
+    expect(markOf(cs, 'sense', 'ear')).toBe('yes');
+    cycleMark(cs, 'sense', 'night');
+    expect(markOf(cs, 'sense', 'ear')).toBeNull();
+    expect(pickedTrait(cs, 'sense')).toBe('night');
+    cycleMark(cs, 'sense', 'night');
+    expect(markOf(cs, 'sense', 'night')).toBe('no');
+    cycleMark(cs, 'sense', 'night');
+    expect(markOf(cs, 'sense', 'night')).toBeNull();
+  });
+
+  it('facts are locked and the true killer always fits a journal made of facts', () => {
+    for (const { rng, cs } of fresh().slice(0, 50)) {
+      revealClues(rng, cs, 2);
+      for (const l of ['sense', 'phobia', 'pattern', 'tool'] as const) {
+        if (!cs.revealed[l]) continue;
+        cycleMark(cs, l, cs.killer[l]);
+        expect(markOf(cs, l, cs.killer[l])).toBe('yes');
+      }
+      expect(fitsJournal(cs, cs.suspects[cs.killerIndex])).toBe(true);
+      const fit = cs.suspects.filter((s) => fitsJournal(cs, s)).map((s) => s.index);
+      expect(fit).toEqual(consistentSuspects(cs));
+    }
+  });
+
+  it('✗ on a trait switches off everyone who has it', () => {
+    const { cs } = fresh()[3];
+    cycleMark(cs, 'tool', 'axe');
+    cycleMark(cs, 'tool', 'axe');
+    for (const s of cs.suspects) expect(fitsJournal(cs, s)).toBe(s.traits.tool !== 'axe');
   });
 });

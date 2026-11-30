@@ -5,6 +5,7 @@ import type { Verdict as VerdictResult } from '../../core/verdict';
 import { CASES, caseById } from '../../data/cases';
 import { LAYERS, LAYER_NAMES, TRAITS, type TraitDef } from '../../data/traits';
 import type { Run } from '../../core/run';
+import { pickedTrait } from '../../core/caseGen';
 import { progress, resetProgress } from '../../state/progress';
 import { endRun, run } from '../../state/run';
 import { Button } from '../components/Button';
@@ -106,7 +107,7 @@ function Debrief({ r }: { r: Run }) {
       <ul>
         {LAYERS.map((l) => {
           const real = cs.killer[l];
-          const guess = cs.guesses[l];
+          const guess = pickedTrait(cs, l);
           const status = cs.revealed[l] ? 'fact' : !guess ? 'none' : guess === real ? 'right' : 'wrong';
           return (
             <li key={l} class={`debrief__${status}`}>

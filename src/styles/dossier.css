@@ -52,28 +52,50 @@
 .paper p { font-size: 17px; }
 .paper__stars { color: #8a0f24; font-size: 20px; letter-spacing: 2px; }
 
-/* Facts vs the player's own guesses */
-.dossier__known .dossier__help { margin: 2px 0 0; }
-.fact-mark { margin-left: 6px; font-family: var(--font-head); font-size: 8px; color: #000; background: var(--ok); padding: 1px 4px; vertical-align: middle; }
-.guess-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
-.guess-opts { display: flex; flex-wrap: wrap; gap: 4px; }
-.guess {
-  font-family: var(--font-text);
-  font-size: 14px;
-  min-height: 32px;
-  padding: 2px 8px;
-  border: 2px dashed var(--line);
+/* Journal: notes | signs, suspects below. Phones: one tab at a time. */
+.journal { display: grid; gap: 10px; }
+.journal__tabs { display: none; }
+@media (min-width: 900px) {
+  .journal { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); align-items: start; }
+  .journal__board { grid-column: 1 / -1; }
+}
+@media (max-width: 899px) {
+  .journal__tabs { display: flex; }
+  .journal--notes > :not(.journal__notes), .journal--signs > :not(.journal__signs), .journal--board > :not(.journal__board) { display: none; }
+}
+.journal__notes details { margin-top: 6px; }
+.journal__notes summary { cursor: pointer; color: var(--cyan); margin-bottom: 4px; }
+.signs__layer { display: flex; flex-direction: column; gap: 3px; margin-top: 10px; }
+.signs__head { font-family: var(--font-head); font-size: 9px; color: var(--dim); }
+.sign {
+  display: grid;
+  grid-template-columns: 26px 1fr auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 3px 8px 3px 4px;
+  border: 2px solid var(--line);
   background: transparent;
-  color: var(--dim);
+  color: var(--fg);
+  font-family: var(--font-text);
+  font-size: 15px;
+  text-align: left;
   cursor: pointer;
 }
-.guess:hover:not(:disabled) { border-color: var(--fg); color: var(--fg); }
-.guess--on { border-style: solid; border-color: var(--warn); color: var(--warn); background: #2a2210; }
-.guess:disabled { cursor: default; }
-.guess-desc { flex-basis: 100%; font-size: 14px; }
-.dossier__seen details { margin-top: 6px; }
-.dossier__seen summary { cursor: pointer; color: var(--cyan); margin-bottom: 4px; }
-.dossier__rumors.panel { margin-top: 0; }
+.sign:hover:not(:disabled) { border-color: var(--fg); }
+.sign__box { width: 22px; height: 22px; border: 2px solid var(--dim); display: flex; align-items: center; justify-content: center; font-size: 16px; }
+.sign__name { font-size: 12px; color: var(--dim); }
+.sign--yes { border-color: var(--warn); }
+.sign--yes .sign__box { border-color: var(--warn); color: var(--warn); }
+.sign--no { color: var(--dim); }
+.sign--no .sign__text { text-decoration: line-through; }
+.sign--no .sign__box { color: var(--red); border-color: var(--red-dark); }
+.sign--locked { cursor: default; }
+.sign--locked.sign--yes { border-color: var(--ok); }
+.sign--locked.sign--yes .sign__box { border-color: var(--ok); color: var(--ok); }
+.sign--locked.sign--no { opacity: 0.5; }
+.suspect--off { opacity: 0.4; }
+.suspect--off .suspect__name { text-decoration: line-through; }
 .suspect__trait.guess-ok { color: var(--warn); }
 .suspect__trait.guess-bad { color: #6a6488; text-decoration: line-through; }
 

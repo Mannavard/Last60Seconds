@@ -39,7 +39,7 @@ export function Briefing() {
                 <p class="clue-box__fact">
                   → {LAYER_NAMES[info.hint.layer]}: <b>{hintTrait.name}</b> — {hintTrait.desc}
                 </p>
-                <p class="dim">Уже записано в досье.</p>
+                <p class="dim">Уже отмечено в журнале.</p>
               </>
             ) : (
               <p class="dim">Ничего. Придётся начинать с нуля.</p>

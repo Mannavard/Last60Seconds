@@ -79,7 +79,7 @@ export function Night() {
         </div>
         <span class="hud__secs">{ph === 'purge' ? '' : Math.ceil(timeLeft.value)}</span>
         <SoundToggle />
-        <Button small disabled={ph === 'purge'} onClick={() => go('dossier', { fromNight: true })}>ДОСЬЕ</Button>
+        <Button small disabled={ph === 'purge'} onClick={() => go('dossier', { fromNight: true })}>ЖУРНАЛ</Button>
       </div>
 
       <p class={`night__hint${notice.value ? ' night__hint--notice' : ''}`}>{hint}</p>
@@ -159,8 +159,8 @@ function NightResult() {
           <p key={i} class="dim">✉ Всё о нём уже известно. Лишняя улика ушла прессе: +$100.</p>
         ),
       )}
-      {o.survived && <p class="dim">Что это значит — решать тебе. Запиши догадки в досье.</p>}
-      <Button variant="danger" onClick={() => go('dossier', { fromNight: false })}>В ДОСЬЕ ▶</Button>
+      {o.survived && <p class="dim">Что это значит — решать тебе. Отметь признаки в журнале.</p>}
+      <Button variant="danger" onClick={() => go('dossier', { fromNight: false })}>В ЖУРНАЛ ▶</Button>
     </div>
   );
 }
