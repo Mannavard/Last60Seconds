@@ -14,6 +14,8 @@ export const TILE = {
   DOOR: 3,
   ENTRY: 4,
   FURNITURE: 5,
+  /** Furniture you can't hide in or walk through (stove, bookshelf…). */
+  DECOR: 6,
 } as const;
 export type Tile = (typeof TILE)[keyof typeof TILE];
 
@@ -51,12 +53,24 @@ export interface PlacedSpot {
   neighbour: number;
 }
 
+/** Non-hiding furniture placed for atmosphere. */
+export interface PlacedDecor {
+  id: string;
+  sprite: string;
+  x: number;
+  y: number;
+  roomId: number;
+  /** false for rugs: drawn under everything, walkable. */
+  blocks: boolean;
+}
+
 export interface House extends Grid {
   orientation: Orientation;
   roomOf: number[][];
   rooms: Room[];
   entry: Point;
   spots: PlacedSpot[];
+  decor: PlacedDecor[];
 }
 
 /** A spot during a night: tags can change (decoy), carries random weight and evidence. */

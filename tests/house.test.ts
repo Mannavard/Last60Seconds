@@ -4,6 +4,8 @@ import { distanceMap, isWalkable } from '../src/core/path';
 import { Rng } from '../src/core/rng';
 import { TILE, type Orientation } from '../src/core/types';
 import { BALANCE } from '../src/data/balance';
+import { SPOT_TEMPLATES } from '../src/data/spots';
+import { LAYERS, TRAITS } from '../src/data/traits';
 
 const SEEDS = 300;
 
@@ -61,6 +63,16 @@ describe.each<Orientation>(['landscape', 'portrait'])('generateHouse (%s)', (ori
     }
   });
 
+  it('furnishes every house without blocking anything', () => {
+    for (const h of houses) {
+      expect(h.decor.filter((d) => d.blocks).length).toBeGreaterThanOrEqual(5);
+      for (const d of h.decor) {
+        if (d.blocks) expect(h.tiles[d.y][d.x]).toBe(TILE.DECOR);
+        else expect(isWalkable(h, d.x, d.y)).toBe(true);
+      }
+    }
+  });
+
   it('places most furniture in rooms where it belongs', () => {
     let fitting = 0;
     let total = 0;
@@ -78,5 +90,19 @@ describe('determinism', () => {
     const b = generateHouse(new Rng('case-1/night-2'));
     expect(a.tiles).toEqual(b.tiles);
     expect(a.spots.map((s) => s.template.id)).toEqual(b.spots.map((s) => s.template.id));
+  });
+});
+
+describe('hiding spot templates', () => {
+  it('every tag a trait reacts to sits on 3+ realistic spots', () => {
+    const traitTags = new Set(LAYERS.flatMap((l) => Object.values(TRAITS[l]).flatMap((t) => [...(t.effect?.tags ?? [])])));
+    for (const tag of traitTags) {
+      expect(SPOT_TEMPLATES.filter((t) => t.tags.includes(tag)).length, tag).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  it('no more fridges, vents or washing machines', () => {
+    const ids = SPOT_TEMPLATES.map((t) => t.id);
+    for (const gone of ['fridge', 'vent', 'washer', 'clock', 'panel', 'shelf']) expect(ids).not.toContain(gone);
   });
 });

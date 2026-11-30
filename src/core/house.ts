@@ -1,9 +1,10 @@
 import { BALANCE } from '../data/balance';
 import { BIG_ROOM_ORDER, type RoomType } from '../data/rooms';
+import { DECOR, ROOM_DECOR } from '../data/decor';
 import { SPOT_TEMPLATES, type SpotTemplate } from '../data/spots';
 import { distanceMap, isWalkable, walkableNeighbours } from './path';
 import type { Rng } from './rng';
-import { TILE, type House, type Orientation, type PlacedSpot, type Point, type Room, type Tile } from './types';
+import { TILE, type House, type Orientation, type PlacedDecor, type PlacedSpot, type Point, type Room, type Tile } from './types';
 
 export const HOUSE_SIZE: Record<Orientation, { w: number; h: number }> = {
   landscape: { w: 30, h: 18 },
@@ -113,8 +114,9 @@ function tryHouse(rng: Rng, orientation: Orientation): House | null {
   const placed = placeSpots(rng, grid, rooms, entry);
   if (!placed) return null;
 
+  const decor = placeDecor(rng.fork('decor'), grid, rooms, entry, placed);
   const spots = finaliseSpots(grid, placed, entry, W, H);
-  return { ...grid, orientation, roomOf, rooms, entry, spots };
+  return { ...grid, orientation, roomOf, rooms, entry, spots, decor };
 }
 
 function allReachable(g: { w: number; h: number; tiles: Tile[][] }, entry: Point): boolean {
@@ -188,6 +190,57 @@ function placeSpots(rng: Rng, g: { w: number; h: number; tiles: Tile[][] }, room
     }
   }
   return spots.length >= target ? spots : null;
+}
+
+/**
+ * Lived-in furniture: by room type, never in a doorway, never cutting the house in two,
+ * never walling a hiding spot in. Rugs go under everything and don't block.
+ */
+function placeDecor(rng: Rng, g: { w: number; h: number; tiles: Tile[][] }, rooms: Room[], entry: Point, spots: RawSpot[]): PlacedDecor[] {
+  const { tiles } = g;
+  const out: PlacedDecor[] = [];
+  const rugAt = new Set<string>();
+  const near = (x: number, y: number, kinds: Tile[]) => {
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const t = tiles[y + dy]?.[x + dx];
+      if (t !== undefined && kinds.includes(t)) return true;
+    }
+    return false;
+  };
+  const spotsOk = () => spots.every((s) => walkableNeighbours(g, s).length > 0);
+
+  for (const room of rooms) {
+    for (const id of ROOM_DECOR[room.type]) {
+      const d = DECOR[id];
+      const cand: Point[] = [];
+      for (let y = room.y; y < room.y + room.h; y++) for (let x = room.x; x < room.x + room.w; x++) {
+        if (tiles[y][x] !== TILE.FLOOR) continue;
+        if (!d.blocks) {
+          // Rugs: inside the room, off the walls.
+          if (x > room.x && x < room.x + room.w - 1 && y > room.y && y < room.y + room.h - 1 && !rugAt.has(`${x},${y}`)) cand.push({ x, y });
+          continue;
+        }
+        const againstWall = tiles[y + 1][x] === TILE.WALL || tiles[y - 1][x] === TILE.WALL || tiles[y][x + 1] === TILE.WALL || tiles[y][x - 1] === TILE.WALL;
+        if (d.wall && !againstWall) continue;
+        if (near(x, y, [TILE.DOOR, TILE.ENTRY]) || rugAt.has(`${x},${y}`)) continue;
+        cand.push({ x, y });
+      }
+      for (const p of rng.shuffle(cand).slice(0, 10)) {
+        if (!d.blocks) {
+          rugAt.add(`${p.x},${p.y}`);
+          out.push({ id, sprite: d.sprite, x: p.x, y: p.y, roomId: room.id, blocks: false });
+          break;
+        }
+        tiles[p.y][p.x] = TILE.DECOR;
+        if (allReachable(g, entry) && spotsOk()) {
+          out.push({ id, sprite: d.sprite, x: p.x, y: p.y, roomId: room.id, blocks: true });
+          break;
+        }
+        tiles[p.y][p.x] = TILE.FLOOR;
+      }
+    }
+  }
+  return out;
 }
 
 function finaliseSpots(g: { w: number; h: number; tiles: Tile[][] }, raw: RawSpot[], entry: Point, W: number, H: number): PlacedSpot[] {

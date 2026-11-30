@@ -50,7 +50,7 @@ export function renderHouse(house: House): HTMLCanvasElement {
       const v = house.tiles[ty][tx];
       const px = tx * T;
       const py = ty * T;
-      if (v === TILE.FLOOR || v === TILE.FURNITURE) {
+      if (v === TILE.FLOOR || v === TILE.FURNITURE || v === TILE.DECOR) {
         const [base, accent, pattern] = FLOORS[house.rooms[house.roomOf[ty][tx]].type];
         g.fillStyle = base;
         g.fillRect(px, py, T, T);
@@ -103,6 +103,18 @@ export function renderHouse(house: House): HTMLCanvasElement {
         }
       }
     }
+  }
+
+  // Rugs on the floor first, then the rest of the furniture, then hiding spots on top.
+  for (const d of [...house.decor].sort((a, b) => Number(a.blocks) - Number(b.blocks) || a.y - b.y)) {
+    if (!hasSprite(d.sprite)) continue;
+    if (d.blocks) {
+      g.fillStyle = 'rgba(0,0,0,.35)';
+      g.fillRect(d.x * T + 2, d.y * T + T - 2, T - 2, 2);
+    }
+    g.globalAlpha = d.blocks ? 0.85 : 0.55;
+    g.drawImage(spriteCanvas(d.sprite), d.x * T, d.y * T);
+    g.globalAlpha = 1;
   }
 
   for (const s of house.spots) {
