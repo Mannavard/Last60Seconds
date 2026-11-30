@@ -3,7 +3,7 @@ import { audioContext, isMuted, onMuteChange } from './sfx';
 /**
  * Generative music, synthesised live (no files). Three themes:
  *  - menu:   rain far away, a low drone, slow minor electric-piano chords, a lonely bass;
- *  - office: noir jazz — a walking upright bass, brushes, a muted vibraphone now and then;
+ *  - office: a short looped spy groove — kick, rim, swung hi-hats, a sneaky staccato bass;
  *  - night:  no melody at all — a dark cluster drone, slow dissonant swells, distant metal.
  *            `hide` adds a pulse that speeds up as he reaches the door, `purge` is near silence.
  * `memoryMotif()` plays the same warped five-note phrase every time a memory comes back.
@@ -14,14 +14,14 @@ interface MoodParams {
   drone: number;
   rain: number;
   /** Which generator plays on top of the drone. */
-  layer: 'chords' | 'jazz' | 'suspense' | 'none';
+  layer: 'chords' | 'groove' | 'suspense' | 'none';
   vol: number;
   pulse: boolean;
 }
 
 const MOODS: Record<Mood, MoodParams> = {
   menu: { drone: 0.045, rain: 0.006, layer: 'chords', vol: 0.05, pulse: false },
-  office: { drone: 0, rain: 0, layer: 'jazz', vol: 0.05, pulse: false },
+  office: { drone: 0, rain: 0, layer: 'groove', vol: 0.05, pulse: false },
   recon: { drone: 0.06, rain: 0, layer: 'suspense', vol: 0.022, pulse: false },
   hide: { drone: 0.075, rain: 0, layer: 'suspense', vol: 0.026, pulse: true },
   purge: { drone: 0.02, rain: 0, layer: 'none', vol: 0, pulse: false },
@@ -35,17 +35,25 @@ const CHORDS: readonly number[][] = [
   [38, 57, 60, 65, 69],
   [40, 56, 59, 62, 65],
 ];
-/** Office: D minor noir turnaround — Dm7, Bb7, Gm7, A7(b9); walking bass lines per bar. */
-const JAZZ: readonly { bass: number[]; chord: number[] }[] = [
-  { bass: [38, 41, 45, 44], chord: [53, 57, 60, 65] },
-  { bass: [46, 45, 43, 41], chord: [50, 56, 58, 62] },
-  { bass: [43, 46, 50, 49], chord: [50, 53, 58, 62] },
-  { bass: [45, 44, 43, 37], chord: [49, 55, 58, 61] },
+/**
+ * Office groove: two bars of 16ths at 96 BPM, looped exactly ("tu-dutz, tu-dutz, tss-pt-tss").
+ * One string per voice, one char per 16th: x = hit, o = open hat / accent, . = rest.
+ */
+const STEP = 60 / 96 / 4;
+const GROOVE = {
+  kick: 'x......x..x.....' + 'x.....x...xx....',
+  rim: '....x.......x...' + '....x.......x..x',
+  hat: 'x.x.x.x.x.x.x.o.' + 'x.x.x.x.x.x.x.x.',
+};
+/** Sneaky staccato bass in E minor, chromatic creep (MIDI per 16th, 0 = rest). */
+const GROOVE_BASS = [
+  40, 0, 40, 43, 0, 40, 46, 45, 0, 0, 43, 0, 40, 0, 0, 0,
+  40, 0, 40, 43, 0, 40, 47, 46, 45, 0, 0, 43, 0, 0, 42, 0,
 ];
-/** D minor blues for the vibraphone. */
-const BLUES = [62, 65, 67, 68, 69, 72, 74, 77];
+/** A muted Em7 stab at the end of the loop. */
+const STAB_AT = 30;
+const STAB = [52, 55, 59, 62];
 const MOTIF = [76, 72, 71, 68, 69];
-const BEAT = 60 / 72;
 
 const hz = (midi: number) => 440 * Math.pow(2, (midi - 69) / 12);
 
@@ -254,6 +262,59 @@ function noiseHit(at: number, dur: number, vol: number, from: number, to: number
   src.start(at);
 }
 
+/** Kick ("tu"): a sine dropping fast in pitch. */
+function kick(at: number, vol: number): void {
+  const a = audioContext();
+  if (!a || !bus) return;
+  const o = a.createOscillator();
+  o.type = 'sine';
+  o.frequency.setValueAtTime(130, at);
+  o.frequency.exponentialRampToValueAtTime(42, at + 0.12);
+  const g = a.createGain();
+  g.gain.setValueAtTime(vol, at);
+  g.gain.exponentialRampToValueAtTime(0.0001, at + 0.28);
+  o.connect(g).connect(bus);
+  o.start(at);
+  o.stop(at + 0.3);
+}
+
+/** Rim / clap ("pt"): a short knock plus a crack of noise. */
+function rim(at: number, vol: number): void {
+  const a = audioContext();
+  if (!a || !bus) return;
+  const o = a.createOscillator();
+  o.type = 'triangle';
+  o.frequency.value = 420;
+  const g = a.createGain();
+  g.gain.setValueAtTime(vol * 0.8, at);
+  g.gain.exponentialRampToValueAtTime(0.0001, at + 0.05);
+  o.connect(g).connect(bus);
+  o.start(at);
+  o.stop(at + 0.06);
+  noiseHit(at, 0.09, vol, 2200, 1600, 1.2);
+}
+
+/** Hi-hat ("ts"): bright noise, short — or long when open. */
+function hat(at: number, vol: number, open: boolean): void {
+  const a = audioContext();
+  if (!a || !bus) return;
+  const dur = open ? 0.22 : 0.035;
+  const len = Math.ceil(a.sampleRate * dur);
+  const buf = a.createBuffer(1, len, a.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+  const src = a.createBufferSource();
+  src.buffer = buf;
+  const f = a.createBiquadFilter();
+  f.type = 'highpass';
+  f.frequency.value = 7000;
+  const g = a.createGain();
+  g.gain.setValueAtTime(vol, at);
+  g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+  src.connect(f).connect(g).connect(bus);
+  src.start(at);
+}
+
 /** A slow swell of two tones a semitone apart, high and thin — the sound of dread. */
 function swell(midi: number, at: number, vol: number): void {
   const a = audioContext();
@@ -295,25 +356,17 @@ function schedule(): void {
       chord.slice(1).forEach((m, i) => note(m, at + i * 0.09 + Math.random() * 0.04, 7, p.vol * (0.7 + Math.random() * 0.3)));
       bass(chord[0], at, p.vol * 1.5, 2.4);
       nextAt = at + 5.5 * (0.9 + Math.random() * 0.25);
-    } else if (p.layer === 'jazz') {
-      // One beat at a time: walking bass on every beat, brushes on 2 and 4,
-      // a soft chord at the top of the bar, a vibraphone phrase now and then.
-      const bar = JAZZ[Math.floor(step / 4) % JAZZ.length];
-      const beat = step % 4;
-      const swing = beat % 2 ? BEAT * 0.08 : 0;
-      bass(bar.bass[beat], at + swing, p.vol * 1.6, BEAT * 0.9);
-      noiseHit(at + swing, BEAT * 0.5, p.vol * (beat % 2 ? 0.35 : 0.15), 5000, 2500, 0.7);
-      if (beat === 0) bar.chord.forEach((m, i) => note(m, at + i * 0.02, BEAT * 3.5, p.vol * 0.45, 3));
-      if (beat === 0 && Math.random() < 0.45) {
-        const start = Math.floor(Math.random() * (BLUES.length - 3));
-        const len = 2 + Math.floor(Math.random() * 3);
-        for (let i = 0; i < len; i++) {
-          const m = BLUES[Math.min(BLUES.length - 1, Math.max(0, start + (Math.random() < 0.5 ? i : -i)))];
-          note(m + 12, at + BEAT * (1 + i * (Math.random() < 0.5 ? 0.5 : 0.66)), BEAT * 2.5, p.vol * 0.6, 5.5);
-        }
-      }
+    } else if (p.layer === 'groove') {
+      // One 16th at a time, same loop every time. Off-beat 16ths are swung a little.
+      const k = step % 32;
+      const t = at + (k % 2 ? STEP * 0.18 : 0);
+      if (GROOVE.kick[k] === 'x') kick(t, p.vol * 2.4);
+      if (GROOVE.rim[k] === 'x') rim(t, p.vol * (k === 31 ? 0.5 : 1.1));
+      if (GROOVE.hat[k] !== '.') hat(t, p.vol * (k % 4 === 2 ? 0.55 : 0.32), GROOVE.hat[k] === 'o');
+      if (GROOVE_BASS[k]) bass(GROOVE_BASS[k], t, p.vol * 1.9, STEP * 1.6);
+      if (k === STAB_AT) STAB.forEach((m) => note(m, t, STEP * 3, p.vol * 0.5, 7));
       step++;
-      nextAt = at + BEAT;
+      nextAt = at + STEP;
     } else if (p.layer === 'suspense') {
       swell(rngPick([72, 74, 75, 79, 80]), at, p.vol);
       if (Math.random() < 0.5) swell(rngPick([60, 61, 63]), at + 2, p.vol * 0.7);
