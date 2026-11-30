@@ -24,10 +24,14 @@ export interface NightState {
   evidenceIndex: number;
   rumors: Rumor[];
   playerSpot: number | null;
+  /** How many spots he checks tonight, before his habit adjusts it. */
+  clearCount: number;
 }
 
 export interface NightOptions {
   orientation?: Orientation;
+  /** 1-based night of the case: later nights are more dangerous. */
+  night?: number;
   rumorCount?: number;
   sureRumors?: number;
 }
@@ -44,8 +48,9 @@ export function createNight(rng: Rng, killer: Killer, opts: NightOptions = {}): 
   const ranking = rankSpots(spots, killer);
   const [lo, hi] = BALANCE.evidenceRank;
   const evidenceIndex = ranking[r.int(lo, hi)].index;
-  const rumors = makeRumors(r, killer, opts.rumorCount ?? BALANCE.rumorsPerNight, opts.sureRumors ?? 0);
-  return { house, spots, evidenceIndex, rumors, playerSpot: null };
+  const k = Math.min(Math.max((opts.night ?? 2) - 1, 0), BALANCE.clearByNight.length - 1);
+  const rumors = makeRumors(r, killer, opts.rumorCount ?? BALANCE.rumorsByNight[k], opts.sureRumors ?? 0);
+  return { house, spots, evidenceIndex, rumors, playerSpot: null, clearCount: BALANCE.clearByNight[k] };
 }
 
 /** Rumours from different layers; each is true with `rumorTruth` chance, "sure" ones always true. */
@@ -167,7 +172,7 @@ export function resolveNight(night: NightState, plan: PurgePlan): NightOutcome {
 
 /** Convenience: plan + script + outcome + what the player saw, for the current hiding choice. */
 export function runPurge(rng: Rng, night: NightState, killer: Killer) {
-  const plan = planPurge(night.spots, killer);
+  const plan = planPurge(night.spots, killer, { clearCount: night.clearCount, house: night.house });
   const script = buildPurgeScript(rng, night, plan);
   const outcome = resolveNight(night, plan);
   const observations = observe(rng.fork('observe'), night.spots, killer, plan, outcome.seen);

@@ -35,7 +35,6 @@ export function Encyclopedia() {
 }
 
 function HowToPlay() {
-  const hidden = BALANCE.spotsPerHouse - BALANCE.clearCount;
   return (
     <section class="ency-section">
       <div class="rule">
@@ -48,11 +47,11 @@ function HowToPlay() {
       </div>
       <div class="rule">
         <b>3. Он приходит.</b>
-        <p>Он проверит {BALANCE.clearCount} укрытий из {BALANCE.spotsPerHouse}. Спокойными останутся только {hidden}.</p>
+        <p>Он обойдёт дом и проверит {BALANCE.clearByNight[0]}–{BALANCE.clearByNight[BALANCE.clearByNight.length - 1]} укрытий из {BALANCE.spotsPerHouse}. Чем дольше тянется дело, тем он внимательнее — и тем меньше слухов.</p>
       </div>
       <div class="rule">
         <b>Как он выбирает.</b>
-        <p>У каждого убийцы свои привычки. Что-то он чует, чего-то боится, к чему-то тянется его оружие. Смотри, из чего сделано укрытие и какое оно, — и слушай, что за дверью.</p>
+        <p>У каждого убийцы свои привычки. Что-то он чует, чего-то боится, к чему-то тянется его оружие. Страх не остановит его совсем — просто туда он заглянет в последнюю очередь. А почерк решает, как он идёт по дому: кто-то методично, кто-то врывается с порога, кто-то играет с жертвой.</p>
       </div>
       <div class="rule">
         <b>Что ты видел.</b>

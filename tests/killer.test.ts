@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { planPurge, rankSpots, spotWeight, weightBreakdown } from '../src/core/killer';
+import { checksFor, planPurge, rankSpots, spotWeight, weightBreakdown } from '../src/core/killer';
 import { createNight } from '../src/core/night';
 import { Rng } from '../src/core/rng';
 import { BALANCE } from '../src/data/balance';
@@ -18,7 +18,7 @@ function* scenarios() {
 }
 
 describe('weights', () => {
-  it('phobia always subtracts 100 from spots with the feared tag', () => {
+  it('phobia always lowers spots with the feared tag', () => {
     for (const { killer, night } of scenarios()) {
       const feared = TRAITS.phobia[killer.phobia].effect!.tags[0];
       for (const s of night.spots) {
@@ -41,20 +41,61 @@ describe('weights', () => {
 });
 
 describe('planPurge', () => {
-  it('clears exactly clearCount distinct spots', () => {
+  it('checks as many distinct spots as tonight and his habit say', () => {
     for (const { killer, night } of scenarios()) {
-      const plan = planPurge(night.spots, killer);
-      expect(plan.targets).toHaveLength(BALANCE.clearCount);
-      expect(new Set(plan.targets).size).toBe(BALANCE.clearCount);
+      for (const clearCount of BALANCE.clearByNight) {
+        const plan = planPurge(night.spots, killer, { clearCount });
+        const n = Math.min(BALANCE.spotsPerHouse - 2, clearCount + BALANCE.habitChecks[killer.pattern]);
+        expect(plan.targets).toHaveLength(n);
+        expect(new Set(plan.targets).size).toBe(n);
+      }
     }
+  });
+
+  it('the same killer checks more spots on later nights', () => {
+    for (const { killer, night } of scenarios()) {
+      expect(planPurge(night.spots, killer, { clearCount: 8 }).targets.length).toBeGreaterThan(
+        planPurge(night.spots, killer, { clearCount: 6 }).targets.length,
+      );
+    }
+  });
+
+  it('with a house he walks room by room (never comes back to a finished room)', () => {
+    for (const { killer, night } of scenarios()) {
+      if (killer.pattern === 'pedant') continue;
+      const plan = planPurge(night.spots, killer, { house: night.house });
+      const walked = plan.targets.filter((t) => t !== plan.throughWall);
+      const parts = killer.pattern === 'brawler'
+        ? [walked.filter((i) => night.spots[i].nearDoor), walked.filter((i) => !night.spots[i].nearDoor)]
+        : [walked];
+      for (const part of parts) {
+        const rooms = part.map((i) => night.spots[i].roomId);
+        const blocks = rooms.filter((r, k) => k === 0 || r !== rooms[k - 1]);
+        expect(new Set(blocks).size, rooms.join(',')).toBe(blocks.length);
+      }
+    }
+  });
+
+  it('his habit changes WHICH spots he checks, not only the order', () => {
+    let differs = 0;
+    let total = 0;
+    for (const { killer, night } of scenarios()) {
+      const plain = new Set(rankSpots(night.spots, killer).slice(0, BALANCE.clearCount).map((r) => r.index));
+      const real = planPurge(night.spots, killer).targets;
+      total++;
+      if (real.length !== plain.size || real.some((i) => !plain.has(i))) differs++;
+    }
+    expect(differs / total).toBeGreaterThan(0.3);
   });
 
   it('targets the heaviest spots (except the sadist wall hit)', () => {
     for (const { killer, night } of scenarios()) {
       const plan = planPurge(night.spots, killer);
       const w = new Map(plan.ranking.map((r) => [r.index, r.weight]));
-      const chosen = plan.targets.filter((t) => t !== plan.throughWall);
+      const forced = (i: number) => i === plan.throughWall || (killer.pattern === 'brawler' && night.spots[i].nearDoor);
+      const chosen = plan.targets.filter((t) => !forced(t));
       const skipped = plan.ranking.map((r) => r.index).filter((i) => !plan.targets.includes(i));
+      if (!chosen.length) continue;
       const minChosen = Math.min(...chosen.map((i) => w.get(i)!));
       for (const i of skipped) expect(w.get(i)!).toBeLessThanOrEqual(minChosen);
     }
@@ -68,10 +109,11 @@ describe('planPurge', () => {
     }
   });
 
-  it('brawler strikes spots near the door first', () => {
+  it('brawler always hits everything at the door, first', () => {
     for (const { killer, night } of scenarios()) {
       if (killer.pattern !== 'brawler') continue;
       const { targets } = planPurge(night.spots, killer);
+      for (const s of night.spots) if (s.nearDoor) expect(targets).toContain(s.index);
       const flags = targets.map((i) => night.spots[i].nearDoor);
       const firstFar = flags.indexOf(false);
       if (firstFar >= 0) expect(flags.slice(firstFar)).not.toContain(true);
@@ -87,7 +129,7 @@ describe('planPurge', () => {
       }
       expect(plan.targets[1]).toBe(plan.throughWall);
       const nb = night.spots[plan.targets[0]].neighbour;
-      const topRest = rankSpots(night.spots, killer).slice(0, BALANCE.clearCount - 1).map((r) => r.index);
+      const topRest = rankSpots(night.spots, killer).slice(0, checksFor(killer) - 1).map((r) => r.index);
       if (!topRest.includes(nb)) expect(plan.throughWall).toBe(nb);
     }
   });

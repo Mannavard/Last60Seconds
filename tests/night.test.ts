@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { planPurge, randomKiller } from '../src/core/killer';
-import { applyDecoy, buildPurgeScript, createNight, hide, makeRumors, mostDangerous, resolveNight, type PurgeStep } from '../src/core/night';
+import { applyDecoy, buildPurgeScript, createNight, hide, makeRumors, mostDangerous, resolveNight, runPurge, type PurgeStep } from '../src/core/night';
 import { isWalkable } from '../src/core/path';
 import { Rng } from '../src/core/rng';
 import { BALANCE } from '../src/data/balance';
@@ -135,7 +135,25 @@ describe('resolveNight', () => {
   it('there is always a way to survive (3 safe spots each night)', () => {
     for (const { killer, night } of cases) {
       const plan = planPurge(night.spots, killer);
-      expect(night.spots.length - plan.targets.length).toBe(BALANCE.spotsPerHouse - BALANCE.clearCount);
+      expect(night.spots.length - plan.targets.length).toBeGreaterThanOrEqual(BALANCE.spotsPerHouse - BALANCE.clearCount - 1);
+    }
+  });
+});
+
+describe('runPurge across a case', () => {
+  it('plays every night of a case: more checks and fewer rumours later on', () => {
+    for (let i = 0; i < 60; i++) {
+      const rng = new Rng(4000 + i);
+      const killer = randomKiller(rng);
+      for (let night = 1; night <= BALANCE.maxNights; night++) {
+        const n = createNight(rng.fork(`n${night}`), killer, { night });
+        expect(n.clearCount).toBe(BALANCE.clearByNight[night - 1]);
+        expect(n.rumors).toHaveLength(BALANCE.rumorsByNight[night - 1]);
+        hide(n, i % 10);
+        const { script, plan } = runPurge(rng.fork(`p${night}`), n, killer);
+        expect(script.filter((s) => s.kind === 'strike').map((s) => (s.kind === 'strike' ? s.spot : -1))).toEqual(plan.targets);
+        expect(script.at(-1)!.kind).toBe('leave');
+      }
     }
   });
 });

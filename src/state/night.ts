@@ -55,7 +55,7 @@ export function beginNight(): void {
   const r = run.value;
   if (!r) return;
   stopTimer();
-  night.value = createNight(nightRng(r), r.cs.killer, { orientation: preferredOrientation() });
+  night.value = createNight(nightRng(r), r.cs.killer, { orientation: preferredOrientation(), night: r.cs.night });
   nightNumber.value = r.cs.night;
   chosen.value = null;
   hovered.value = null;

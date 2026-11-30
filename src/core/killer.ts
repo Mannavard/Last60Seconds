@@ -1,7 +1,8 @@
 import { BALANCE } from '../data/balance';
 import { LAYERS, TRAITS, traitIds, type Killer, type TraitDef } from '../data/traits';
 import type { Rng } from './rng';
-import type { NightSpot } from './types';
+import { distanceMap } from './path';
+import type { Grid, NightSpot, Point } from './types';
 
 export function randomKiller(rng: Rng): Killer {
   return {
@@ -30,9 +31,6 @@ export function weightBreakdown(spot: NightSpot, killer: Killer): WeightPart[] {
     if (!eff || !eff.tags.some((t) => spot.tags.has(t))) continue;
     const value = eff.kind === 'sense' ? BALANCE.senseBonus : eff.kind === 'phobia' ? BALANCE.phobiaPenalty : BALANCE.toolBonus;
     parts.push({ label: def.name, value });
-  }
-  if (killer.pattern === 'brawler' && spot.nearDoor) {
-    parts.push({ label: TRAITS.pattern.brawler.name, value: BALANCE.nearDoorBonus });
   }
   return parts;
 }
@@ -63,27 +61,86 @@ export interface PurgePlan {
   nextInLine: number | null;
 }
 
-export function planPurge(spots: readonly NightSpot[], killer: Killer, clearCount: number = BALANCE.clearCount): PurgePlan {
+export interface PurgeOptions {
+  /** Checks tonight before his habit adjusts it (BALANCE.clearByNight). */
+  clearCount?: number;
+  /** With a house the order is a walk through it, room by room; without — by weight. */
+  house?: Grid & { entry: Point };
+}
+
+/** How many spots this killer checks when the night calls for `base`. */
+export function checksFor(killer: Killer, base: number = BALANCE.clearCount, spots: number = BALANCE.spotsPerHouse): number {
+  return Math.max(1, Math.min(spots - 2, base + BALANCE.habitChecks[killer.pattern]));
+}
+
+/**
+ * WHICH spots he checks comes from his traits (sense, weapon, fear) and his habit;
+ * IN WHAT ORDER comes from how he moves through a house:
+ *  - pedant (organised): one careful round by the numbers, one extra check;
+ *  - brawler (blitz attack): everything at the door first, then rushes — one check fewer;
+ *  - sadist (plays with the victim): hits through a wall next to his first strike.
+ * Others walk room by room, never zig-zagging across the house.
+ */
+export function planPurge(spots: readonly NightSpot[], killer: Killer, opts: PurgeOptions = {}): PurgePlan {
   const ranking = rankSpots(spots, killer);
+  const n = checksFor(killer, opts.clearCount ?? BALANCE.clearCount, spots.length);
   let targets: number[];
   let throughWall: number | null = null;
 
-  if (killer.pattern === 'sadist') {
-    targets = ranking.slice(0, clearCount - 1).map((r) => r.index);
+  if (killer.pattern === 'brawler') {
+    const door = spots.filter((s) => s.nearDoor).map((s) => s.index);
+    const rest = ranking.map((r) => r.index).filter((i) => !door.includes(i));
+    targets = [...door, ...rest].slice(0, n);
+  } else if (killer.pattern === 'sadist') {
+    targets = ranking.slice(0, n - 1).map((r) => r.index);
     let wall = spots[targets[0]].neighbour;
     if (targets.includes(wall)) wall = ranking.find((r) => !targets.includes(r.index))!.index;
-    targets.splice(1, 0, wall);
     throughWall = wall;
+    targets.push(wall);
   } else {
-    targets = ranking.slice(0, clearCount).map((r) => r.index);
+    targets = ranking.slice(0, n).map((r) => r.index);
   }
 
-  if (killer.pattern === 'pedant') targets.sort((a, b) => a - b);
-  if (killer.pattern === 'brawler') {
-    const near = targets.filter((i) => spots[i].nearDoor);
-    targets = [...near, ...targets.filter((i) => !spots[i].nearDoor)];
-  }
-
+  targets = order(spots, killer, targets, throughWall, opts.house);
   const rest = ranking.find((r) => !targets.includes(r.index));
   return { ranking, targets, throughWall, nextInLine: rest ? rest.index : null };
+}
+
+function order(spots: readonly NightSpot[], killer: Killer, set: number[], wall: number | null, house?: PurgeOptions['house']): number[] {
+  if (killer.pattern === 'pedant') return [...set].sort((a, b) => a - b);
+  const walked = set.filter((i) => i !== wall);
+  let out: number[];
+  if (killer.pattern === 'brawler') {
+    const door = walked.filter((i) => spots[i].nearDoor);
+    out = [...walk(spots, door, house), ...walk(spots, walked.filter((i) => !door.includes(i)), house, door)];
+  } else {
+    out = walk(spots, walked, house);
+  }
+  if (wall !== null) out.splice(1, 0, wall);
+  return out;
+}
+
+/**
+ * A believable route: start at the entry (or after `after`), finish the nearest room
+ * before moving on, inside a room take the nearest spot next. Without a house: by weight.
+ */
+function walk(spots: readonly NightSpot[], todo: number[], house?: PurgeOptions['house'], after: number[] = []): number[] {
+  if (!house) return todo;
+  const left = new Set(todo);
+  const out: number[] = [];
+  const last = after.length ? spots[after[after.length - 1]] : null;
+  let pos: Point = last ? last.adj[0] : house.entry;
+  let room: number | null = last ? last.roomId : null;
+  while (left.size) {
+    const dist = distanceMap(house, pos);
+    const d = (i: number) => Math.min(...spots[i].adj.map((p) => (dist[p.y][p.x] < 0 ? Infinity : dist[p.y][p.x])));
+    const pool = [...left];
+    const sameRoom = pool.filter((i) => spots[i].roomId === room);
+    const next = (sameRoom.length ? sameRoom : pool).sort((a, b) => d(a) - d(b) || a - b)[0];
+    out.push(next);
+    left.delete(next);
+    room = spots[next].roomId;
+    pos = spots[next].adj.reduce((best, p) => (dist[p.y][p.x] >= 0 && dist[p.y][p.x] < dist[best.y][best.x] ? p : best), spots[next].adj[0]);
+  }
+  return out;
 }
