@@ -1,6 +1,7 @@
 import type { CaseInfo } from '../data/cases';
 import type { LayerId } from '../data/traits';
 import type { Observation } from './observe';
+import { ALIBI_HOLDS } from '../data/office';
 import { generateCase, type CaseState } from './caseGen';
 import { Rng } from './rng';
 
@@ -25,7 +26,13 @@ export interface Run {
   cs: CaseState;
   rumors: HeardRumor[];
   observations: NightObservation[];
+  /** Nights the player died in (a flawless case wins a star back). */
+  deaths: number;
+  /** Interrogated suspects: 'clear' = alibi holds, 'none' = no alibi. */
+  alibis: Record<number, Alibi>;
 }
+
+export type Alibi = 'clear' | 'none';
 
 /**
  * Start a case. The story's hinted trait is fixed and already confirmed;
@@ -38,7 +45,7 @@ export function createRun(info: CaseInfo, seed: string): Run {
     revealed: info.hint ? [info.hint.layer] : [],
   });
   cs.night = 1;
-  return { caseId: info.id, seed, cs, rumors: [], observations: [] };
+  return { caseId: info.id, seed, cs, rumors: [], observations: [], deaths: 0, alibis: {} };
 }
 
 /** Deterministic per-night generator for this run. */
@@ -53,4 +60,16 @@ export function isLastNight(run: Run): boolean {
 /** Advance to the next night (returns a new object so signals update). */
 export function advanceNight(run: Run): Run {
   return { ...run, cs: { ...run.cs, night: Math.min(run.cs.maxNights, run.cs.night + 1) } };
+}
+
+/**
+ * Spend tonight interrogating a suspect instead of going into a trance.
+ * The killer never has an alibi; an innocent's alibi holds most of the time.
+ */
+export function interrogate(run: Run, suspect: number): { run: Run; alibi: Alibi } {
+  const killer = suspect === run.cs.killerIndex;
+  const holds = new Rng(run.seed).fork(`alibi-${suspect}`).chance(ALIBI_HOLDS);
+  const alibi: Alibi = !killer && holds ? 'clear' : 'none';
+  const next = advanceNight({ ...run, alibis: { ...run.alibis, [suspect]: alibi } });
+  return { run: next, alibi };
 }

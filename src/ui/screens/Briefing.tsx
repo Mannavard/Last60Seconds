@@ -2,6 +2,8 @@ import { BALANCE } from '../../data/balance';
 import { caseById } from '../../data/cases';
 import { LAYER_NAMES, TRAITS, type TraitDef } from '../../data/traits';
 import { startRun } from '../../state/run';
+import { GADGETS } from '../../data/office';
+import { progress } from '../../state/progress';
 import { Button } from '../components/Button';
 import { CasePhoto } from '../components/CasePhoto';
 import { Screen } from '../components/Screen';
@@ -49,6 +51,7 @@ export function Briefing() {
           <p class="briefing__facts">
             <span>Подозреваемых: <b>{BALANCE.suspectCount}</b></span>
             <span>Ночей до отъезда: <b>{BALANCE.maxNights}</b></span>
+            <span>С собой: <b>{progress.value.loadout.map((g) => GADGETS[g].name).join(', ') || 'ничего'}</b></span>
           </p>
         </div>
       </div>

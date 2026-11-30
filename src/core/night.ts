@@ -30,6 +30,8 @@ export interface NightState {
   playerSpot: number | null;
   /** How many spots he checks tonight, before his habit adjusts it. */
   clearCount: number;
+  /** Observations kept when killed in a spot. */
+  deadSeen: number;
 }
 
 export interface NightOptions {
@@ -37,6 +39,10 @@ export interface NightOptions {
   /** 1-based night of the case: later nights are more dangerous. */
   night?: number;
   rumorCount?: number;
+  /** Rumours on top of tonight's count (perk). */
+  extraRumors?: number;
+  /** Observations kept when killed in a spot (perk). */
+  deadSeen?: number;
   sureRumors?: number;
 }
 
@@ -51,9 +57,10 @@ export function createNight(rng: Rng, killer: Killer, opts: NightOptions = {}): 
   }));
   const evidenceIndex = r.int(0, spots.length - 1);
   const k = Math.min(Math.max((opts.night ?? 2) - 1, 0), BALANCE.clearByNight.length - 1);
-  const rumors = makeRumors(r, killer, opts.rumorCount ?? BALANCE.rumorsByNight[k], opts.sureRumors ?? 0);
+  const rumors = makeRumors(r, killer, opts.rumorCount ?? BALANCE.rumorsByNight[k] + (opts.extraRumors ?? 0), opts.sureRumors ?? 0);
   return {
     house, spots, evidenceIndex, rumors, playerSpot: null, clearCount: BALANCE.clearByNight[k], searched: [], foundEvidence: false,
+    deadSeen: opts.deadSeen ?? BALANCE.observationsDead,
   };
 }
 
@@ -213,7 +220,7 @@ export function resolveNight(night: NightState, plan: PurgePlan): NightOutcome {
   if (p === null) return { survived: false, caughtInOpen: true, killedAtOrder: null, foundEvidence, clues, seen: 0 };
   const at = plan.targets.indexOf(p);
   if (at >= 0) {
-    return { survived: false, caughtInOpen: false, killedAtOrder: at + 1, foundEvidence, clues, seen: BALANCE.observationsDead };
+    return { survived: false, caughtInOpen: false, killedAtOrder: at + 1, foundEvidence, clues, seen: night.deadSeen };
   }
   return { survived: true, caughtInOpen: false, killedAtOrder: null, foundEvidence, clues, seen: BALANCE.observationsAlive };
 }

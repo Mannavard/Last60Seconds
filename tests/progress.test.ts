@@ -69,3 +69,56 @@ describe('rng', () => {
     }
   });
 });
+
+describe('office', () => {
+  it('buys gadgets once, within budget, and takes at most two', async () => {
+    const { defaultProgress, buyGadget, toggleLoadout } = await import('../src/core/progress');
+    const p = defaultProgress();
+    expect(p.gadgets).toEqual(['uv']);
+    expect(buyGadget(p, 'recorder')).toBe(false);
+    p.budget = 2000;
+    expect(buyGadget(p, 'recorder')).toBe(true);
+    expect(buyGadget(p, 'recorder')).toBe(false);
+    expect(buyGadget(p, 'chalk')).toBe(true);
+    expect(p.budget).toBe(700);
+    expect(p.loadout).toHaveLength(2);
+    toggleLoadout(p, 'uv');
+    toggleLoadout(p, 'chalk');
+    expect(p.loadout).toHaveLength(2);
+  });
+
+  it('offers three new perks and keeps the one taken', async () => {
+    const { defaultProgress, offerPerks, takePerk } = await import('../src/core/progress');
+    const { Rng } = await import('../src/core/rng');
+    const p = defaultProgress();
+    offerPerks(p, new Rng(3));
+    expect(p.perkOffer).toHaveLength(3);
+    const pick = p.perkOffer[1];
+    takePerk(p, pick);
+    expect(p.perks).toEqual([pick]);
+    offerPerks(p, new Rng(4));
+    expect(p.perkOffer).not.toContain(pick);
+  });
+});
+
+describe('flawless case and interrogation', () => {
+  it('a solved case without deaths gives a star back; the killer never has an alibi', async () => {
+    const { defaultProgress } = await import('../src/core/progress');
+    const { createRun, interrogate } = await import('../src/core/run');
+    const { settleCase } = await import('../src/core/verdict');
+    const { CASES } = await import('../src/data/cases');
+    const p = defaultProgress();
+    p.stars = 1;
+    const run = createRun(CASES[0], 's1');
+    const v = settleCase(p, run, run.cs.killerIndex);
+    expect(v).toMatchObject({ kind: 'solved', flawless: true });
+    expect(p.stars).toBe(2);
+    expect(p.perkOffer.length).toBeGreaterThan(0);
+    for (let i = 0; i < 20; i++) {
+      const r = createRun(CASES[0], `a${i}`);
+      const { run: next, alibi } = interrogate(r, r.cs.killerIndex);
+      expect(alibi).toBe('none');
+      expect(next.cs.night).toBe(r.cs.night + 1);
+    }
+  });
+});

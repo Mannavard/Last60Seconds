@@ -3,7 +3,7 @@ import { cycleMark, revealClues, toggleStruck, type Clue } from '../core/caseGen
 import type { Rumor } from '../core/night';
 import type { Observation } from '../core/observe';
 import { markTraitSeen } from '../core/progress';
-import { advanceNight, createRun, nightRng, type Run } from '../core/run';
+import { advanceNight, createRun, interrogate, nightRng, type Alibi, type Run } from '../core/run';
 import { settleCase, type Verdict } from '../core/verdict';
 import { caseById } from '../data/cases';
 import { LAYERS, type LayerId } from '../data/traits';
@@ -67,6 +67,21 @@ export function awardClues(count: number): Clue[] {
     p.budget += clues.filter((c) => c.kind === 'surplus').length * 100;
   });
   return clues;
+}
+
+/** The player died tonight (a flawless case wins a star back). */
+export function recordDeath(): void {
+  const cur = run.value;
+  if (cur) run.value = { ...cur, deaths: cur.deaths + 1 };
+}
+
+/** Spend the next night interrogating a suspect. */
+export function interrogateSuspect(index: number): Alibi | null {
+  const cur = run.value;
+  if (!cur) return null;
+  const { run: next, alibi } = interrogate(cur, index);
+  run.value = next;
+  return alibi;
 }
 
 /** Cross a suspect out (or back in) on the board. */

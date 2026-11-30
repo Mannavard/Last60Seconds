@@ -1,3 +1,6 @@
+import { GADGETS, LOADOUT_SIZE, PERKS, type GadgetId, type PerkId } from '../data/office';
+import type { Rng } from './rng';
+
 /** Saved progress across sessions (localStorage in the app, in-memory in tests). */
 export interface Progress {
   version: 1;
@@ -9,6 +12,13 @@ export interface Progress {
   /** "layer:traitId" confirmed at least once — unlocks encyclopedia entries. */
   seenTraits: string[];
   introSeen: boolean;
+  /** Gadgets bought in the office (the UV lamp comes free). */
+  gadgets: GadgetId[];
+  /** Gadgets taken into the next case. */
+  loadout: GadgetId[];
+  perks: PerkId[];
+  /** Perks offered after a solved case, waiting for the player's pick. */
+  perkOffer: PerkId[];
 }
 
 export interface KeyValueStore {
@@ -21,7 +31,10 @@ const KEY = 'last60.progress';
 export const MAX_STARS = 3;
 
 export function defaultProgress(): Progress {
-  return { version: 1, unlockedCase: 1, solvedCases: [], stars: MAX_STARS, budget: 0, seenTraits: [], introSeen: false };
+  return {
+    version: 1, unlockedCase: 1, solvedCases: [], stars: MAX_STARS, budget: 0, seenTraits: [], introSeen: false,
+    gadgets: ['uv'], loadout: ['uv'], perks: [], perkOffer: [],
+  };
 }
 
 /** Never throws: missing, blocked or corrupted storage yields a fresh progress. */
@@ -70,4 +83,38 @@ export function markTraitSeen(p: Progress, layer: string, traitId: string): void
 export function loseStar(p: Progress): boolean {
   p.stars = Math.max(0, p.stars - 1);
   return p.stars === 0;
+}
+
+export function gainStar(p: Progress): void {
+  p.stars = Math.min(MAX_STARS, p.stars + 1);
+}
+
+/** Buy a gadget. Returns false if already owned or too expensive. */
+export function buyGadget(p: Progress, id: GadgetId): boolean {
+  const price = GADGETS[id].price;
+  if (p.gadgets.includes(id) || p.budget < price) return false;
+  p.budget -= price;
+  p.gadgets.push(id);
+  if (p.loadout.length < LOADOUT_SIZE) p.loadout.push(id);
+  return true;
+}
+
+/** Take a gadget into cases or leave it in the office (at most LOADOUT_SIZE taken). */
+export function toggleLoadout(p: Progress, id: GadgetId): void {
+  if (!p.gadgets.includes(id)) return;
+  const at = p.loadout.indexOf(id);
+  if (at >= 0) p.loadout.splice(at, 1);
+  else if (p.loadout.length < LOADOUT_SIZE) p.loadout.push(id);
+}
+
+/** After a solved case: up to 3 perks the player doesn't have yet. */
+export function offerPerks(p: Progress, rng: Rng): void {
+  const left = (Object.keys(PERKS) as PerkId[]).filter((id) => !p.perks.includes(id));
+  p.perkOffer = rng.shuffle(left).slice(0, 3);
+}
+
+export function takePerk(p: Progress, id: PerkId): void {
+  if (!p.perkOffer.includes(id)) return;
+  p.perks.push(id);
+  p.perkOffer = [];
 }

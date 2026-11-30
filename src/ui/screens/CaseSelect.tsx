@@ -1,6 +1,7 @@
 import { MAX_STARS } from '../../core/progress';
 import { CASES } from '../../data/cases';
 import { progress } from '../../state/progress';
+import { Button } from '../components/Button';
 import { CasePhoto } from '../components/CasePhoto';
 import { Screen } from '../components/Screen';
 import { go, reset } from '../router';
@@ -15,7 +16,10 @@ export function CaseSelect() {
 
   return (
     <Screen title="ДЕЛА" canGoBack onBack={() => reset('menu')} headerRight={stats}>
-      <p class="dim" style={{ margin: 0 }}>Раскрой дело, чтобы открыть следующее.</p>
+      <div class="case-select__top">
+        <p class="dim" style={{ margin: 0 }}>Раскрой дело, чтобы открыть следующее.</p>
+        <Button small onClick={() => go('office')}>ОФИС ▶</Button>
+      </div>
       <div class="cases">
         {CASES.map((c) => {
           const open = c.id <= p.unlockedCase;

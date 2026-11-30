@@ -8,6 +8,7 @@ import { Night } from './ui/screens/Night';
 import { Dossier } from './ui/screens/Dossier';
 import { Verdict } from './ui/screens/Verdict';
 import { Encyclopedia } from './ui/screens/Encyclopedia';
+import { Office } from './ui/screens/Office';
 
 const SCREENS: Record<ScreenId, FunctionComponent> = {
   menu: MainMenu,
@@ -18,6 +19,7 @@ const SCREENS: Record<ScreenId, FunctionComponent> = {
   dossier: Dossier,
   verdict: Verdict,
   encyclopedia: Encyclopedia,
+  office: Office,
 };
 
 export function App() {

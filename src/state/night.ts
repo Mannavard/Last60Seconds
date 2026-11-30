@@ -6,6 +6,8 @@ import type { Observation } from '../core/observe';
 import { nightRng } from '../core/run';
 import type { Orientation } from '../core/types';
 import { BALANCE } from '../data/balance';
+import { nightMods, type NightMods } from '../core/mods';
+import { progress } from './progress';
 import { recordRumor, run } from './run';
 
 /**
@@ -52,6 +54,7 @@ let lastWholeSecond = 0;
 let heartbeatAt = 0;
 let rumorsShown = 0;
 let handleTurned = false;
+let mods: NightMods = nightMods([], ['uv']);
 
 function preferredOrientation(): Orientation {
   return window.innerWidth < 760 && window.innerHeight > window.innerWidth ? 'portrait' : 'landscape';
@@ -62,19 +65,26 @@ export function beginNight(): void {
   const r = run.value;
   if (!r) return;
   stopTimer();
-  night.value = createNight(nightRng(r), r.cs.killer, { orientation: preferredOrientation(), night: r.cs.night });
+  mods = nightMods(progress.value.perks, progress.value.loadout);
+  night.value = createNight(nightRng(r), r.cs.killer, {
+    orientation: preferredOrientation(),
+    night: r.cs.night,
+    extraRumors: mods.extraRumors,
+    sureRumors: mods.sureRumors,
+    deadSeen: mods.deadSeen,
+  });
   nightNumber.value = r.cs.night;
   chosen.value = null;
   hovered.value = null;
   bubble.value = null;
   uvRoom.value = null;
   searching.value = null;
-  uvCharges.value = BALANCE.uvChargesPerNight;
-  actionsLeft.value = BALANCE.actionsPerNight;
+  uvCharges.value = mods.uvCharges;
+  actionsLeft.value = mods.actions;
   purge.value = null;
   rumorsShown = 0;
   handleTurned = false;
-  startPhase('recon', BALANCE.reconSeconds);
+  startPhase('recon', mods.reconSeconds);
 }
 
 function startPhase(p: Phase, seconds: number): void {
@@ -139,9 +149,9 @@ function advanceSearch(dt: number): void {
   const cur = searching.value;
   const n = night.value;
   if (!cur || !n) return;
-  const progress = cur.progress + dt / BALANCE.searchSeconds;
-  if (progress < 1) {
-    searching.value = { ...cur, progress };
+  const done = cur.progress + dt / mods.searchSeconds;
+  if (done < 1) {
+    searching.value = { ...cur, progress: done };
     return;
   }
   searching.value = null;
@@ -191,7 +201,7 @@ export function startHide(): void {
   sfx.step();
   // You're standing at the spot you were searching — that's where you hide unless you move.
   if (chosen.value !== null) hide(n, chosen.value);
-  startPhase('hide', BALANCE.hideSeconds);
+  startPhase('hide', mods.hideSeconds);
 }
 
 /**

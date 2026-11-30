@@ -3,7 +3,8 @@ import { contradicts, fitsJournal, isLocked, markOf, pickedTrait, type Suspect }
 import { isLastNight } from '../../core/run';
 import { LAYERS, LAYER_NAMES, TRAITS, traitIds, type LayerId, type TraitDef } from '../../data/traits';
 import { spriteUrl } from '../../render/sprites';
-import { closeCase, nextNight, run, toggleMark, toggleSuspect } from '../../state/run';
+import { closeCase, interrogateSuspect, nextNight, run, toggleMark, toggleSuspect } from '../../state/run';
+import type { Alibi } from '../../core/run';
 import { Button } from '../components/Button';
 import { Modal } from '../components/Modal';
 import { Observations } from '../components/Observations';
@@ -25,6 +26,8 @@ export function Dossier() {
   const [confirm, setConfirm] = useState<Suspect | null>(null);
   const [confirmEscape, setConfirmEscape] = useState(false);
   const [tab, setTab] = useState<JTab>('signs');
+  const [asking, setAsking] = useState(false);
+  const [alibiShown, setAlibiShown] = useState<{ name: string; alibi: Alibi } | null>(null);
 
   if (!r) {
     queueMicrotask(() => reset('caseSelect'));
@@ -41,19 +44,26 @@ export function Dossier() {
   };
 
   const onSuspect = (s: Suspect) => {
+    if (asking) {
+      setAsking(false);
+      const alibi = interrogateSuspect(s.index);
+      if (alibi) setAlibiShown({ name: s.name, alibi });
+      return;
+    }
     if (arresting) setConfirm(s);
     else toggleSuspect(s.index);
   };
 
   const footer = fromNight ? (
     <Button onClick={back}>◀ К КАРТЕ</Button>
-  ) : arresting ? (
+  ) : arresting || asking ? (
     <>
-      <span class="dossier__prompt">Кого арестовать? Нажми на карточку.</span>
-      <Button variant="ghost" onClick={() => setArresting(false)}>ОТМЕНА</Button>
+      <span class="dossier__prompt">{asking ? 'Кого допросить? Это займёт ночь.' : 'Кого арестовать? Нажми на карточку.'}</span>
+      <Button variant="ghost" onClick={() => { setArresting(false); setAsking(false); }}>ОТМЕНА</Button>
     </>
   ) : (
     <>
+      {!isLastNight(r) && <Button onClick={() => { setAsking(true); setTab('board'); }}>ДОПРОС</Button>}
       <Button variant="danger" onClick={() => { setArresting(true); setTab('board'); }}>АРЕСТОВАТЬ</Button>
       {isLastNight(r) ? (
         <Button onClick={() => setConfirmEscape(true)}>ДОЖДАТЬСЯ УТРА</Button>
@@ -63,7 +73,7 @@ export function Dossier() {
     </>
   );
 
-  const fits = cs.suspects.filter((x) => fitsJournal(cs, x) && !cs.struck.includes(x.index)).length;
+  const fits = cs.suspects.filter((x) => fitsJournal(cs, x) && !cs.struck.includes(x.index) && r.alibis[x.index] !== 'clear').length;
   const cap = (t: string) => t[0].toUpperCase() + t.slice(1);
 
   return (
@@ -133,7 +143,7 @@ export function Dossier() {
           <div class="suspects">
             {cs.suspects.map((s) => {
               const struckOut = cs.struck.includes(s.index);
-              const off = !fitsJournal(cs, s);
+              const off = !fitsJournal(cs, s) || r.alibis[s.index] === 'clear';
               return (
                 <button
                   key={s.index}
@@ -146,6 +156,9 @@ export function Dossier() {
                   <span class="suspect__info">
                     <span class="suspect__name">{s.name}</span>
                     <span class="suspect__job">{s.job}</span>
+                    {r.alibis[s.index] && (
+                      <span class={`alibi alibi--${r.alibis[s.index]}`}>{r.alibis[s.index] === 'clear' ? 'алиби подтвердилось' : 'алиби нет'}</span>
+                    )}
                     {LAYERS.map((l) => {
                       const picked = pickedTrait(cs, l);
                       const bad = contradicts(cs, s, l);
@@ -159,6 +172,20 @@ export function Dossier() {
           </div>
         </section>
       </div>
+
+      {alibiShown && (
+        <Modal title={`ДОПРОС: ${alibiShown.name}`} onClose={() => setAlibiShown(null)}>
+          <p>
+            {alibiShown.alibi === 'clear'
+              ? 'Алиби подтвердилось: в ту ночь его видели в другом конце города.'
+              : 'Алиби нет. Путается в показаниях. Это ещё ничего не доказывает.'}
+          </p>
+          <p class="dim">Ночь ушла на допрос. Сейчас — ночь {cs.night} из {cs.maxNights}.</p>
+          <div class="modal__actions">
+            <Button onClick={() => setAlibiShown(null)}>ЯСНО</Button>
+          </div>
+        </Modal>
+      )}
 
       {confirm && (
         <Modal title={`АРЕСТ: ${confirm.name}`} onClose={() => setConfirm(null)}>

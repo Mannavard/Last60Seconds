@@ -1,11 +1,12 @@
 import { isKiller } from './caseGen';
-import { loseStar, markSolved, type Progress } from './progress';
+import { gainStar, loseStar, markSolved, offerPerks, type Progress } from './progress';
+import { Rng } from './rng';
 import type { Run } from './run';
 
 export const REWARD = { base: 1000, perSavedNight: 250, wrongArrest: 600, escaped: 300 } as const;
 
 export type Verdict =
-  | { kind: 'solved'; caseId: number; suspect: number; reward: number; savedNights: number }
+  | { kind: 'solved'; caseId: number; suspect: number; reward: number; savedNights: number; flawless: boolean }
   | { kind: 'wrong'; caseId: number; suspect: number; penalty: number; gameOver: boolean }
   | { kind: 'escaped'; caseId: number; penalty: number; gameOver: boolean };
 
@@ -20,7 +21,11 @@ export function settleCase(p: Progress, run: Run, suspect: number | null): Verdi
     const reward = REWARD.base + REWARD.perSavedNight * savedNights;
     p.budget += reward;
     markSolved(p, caseId);
-    return { kind: 'solved', caseId, suspect, reward, savedNights };
+    // Not a single death in the trance: the bureau trusts you again.
+    const flawless = run.deaths === 0;
+    if (flawless) gainStar(p);
+    offerPerks(p, new Rng(run.seed).fork('perks'));
+    return { kind: 'solved', caseId, suspect, reward, savedNights, flawless };
   }
   if (suspect !== null) {
     p.budget -= REWARD.wrongArrest;

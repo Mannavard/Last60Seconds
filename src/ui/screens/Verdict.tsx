@@ -6,7 +6,9 @@ import { CASES, caseById } from '../../data/cases';
 import { LAYERS, LAYER_NAMES, TRAITS, type TraitDef } from '../../data/traits';
 import type { Run } from '../../core/run';
 import { pickedTrait } from '../../core/caseGen';
-import { progress, resetProgress } from '../../state/progress';
+import { progress, resetProgress, updateProgress } from '../../state/progress';
+import { takePerk } from '../../core/progress';
+import { PERKS } from '../../data/office';
 import { endRun, run } from '../../state/run';
 import { Button } from '../components/Button';
 import { Screen } from '../components/Screen';
@@ -48,7 +50,21 @@ export function Verdict() {
           <p>Награда: <b>${v.reward}</b></p>
           <p class="dim">$1000 + $250 × {v.savedNights} сэкономленных ночей</p>
         </div>
+        {v.flawless && <p class="verdict__unlock">Ни одной смерти в трансе — репутация растёт: {starLine}</p>}
         <Debrief r={r} />
+        {progress.value.perkOffer.length > 0 && (
+          <>
+            <h3>ВСПЫШКА ИНТУИЦИИ — выбери одну</h3>
+            <div class="perk-offer">
+              {progress.value.perkOffer.map((id) => (
+                <button key={id} type="button" onClick={() => updateProgress((p) => takePerk(p, id))}>
+                  <b>{PERKS[id].name}</b>
+                  <span>{PERKS[id].desc}</span>
+                </button>
+              ))}
+            </div>
+          </>
+        )}
         {next && <p class="verdict__unlock">Открыто новое дело: №{next.id} «{next.title}»</p>}
         {!next && <p class="verdict__unlock">Ты раскрыл все дела этой версии. Спасибо, что играл!</p>}
       </Screen>

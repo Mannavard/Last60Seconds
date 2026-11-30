@@ -82,3 +82,19 @@
 .tabs .btn[aria-selected='true'] { background: var(--fg); color: #000; }
 
 .logo-sprite { width: 72px; height: 96px; }
+
+/* Office */
+.case-select__top { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.office__section { display: flex; flex-direction: column; gap: 6px; }
+.office__section p { margin: 0; }
+.office__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
+.office__card { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; border: 2px solid var(--line); padding: 8px; }
+.office__card--on { border-color: var(--warn); }
+.office__perks { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+.perk-offer { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; width: min(620px, 100%); }
+.perk-offer button { display: flex; flex-direction: column; gap: 4px; text-align: left; padding: 10px; border: 2px solid var(--cyan); background: var(--panel); color: var(--fg); font-family: var(--font-text); font-size: 15px; cursor: pointer; }
+.perk-offer button:hover { background: var(--panel-2); }
+.perk-offer b { color: var(--cyan); }
+.alibi { font-size: 12px; }
+.alibi--clear { color: var(--ok); }
+.alibi--none { color: var(--red); }

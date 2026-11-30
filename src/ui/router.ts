@@ -9,7 +9,8 @@ export type ScreenId =
   | 'night'
   | 'dossier'
   | 'verdict'
-  | 'encyclopedia';
+  | 'encyclopedia'
+  | 'office';
 
 export interface Route {
   id: ScreenId;

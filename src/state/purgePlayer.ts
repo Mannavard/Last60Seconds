@@ -4,7 +4,7 @@ import type { Clue } from '../core/caseGen';
 import type { Observation } from '../core/observe';
 import type { Point } from '../core/types';
 import { night, purge } from './night';
-import { awardClues, recordObservations, run } from './run';
+import { awardClues, recordDeath, recordObservations, run } from './run';
 
 /**
  * Plays the purge script produced by core: the killer walks tile by tile,
@@ -162,6 +162,7 @@ export async function playPurge(): Promise<void> {
   if (!(await wait(700, my))) return;
 
   recordObservations(p.observations);
+  if (!p.outcome.survived) recordDeath();
   nightSeen.value = p.observations;
   const clues = awardClues(p.outcome.clues);
   nightClues.value = clues;
