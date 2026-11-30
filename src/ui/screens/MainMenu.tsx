@@ -7,6 +7,7 @@ import { progress, resetProgress } from '../../state/progress';
 import { Button } from '../components/Button';
 import { SoundToggle } from '../components/SoundToggle';
 import { MusicToggle } from '../components/MusicToggle';
+import { Rain } from '../components/Rain';
 import { go } from '../router';
 
 export function MainMenu() {
@@ -26,7 +27,7 @@ export function MainMenu() {
     <div class="menu-stage">
       <div class="art-box">
         <img src={menuArt} srcset={`${menuArtSmall} 1100w, ${menuArt} 1920w`} sizes="100vw" alt="" />
-        <div class="rain" />
+        <Rain />
       </div>
 
       <div class="art-box menu-ui">

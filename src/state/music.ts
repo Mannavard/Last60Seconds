@@ -5,7 +5,7 @@ import { nightMemories, phase, phaseTotal, timeLeft } from './night';
 import { finished } from './purgePlayer';
 
 /**
- * Wires the music to the game: the mood follows the screen and the night phase,
+ * Wires the music to the game: the theme follows the screen and the night phase,
  * the hide-phase pulse follows the clock, and every returning memory plays its motif.
  */
 export function initMusic(): void {
@@ -19,10 +19,12 @@ export function initMusic(): void {
   window.addEventListener('keydown', unlock);
 
   effect(() => {
-    let mood: Mood = 'calm';
-    if (route.value.id === 'night') {
+    // Menu theme only in the menu and the intro; noir jazz between cases; dread at night.
+    const id = route.value.id;
+    let mood: Mood = id === 'menu' || id === 'intro' ? 'menu' : 'office';
+    if (id === 'night') {
       const ph = phase.value;
-      mood = ph === 'recon' ? 'recon' : ph === 'hide' ? 'hide' : finished.value ? 'calm' : 'purge';
+      mood = ph === 'recon' ? 'recon' : ph === 'hide' ? 'hide' : finished.value ? 'office' : 'purge';
     }
     setMood(mood);
   });

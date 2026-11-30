@@ -4,6 +4,7 @@ import { INTRO } from '../../data/story';
 import { updateProgress } from '../../state/progress';
 import { Button } from '../components/Button';
 import { Typewriter } from '../components/Typewriter';
+import { Rain } from '../components/Rain';
 import { reset } from '../router';
 
 /** Story slides over zoomed crops of the key art. Tap: finish the line, tap again: next slide. */
@@ -58,7 +59,7 @@ export function Intro() {
             '--z': String(slide.focus.zoom),
           }}
         />
-        <div class="rain" />
+        <Rain density={0.7} />
         <div class="intro__fade" />
       </div>
 

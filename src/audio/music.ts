@@ -1,62 +1,66 @@
 import { audioContext, isMuted, onMuteChange } from './sfx';
 
 /**
- * Generative noir music, synthesised live (no files). One mood at a time:
- *  - calm:   rain, a low drone, slow minor electric-piano chords, a lonely bass note;
- *  - recon:  the same, quieter and sparser, with tense voicings;
- *  - hide:   a pulse that speeds up as the clock runs out, chords tighten into dissonance;
- *  - purge:  almost silence — the house belongs to footsteps and the heartbeat;
- *  - off.
- * `memory()` plays the same warped five-note motif every time a memory comes back.
+ * Generative music, synthesised live (no files). Three themes:
+ *  - menu:   rain far away, a low drone, slow minor electric-piano chords, a lonely bass;
+ *  - office: noir jazz — a walking upright bass, brushes, a muted vibraphone now and then;
+ *  - night:  no melody at all — a dark cluster drone, slow dissonant swells, distant metal.
+ *            `hide` adds a pulse that speeds up as he reaches the door, `purge` is near silence.
+ * `memoryMotif()` plays the same warped five-note phrase every time a memory comes back.
  */
-export type Mood = 'calm' | 'recon' | 'hide' | 'purge' | 'off';
+export type Mood = 'menu' | 'office' | 'recon' | 'hide' | 'purge' | 'off';
 
 interface MoodParams {
   drone: number;
   rain: number;
-  chordVol: number;
-  /** Seconds between chords (0 = none). */
-  chordEvery: number;
-  tense: boolean;
+  /** Which generator plays on top of the drone. */
+  layer: 'chords' | 'jazz' | 'suspense' | 'none';
+  vol: number;
   pulse: boolean;
 }
 
 const MOODS: Record<Mood, MoodParams> = {
-  calm: { drone: 0.05, rain: 0.035, chordVol: 0.05, chordEvery: 5.5, tense: false, pulse: false },
-  recon: { drone: 0.045, rain: 0.02, chordVol: 0.035, chordEvery: 7, tense: true, pulse: false },
-  hide: { drone: 0.07, rain: 0.01, chordVol: 0.03, chordEvery: 3, tense: true, pulse: true },
-  purge: { drone: 0.018, rain: 0, chordVol: 0, chordEvery: 0, tense: true, pulse: false },
-  off: { drone: 0, rain: 0, chordVol: 0, chordEvery: 0, tense: false, pulse: false },
+  menu: { drone: 0.045, rain: 0.006, layer: 'chords', vol: 0.05, pulse: false },
+  office: { drone: 0, rain: 0, layer: 'jazz', vol: 0.05, pulse: false },
+  recon: { drone: 0.06, rain: 0, layer: 'suspense', vol: 0.022, pulse: false },
+  hide: { drone: 0.075, rain: 0, layer: 'suspense', vol: 0.026, pulse: true },
+  purge: { drone: 0.02, rain: 0, layer: 'none', vol: 0, pulse: false },
+  off: { drone: 0, rain: 0, layer: 'none', vol: 0, pulse: false },
 };
 
-/** A minor, in MIDI. Calm: Am9 – Fmaj7 – Dm9 – E7(b9). Tense versions add semitone rubs. */
+/** Menu: A minor — Am9, Fmaj7, Dm9, E7(b9). */
 const CHORDS: readonly number[][] = [
   [45, 57, 60, 64, 71],
   [41, 57, 60, 64, 69],
   [38, 57, 60, 65, 69],
   [40, 56, 59, 62, 65],
 ];
-const TENSE: readonly number[][] = [
-  [45, 57, 60, 63, 70],
-  [41, 56, 60, 63, 68],
-  [38, 56, 59, 65, 68],
-  [40, 55, 58, 62, 65],
+/** Office: D minor noir turnaround — Dm7, Bb7, Gm7, A7(b9); walking bass lines per bar. */
+const JAZZ: readonly { bass: number[]; chord: number[] }[] = [
+  { bass: [38, 41, 45, 44], chord: [53, 57, 60, 65] },
+  { bass: [46, 45, 43, 41], chord: [50, 56, 58, 62] },
+  { bass: [43, 46, 50, 49], chord: [50, 53, 58, 62] },
+  { bass: [45, 44, 43, 37], chord: [49, 55, 58, 61] },
 ];
+/** D minor blues for the vibraphone. */
+const BLUES = [62, 65, 67, 68, 69, 72, 74, 77];
 const MOTIF = [76, 72, 71, 68, 69];
+const BEAT = 60 / 72;
 
 const hz = (midi: number) => 440 * Math.pow(2, (midi - 69) / 12);
 
 let started = false;
-let mood: Mood = 'calm';
+let mood: Mood = 'menu';
 let enabled = readEnabled();
 let master: GainNode | null = null;
 let droneGain: GainNode | null = null;
 let rainGain: GainNode | null = null;
 let bus: AudioNode | null = null;
 let timer: number | undefined;
-let nextChordAt = 0;
-let chordIndex = 0;
+let nextAt = 0;
+let step = 0;
 let nextPulseAt = 0;
+let nextScrapeAt = 0;
 /** 0..1: how close he is to the door (hide phase) — speeds the pulse up. */
 let urgency = 0;
 
@@ -94,57 +98,60 @@ export function startMusic(): void {
   master.gain.value = 0;
   master.connect(a.destination);
 
-  // A warm room: everything goes through a soft lowpass and a dark feedback echo.
+  // A warm room: a soft lowpass and a dark feedback echo.
   const tone = a.createBiquadFilter();
   tone.type = 'lowpass';
   tone.frequency.value = 2400;
   const delay = a.createDelay(1);
   delay.delayTime.value = 0.38;
   const fb = a.createGain();
-  fb.gain.value = 0.38;
+  fb.gain.value = 0.32;
   const damp = a.createBiquadFilter();
   damp.type = 'lowpass';
-  damp.frequency.value = 1200;
+  damp.frequency.value = 1100;
   tone.connect(master);
   tone.connect(delay);
   delay.connect(damp).connect(fb).connect(delay);
   damp.connect(master);
   bus = tone;
 
-  // Drone: two slightly detuned low voices that slowly beat against each other.
+  // Drone: low voices a hair apart, beating slowly; a semitone cluster under it for the night.
   droneGain = a.createGain();
   droneGain.gain.value = 0;
   droneGain.connect(tone);
-  for (const [f, type] of [[hz(33), 'sine'], [hz(33) * 1.006, 'triangle'], [hz(40), 'sine']] as const) {
+  for (const [f, type, v] of [[hz(33), 'sine', 0.8], [hz(33) * 1.006, 'triangle', 0.45], [hz(34), 'sine', 0.35], [hz(40), 'sine', 0.5]] as const) {
     const o = a.createOscillator();
     o.type = type;
     o.frequency.value = f;
     const g = a.createGain();
-    g.gain.value = type === 'triangle' ? 0.5 : 0.8;
+    g.gain.value = v;
     o.connect(g).connect(droneGain);
     o.start();
   }
 
-  // Rain: looping filtered noise.
+  // Rain: far away, behind glass — soft, dark, and quiet.
   const buf = a.createBuffer(1, a.sampleRate * 2, a.sampleRate);
   const data = buf.getChannelData(0);
   for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
   const rain = a.createBufferSource();
   rain.buffer = buf;
   rain.loop = true;
-  const rainBand = a.createBiquadFilter();
-  rainBand.type = 'bandpass';
-  rainBand.frequency.value = 2800;
-  rainBand.Q.value = 0.6;
+  const rainLow = a.createBiquadFilter();
+  rainLow.type = 'lowpass';
+  rainLow.frequency.value = 1600;
+  const rainHigh = a.createBiquadFilter();
+  rainHigh.type = 'highpass';
+  rainHigh.frequency.value = 300;
   rainGain = a.createGain();
   rainGain.gain.value = 0;
-  rain.connect(rainBand).connect(rainGain).connect(master);
+  rain.connect(rainHigh).connect(rainLow).connect(rainGain).connect(master);
   rain.start();
 
   onMuteChange(() => applyLevels());
-  nextChordAt = a.currentTime + 1;
+  nextAt = a.currentTime + 0.8;
   nextPulseAt = a.currentTime + 0.5;
-  timer = window.setInterval(schedule, 200);
+  nextScrapeAt = a.currentTime + 8;
+  timer = window.setInterval(schedule, 150);
   applyLevels();
 }
 
@@ -163,8 +170,9 @@ export function setMood(next: Mood): void {
   if (next === mood) return;
   mood = next;
   urgency = 0;
+  step = 0;
   const a = audioContext();
-  if (a && started) nextChordAt = Math.min(nextChordAt, a.currentTime + 0.3);
+  if (a && started) nextAt = a.currentTime + 0.4;
   applyLevels();
 }
 
@@ -173,8 +181,10 @@ export function setUrgency(value: number): void {
   urgency = Math.max(0, Math.min(1, value));
 }
 
-/** Soft electric-piano / vibraphone note. */
-function note(midi: number, at: number, dur: number, vol: number): void {
+/* ---------- Instruments ---------- */
+
+/** Soft electric piano / vibraphone. */
+function note(midi: number, at: number, dur: number, vol: number, trem = 4.5): void {
   const a = audioContext();
   if (!a || !bus) return;
   const o = a.createOscillator();
@@ -183,39 +193,94 @@ function note(midi: number, at: number, dur: number, vol: number): void {
   const o2 = a.createOscillator();
   o2.type = 'triangle';
   o2.frequency.value = hz(midi) * 2.001;
-  const trem = a.createOscillator();
-  trem.frequency.value = 4.5;
-  const tremDepth = a.createGain();
-  tremDepth.gain.value = vol * 0.25;
+  const lfo = a.createOscillator();
+  lfo.frequency.value = trem;
+  const depth = a.createGain();
+  depth.gain.value = vol * 0.25;
   const g = a.createGain();
   g.gain.setValueAtTime(0, at);
-  g.gain.linearRampToValueAtTime(vol, at + 0.08);
+  g.gain.linearRampToValueAtTime(vol, at + 0.03);
   g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
-  trem.connect(tremDepth).connect(g.gain);
+  lfo.connect(depth).connect(g.gain);
   const g2 = a.createGain();
-  g2.gain.value = 0.18;
+  g2.gain.value = 0.15;
   o.connect(g).connect(bus);
   o2.connect(g2).connect(g);
-  for (const x of [o, o2, trem]) {
+  for (const x of [o, o2, lfo]) {
     x.start(at);
     x.stop(at + dur + 0.1);
   }
 }
 
-/** Short low pluck: the bass, or the pulse in the hide phase. */
-function pluck(midi: number, at: number, vol: number, dur = 0.5): void {
+/** Upright-bass pluck: round, short, a little thump. */
+function bass(midi: number, at: number, vol: number, dur = 0.6): void {
   const a = audioContext();
   if (!a || !bus) return;
   const o = a.createOscillator();
   o.type = 'triangle';
-  o.frequency.value = hz(midi);
+  o.frequency.setValueAtTime(hz(midi) * 1.02, at);
+  o.frequency.exponentialRampToValueAtTime(hz(midi), at + 0.05);
+  const f = a.createBiquadFilter();
+  f.type = 'lowpass';
+  f.frequency.value = 500;
   const g = a.createGain();
   g.gain.setValueAtTime(vol, at);
   g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
-  o.connect(g).connect(bus);
+  o.connect(f).connect(g).connect(bus);
   o.start(at);
   o.stop(at + dur + 0.05);
 }
+
+/** A noise burst through a filter: brushes, scrapes. */
+function noiseHit(at: number, dur: number, vol: number, from: number, to: number, q = 1): void {
+  const a = audioContext();
+  if (!a || !bus) return;
+  const len = Math.ceil(a.sampleRate * dur);
+  const buf = a.createBuffer(1, len, a.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+  const src = a.createBufferSource();
+  src.buffer = buf;
+  const f = a.createBiquadFilter();
+  f.type = 'bandpass';
+  f.Q.value = q;
+  f.frequency.setValueAtTime(from, at);
+  f.frequency.exponentialRampToValueAtTime(to, at + dur);
+  const g = a.createGain();
+  g.gain.setValueAtTime(0, at);
+  g.gain.linearRampToValueAtTime(vol, at + dur * 0.3);
+  g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+  src.connect(f).connect(g).connect(bus);
+  src.start(at);
+}
+
+/** A slow swell of two tones a semitone apart, high and thin — the sound of dread. */
+function swell(midi: number, at: number, vol: number): void {
+  const a = audioContext();
+  if (!a || !bus) return;
+  const g = a.createGain();
+  g.gain.setValueAtTime(0, at);
+  g.gain.linearRampToValueAtTime(vol, at + 3.5);
+  g.gain.linearRampToValueAtTime(0, at + 8);
+  g.connect(bus);
+  for (const m of [midi, midi + 1]) {
+    const o = a.createOscillator();
+    o.type = 'sine';
+    o.frequency.value = hz(m);
+    const vib = a.createOscillator();
+    vib.frequency.value = 0.3 + Math.random() * 0.3;
+    const vd = a.createGain();
+    vd.gain.value = 6;
+    vib.connect(vd).connect(o.detune);
+    o.connect(g);
+    for (const x of [o, vib]) {
+      x.start(at);
+      x.stop(at + 8.2);
+    }
+  }
+}
+
+/* ---------- Scheduler ---------- */
 
 function schedule(): void {
   const a = audioContext();
@@ -223,25 +288,56 @@ function schedule(): void {
   const p = MOODS[mood];
   const now = a.currentTime;
 
-  if (p.chordEvery > 0 && now >= nextChordAt - 0.1) {
-    const at = Math.max(now, nextChordAt);
-    const chord = (p.tense ? TENSE : CHORDS)[chordIndex % CHORDS.length];
-    // Rolled chord, a touch of randomness so it never loops exactly.
-    chord.slice(1).forEach((m, i) => {
-      if (mood === 'recon' && Math.random() < 0.35) return;
-      note(m, at + i * 0.09 + Math.random() * 0.04, p.chordEvery * 1.3, p.chordVol * (0.7 + Math.random() * 0.3));
-    });
-    if (chordIndex % 2 === 0 || mood !== 'recon') pluck(chord[0], at, p.chordVol * 1.6, 2.2);
-    chordIndex++;
-    nextChordAt = at + p.chordEvery * (0.9 + Math.random() * 0.25);
+  if (now >= nextAt - 0.1) {
+    const at = Math.max(now, nextAt);
+    if (p.layer === 'chords') {
+      const chord = CHORDS[step % CHORDS.length];
+      chord.slice(1).forEach((m, i) => note(m, at + i * 0.09 + Math.random() * 0.04, 7, p.vol * (0.7 + Math.random() * 0.3)));
+      bass(chord[0], at, p.vol * 1.5, 2.4);
+      nextAt = at + 5.5 * (0.9 + Math.random() * 0.25);
+    } else if (p.layer === 'jazz') {
+      // One beat at a time: walking bass on every beat, brushes on 2 and 4,
+      // a soft chord at the top of the bar, a vibraphone phrase now and then.
+      const bar = JAZZ[Math.floor(step / 4) % JAZZ.length];
+      const beat = step % 4;
+      const swing = beat % 2 ? BEAT * 0.08 : 0;
+      bass(bar.bass[beat], at + swing, p.vol * 1.6, BEAT * 0.9);
+      noiseHit(at + swing, BEAT * 0.5, p.vol * (beat % 2 ? 0.35 : 0.15), 5000, 2500, 0.7);
+      if (beat === 0) bar.chord.forEach((m, i) => note(m, at + i * 0.02, BEAT * 3.5, p.vol * 0.45, 3));
+      if (beat === 0 && Math.random() < 0.45) {
+        const start = Math.floor(Math.random() * (BLUES.length - 3));
+        const len = 2 + Math.floor(Math.random() * 3);
+        for (let i = 0; i < len; i++) {
+          const m = BLUES[Math.min(BLUES.length - 1, Math.max(0, start + (Math.random() < 0.5 ? i : -i)))];
+          note(m + 12, at + BEAT * (1 + i * (Math.random() < 0.5 ? 0.5 : 0.66)), BEAT * 2.5, p.vol * 0.6, 5.5);
+        }
+      }
+      step++;
+      nextAt = at + BEAT;
+    } else if (p.layer === 'suspense') {
+      swell(rngPick([72, 74, 75, 79, 80]), at, p.vol);
+      if (Math.random() < 0.5) swell(rngPick([60, 61, 63]), at + 2, p.vol * 0.7);
+      nextAt = at + 6 + Math.random() * 5;
+    } else {
+      nextAt = at + 1;
+    }
+  }
+
+  // Night: distant metal — a scrape or a creak somewhere in the house, rarely.
+  if (p.layer === 'suspense' && now >= nextScrapeAt) {
+    noiseHit(now + 0.05, 1.6, p.vol * 0.9, rngPick([300, 500]), rngPick([1400, 2200]), 6);
+    nextScrapeAt = now + 12 + Math.random() * 14;
   }
 
   if (p.pulse && now >= nextPulseAt - 0.05) {
     const at = Math.max(now, nextPulseAt);
-    // A semitone that rubs: A against B-flat, faster and louder as the door gets closer.
-    pluck(Math.floor(at * 2) % 2 ? 46 : 45, at, 0.05 + urgency * 0.07, 0.25);
-    nextPulseAt = at + (0.75 - urgency * 0.45);
+    bass(Math.floor(at * 2) % 2 ? 34 : 33, at, 0.06 + urgency * 0.08, 0.3);
+    nextPulseAt = at + (0.8 - urgency * 0.5);
   }
+}
+
+function rngPick<T>(list: readonly T[]): T {
+  return list[Math.floor(Math.random() * list.length)];
 }
 
 /** The memory motif: always the same five notes, slightly out of tune, like a recording of a recording. */
@@ -257,7 +353,7 @@ export function memoryMotif(): void {
     const wob = a.createOscillator();
     wob.frequency.value = 5.5;
     const wobDepth = a.createGain();
-    wobDepth.gain.value = 9; // cents-ish detune wobble
+    wobDepth.gain.value = 9;
     wob.connect(wobDepth).connect(o.detune);
     const f = a.createBiquadFilter();
     f.type = 'lowpass';
