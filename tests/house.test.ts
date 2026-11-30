@@ -38,6 +38,7 @@ describe.each<Orientation>(['landscape', 'portrait'])('generateHouse (%s)', (ori
       }
       for (const s of h.spots) {
         expect(h.tiles[s.y][s.x]).toBe(TILE.FURNITURE);
+        expect(s.w * s.h).toBeGreaterThanOrEqual(1);
         expect(s.adj.length).toBeGreaterThan(0);
         expect(s.doorDistance).toBeGreaterThan(0);
       }
@@ -65,10 +66,17 @@ describe.each<Orientation>(['landscape', 'portrait'])('generateHouse (%s)', (ori
 
   it('furnishes every house without blocking anything', () => {
     for (const h of houses) {
-      expect(h.decor.filter((d) => d.blocks).length).toBeGreaterThanOrEqual(5);
-      for (const d of h.decor) {
-        if (d.blocks) expect(h.tiles[d.y][d.x]).toBe(TILE.DECOR);
-        else expect(isWalkable(h, d.x, d.y)).toBe(true);
+      expect(h.decor.filter((d) => d.blocks).length).toBeGreaterThanOrEqual(15);
+      expect(new Set(h.decor.map((d) => d.id)).size).toBeGreaterThanOrEqual(10);
+      const taken = new Set<string>();
+      for (const d of [...h.decor, ...h.spots]) {
+        const blocks = 'blocks' in d ? d.blocks : true;
+        if (!blocks) continue;
+        for (let y = d.y; y < d.y + d.h; y++) for (let x = d.x; x < d.x + d.w; x++) {
+          expect(taken.has(`${x},${y}`)).toBe(false);
+          taken.add(`${x},${y}`);
+          expect(h.tiles[y][x]).toBe('template' in d ? TILE.FURNITURE : TILE.DECOR);
+        }
       }
     }
   });
@@ -104,5 +112,27 @@ describe('hiding spot templates', () => {
   it('no more fridges, vents or washing machines', () => {
     const ids = SPOT_TEMPLATES.map((t) => t.id);
     for (const gone of ['fridge', 'vent', 'washer', 'clock', 'panel', 'shelf']) expect(ids).not.toContain(gone);
+  });
+});
+
+describe('realistic furniture', () => {
+  it('a bed is 2x3 with its head against a wall; a sofa is 3 long; the kitchen has a stove and a sink', () => {
+    let beds = 0;
+    let kitchens = 0;
+    for (let i = 0; i < 200; i++) {
+      const h = generateHouse(new Rng(5000 + i), i % 2 ? 'portrait' : 'landscape');
+      const all = [...h.decor.map((d) => ({ ...d, kind: d.id })), ...h.spots.map((s) => ({ ...s, kind: s.furniture }))];
+      for (const p of all) {
+        if (p.kind === 'bed') {
+          beds++;
+          expect(p.w * p.h).toBe(6);
+        }
+        if (p.kind === 'sofa') expect(Math.max(p.w, p.h)).toBe(3);
+      }
+      const kitchen = h.rooms.find((r) => r.type === 'kitchen');
+      if (kitchen && all.some((p) => p.roomId === kitchen.id && p.kind === 'stove') && all.some((p) => p.roomId === kitchen.id && p.kind === 'sink')) kitchens++;
+    }
+    expect(beds).toBeGreaterThan(150);
+    expect(kitchens).toBeGreaterThan(150);
   });
 });

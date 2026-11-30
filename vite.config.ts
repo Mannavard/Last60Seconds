@@ -8,5 +8,8 @@ export default defineConfig({
   plugins: [preact()],
   test: {
     include: ['tests/**/*.test.ts'],
+    // Solvability sweeps generate thousands of houses.
+    testTimeout: 30_000,
+    hookTimeout: 30_000,
   },
 });

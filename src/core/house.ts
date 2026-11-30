@@ -1,10 +1,10 @@
 import { BALANCE } from '../data/balance';
 import { BIG_ROOM_ORDER, type RoomType } from '../data/rooms';
-import { DECOR, ROOM_DECOR } from '../data/decor';
+import { FILLERS, FILL_TARGET, FURNITURE, RECIPES, type FurnitureDef } from '../data/furniture';
 import { SPOT_TEMPLATES, type SpotTemplate } from '../data/spots';
 import { distanceMap, isWalkable, walkableNeighbours } from './path';
 import type { Rng } from './rng';
-import { TILE, type House, type Orientation, type PlacedDecor, type PlacedSpot, type Point, type Room, type Tile } from './types';
+import { TILE, type House, type Orientation, type PlacedDecor, type PlacedSpot, type Point, type Room, type Side, type Tile } from './types';
 
 export const HOUSE_SIZE: Record<Orientation, { w: number; h: number }> = {
   landscape: { w: 30, h: 18 },
@@ -12,7 +12,6 @@ export const HOUSE_SIZE: Record<Orientation, { w: number; h: number }> = {
 };
 
 const MIN_ROOM = 5; // tiles, both sides
-const MAX_SPOTS_PER_ROOM = 3;
 
 /**
  * Procedural house: BSP rooms, doors on every split, one entry on the outer wall
@@ -111,11 +110,13 @@ function tryHouse(rng: Rng, orientation: Orientation): House | null {
   if (!allReachable(grid, entry)) return null;
 
   const rooms = assignRoomTypes(rects, entryRoom);
-  const placed = placeSpots(rng, grid, rooms, entry);
+  const placed = furnish(rng, grid, rooms, roomOf, entry, W, H);
   if (!placed) return null;
 
-  const decor = placeDecor(rng.fork('decor'), grid, rooms, entry, placed);
-  const spots = finaliseSpots(grid, placed, entry, W, H);
+  const spots = finaliseSpots(grid, placed.filter((p) => p.template), entry, W, H);
+  const decor: PlacedDecor[] = placed
+    .filter((p) => !p.template)
+    .map((p) => ({ id: p.def.id, x: p.x, y: p.y, w: p.w, h: p.h, side: p.side, roomId: p.roomId, blocks: p.def.blocks !== false }));
   return { ...grid, orientation, roomOf, rooms, entry, spots, decor };
 }
 
@@ -137,131 +138,216 @@ function assignRoomTypes(rects: Rect[], entryRoom: number): Room[] {
   return rects.map((r, i) => ({ id: i, ...r, type: types[i] }));
 }
 
-interface RawSpot {
-  template: SpotTemplate;
+interface Piece {
+  def: FurnitureDef;
   x: number;
   y: number;
+  w: number;
+  h: number;
+  side: Side;
   roomId: number;
+  /** Becomes a numbered hiding spot tonight. */
+  template?: SpotTemplate;
 }
 
-function placeSpots(rng: Rng, g: { w: number; h: number; tiles: Tile[][] }, rooms: Room[], entry: Point): RawSpot[] | null {
-  const { tiles } = g;
-  const target = BALANCE.spotsPerHouse;
-  const spots: RawSpot[] = [];
-  const perRoom = rooms.map(() => 0);
-  const used = new Set<string>();
+type G = { w: number; h: number; tiles: Tile[][] };
+const SIDES: readonly Side[] = ['N', 'S', 'W', 'E'];
+const tilesOf = (p: Rect) => {
+  const out: Point[] = [];
+  for (let y = p.y; y < p.y + p.h; y++) for (let x = p.x; x < p.x + p.w; x++) out.push({ x, y });
+  return out;
+};
 
-  const nearAny = (x: number, y: number, kinds: Tile[]) => {
-    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
-      const t = tiles[y + dy]?.[x + dx];
-      if (t !== undefined && kinds.includes(t)) return true;
-    }
-    return false;
-  };
-
-  const tryPlace = (tpl: SpotTemplate, room: Room): boolean => {
-    const cand: Point[] = [];
-    for (let y = room.y; y < room.y + room.h; y++) for (let x = room.x; x < room.x + room.w; x++) {
-      if (tiles[y][x] !== TILE.FLOOR) continue;
-      const againstWall = tiles[y + 1][x] === TILE.WALL || tiles[y - 1][x] === TILE.WALL || tiles[y][x + 1] === TILE.WALL || tiles[y][x - 1] === TILE.WALL;
-      if (!againstWall || nearAny(x, y, [TILE.DOOR, TILE.ENTRY, TILE.FURNITURE])) continue;
-      cand.push({ x, y });
-    }
-    for (const p of rng.shuffle(cand).slice(0, 8)) {
-      tiles[p.y][p.x] = TILE.FURNITURE;
-      if (allReachable(g, entry)) {
-        spots.push({ template: tpl, x: p.x, y: p.y, roomId: room.id });
-        perRoom[room.id]++;
-        used.add(tpl.id);
-        return true;
-      }
-      tiles[p.y][p.x] = TILE.FLOOR;
-    }
-    return false;
-  };
-
-  // Pass 1: furniture in rooms where it belongs. Pass 2: fill up anywhere.
-  for (const strict of [true, false]) {
-    for (const tpl of rng.shuffle(SPOT_TEMPLATES)) {
-      if (spots.length >= target) break;
-      if (used.has(tpl.id)) continue;
-      const roomsOk = rng.shuffle(rooms).filter((r) => perRoom[r.id] < MAX_SPOTS_PER_ROOM && (!strict || tpl.rooms.includes(r.type)));
-      for (const r of roomsOk) if (tryPlace(tpl, r)) break;
-    }
-  }
-  return spots.length >= target ? spots : null;
-}
-
-/**
- * Lived-in furniture: by room type, never in a doorway, never cutting the house in two,
- * never walling a hiding spot in. Rugs go under everything and don't block.
- */
-function placeDecor(rng: Rng, g: { w: number; h: number; tiles: Tile[][] }, rooms: Room[], entry: Point, spots: RawSpot[]): PlacedDecor[] {
-  const { tiles } = g;
-  const out: PlacedDecor[] = [];
-  const rugAt = new Set<string>();
-  const near = (x: number, y: number, kinds: Tile[]) => {
-    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
-      const t = tiles[y + dy]?.[x + dx];
-      if (t !== undefined && kinds.includes(t)) return true;
-    }
-    return false;
-  };
-  const spotsOk = () => spots.every((s) => walkableNeighbours(g, s).length > 0);
-
-  for (const room of rooms) {
-    for (const id of ROOM_DECOR[room.type]) {
-      const d = DECOR[id];
-      const cand: Point[] = [];
-      for (let y = room.y; y < room.y + room.h; y++) for (let x = room.x; x < room.x + room.w; x++) {
-        if (tiles[y][x] !== TILE.FLOOR) continue;
-        if (!d.blocks) {
-          // Rugs: inside the room, off the walls.
-          if (x > room.x && x < room.x + room.w - 1 && y > room.y && y < room.y + room.h - 1 && !rugAt.has(`${x},${y}`)) cand.push({ x, y });
-          continue;
-        }
-        const againstWall = tiles[y + 1][x] === TILE.WALL || tiles[y - 1][x] === TILE.WALL || tiles[y][x + 1] === TILE.WALL || tiles[y][x - 1] === TILE.WALL;
-        if (d.wall && !againstWall) continue;
-        if (near(x, y, [TILE.DOOR, TILE.ENTRY]) || rugAt.has(`${x},${y}`)) continue;
-        cand.push({ x, y });
-      }
-      for (const p of rng.shuffle(cand).slice(0, 10)) {
-        if (!d.blocks) {
-          rugAt.add(`${p.x},${p.y}`);
-          out.push({ id, sprite: d.sprite, x: p.x, y: p.y, roomId: room.id, blocks: false });
-          break;
-        }
-        tiles[p.y][p.x] = TILE.DECOR;
-        if (allReachable(g, entry) && spotsOk()) {
-          out.push({ id, sprite: d.sprite, x: p.x, y: p.y, roomId: room.id, blocks: true });
-          break;
-        }
-        tiles[p.y][p.x] = TILE.FLOOR;
+/** Walkable tiles touching a piece — where you stand to use it (or where he stands to check it). */
+function pieceAdj(g: G, p: Rect): Point[] {
+  const seen = new Set<string>();
+  const out: Point[] = [];
+  for (const t of tilesOf(p)) {
+    for (const q of walkableNeighbours(g, t)) {
+      const k = `${q.x},${q.y}`;
+      if (!seen.has(k)) {
+        seen.add(k);
+        out.push(q);
       }
     }
   }
   return out;
 }
 
-function finaliseSpots(g: { w: number; h: number; tiles: Tile[][] }, raw: RawSpot[], entry: Point, W: number, H: number): PlacedSpot[] {
+/**
+ * Furnish every room by its recipe: real-sized pieces against walls or free-standing,
+ * small things attached to big ones, doorways kept clear, every tile still reachable.
+ * Then 10 pieces of different kinds become tonight's numbered hiding spots.
+ */
+function furnish(rng: Rng, g: G, rooms: Room[], roomOf: number[][], entry: Point, W: number, H: number): Piece[] | null {
+  const { tiles } = g;
+  const pieces: Piece[] = [];
+  const rugs: Piece[] = [];
+
+  const nearDoorway = (x: number, y: number) => {
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const t = tiles[y + dy]?.[x + dx];
+      if (t === TILE.DOOR || t === TILE.ENTRY) return true;
+    }
+    return false;
+  };
+  const touchesDoor = (x: number, y: number) =>
+    [tiles[y - 1]?.[x], tiles[y + 1]?.[x], tiles[y]?.[x - 1], tiles[y]?.[x + 1]].some((t) => t === TILE.DOOR || t === TILE.ENTRY);
+  const free = (r: Rect, room: Room, door = false) =>
+    tilesOf(r).every(({ x, y }) => tiles[y]?.[x] === TILE.FLOOR && roomOf[y][x] === room.id && (door ? !touchesDoor(x, y) : !nearDoorway(x, y)));
+
+  /** Put it down if the house still works with it; otherwise take it back. */
+  const commit = (def: FurnitureDef, r: Rect, side: Side, room: Room): Piece | null => {
+    const piece: Piece = { def, ...r, side, roomId: room.id };
+    if (def.blocks === false) {
+      if (rugs.some((o) => o.roomId === room.id)) return null;
+      rugs.push(piece);
+      return piece;
+    }
+    for (const t of tilesOf(r)) tiles[t.y][t.x] = TILE.DECOR;
+    if (allReachable(g, entry) && pieceAdj(g, r).length > 0 && pieces.every((o) => pieceAdj(g, o).length > 0)) {
+      pieces.push(piece);
+      return piece;
+    }
+    for (const t of tilesOf(r)) tiles[t.y][t.x] = TILE.FLOOR;
+    return null;
+  };
+
+  const outer = (room: Room, side: Side) =>
+    side === 'N' ? room.y === 1 : side === 'S' ? room.y + room.h === H - 1 : side === 'W' ? room.x === 1 : room.x + room.w === W - 1;
+
+  const wallRect = (room: Room, side: Side, len: number, depth: number, at: number): Rect =>
+    side === 'N' ? { x: room.x + at, y: room.y, w: len, h: depth }
+      : side === 'S' ? { x: room.x + at, y: room.y + room.h - depth, w: len, h: depth }
+        : side === 'W' ? { x: room.x, y: room.y + at, w: depth, h: len }
+          : { x: room.x + room.w - depth, y: room.y + at, w: depth, h: len };
+
+  const place = (def: FurnitureDef, room: Room): Piece | null => {
+    const cands: { r: Rect; side: Side }[] = [];
+    if (def.place === 'wall' || def.place === 'outer') {
+      for (const side of SIDES) {
+        if (def.place === 'outer' && !outer(room, side)) continue;
+        const along = side === 'N' || side === 'S' ? room.w : room.h;
+        for (let at = 0; at + def.len <= along; at++) cands.push({ r: wallRect(room, side, def.len, def.depth, at), side });
+      }
+    } else if (def.place === 'center') {
+      const shapes = def.len === def.depth ? [[def.len, def.depth]] : [[def.len, def.depth], [def.depth, def.len]];
+      for (const [w, h] of shapes) {
+        for (let y = room.y + 1; y + h <= room.y + room.h - 1; y++) {
+          for (let x = room.x + 1; x + w <= room.x + room.w - 1; x++) cands.push({ r: { x, y, w, h }, side: w >= h ? 'N' : 'W' });
+        }
+      }
+    } else {
+      // Behind a door: the floor tile beside the doorway, against the same wall.
+      const dirs: readonly [number, number, Side][] = [[0, -1, 'N'], [0, 1, 'S'], [-1, 0, 'W'], [1, 0, 'E']];
+      for (let y = room.y; y < room.y + room.h; y++) for (let x = room.x; x < room.x + room.w; x++) {
+        for (const [dx, dy, side] of dirs) {
+          if (tiles[y + dy]?.[x + dx] !== TILE.DOOR) continue;
+          const beside = dx === 0 ? [{ x: x - 1, y }, { x: x + 1, y }] : [{ x, y: y - 1 }, { x, y: y + 1 }];
+          for (const b of beside) cands.push({ r: { x: b.x, y: b.y, w: 1, h: 1 }, side });
+        }
+      }
+    }
+    for (const c of rng.shuffle(cands).slice(0, 40)) {
+      if (!free(c.r, room, def.place === 'door')) continue;
+      const p = commit(def, c.r, c.side, room);
+      if (p) return p;
+    }
+    return null;
+  };
+
+  /** Small things that belong next to a big one. */
+  const attach = (def: FurnitureDef, parent: Piece, room: Room): void => {
+    const { x, y, w, h, side } = parent;
+    let cands: { r: Rect; side: Side }[] = [];
+    if (def.id === 'nightstand') {
+      // Either side of the bed head, against the same wall.
+      const head =
+        side === 'N' ? [{ x: x - 1, y }, { x: x + w, y }]
+          : side === 'S' ? [{ x: x - 1, y: y + h - 1 }, { x: x + w, y: y + h - 1 }]
+            : side === 'W' ? [{ x, y: y - 1 }, { x, y: y + h }]
+              : [{ x: x + w - 1, y: y - 1 }, { x: x + w - 1, y: y + h }];
+      cands = rng.shuffle(head).map((p) => ({ r: { ...p, w: 1, h: 1 }, side }));
+    } else if (def.id === 'coffee') {
+      // A step in front of the sofa.
+      const r: Rect =
+        side === 'N' ? { x: x + Math.floor((w - 2) / 2), y: y + h + 1, w: 2, h: 1 }
+          : side === 'S' ? { x: x + Math.floor((w - 2) / 2), y: y - 2, w: 2, h: 1 }
+            : side === 'W' ? { x: x + w + 1, y: y + Math.floor((h - 2) / 2), w: 1, h: 2 }
+              : { x: x - 2, y: y + Math.floor((h - 2) / 2), w: 1, h: 2 };
+      cands = [{ r, side }];
+    } else {
+      // Chairs: round the table, in front of the desk.
+      // `side` = where the chair's back is: away from the table.
+      for (let i = x; i < x + w; i++) cands.push({ r: { x: i, y: y - 1, w: 1, h: 1 }, side: 'N' }, { r: { x: i, y: y + h, w: 1, h: 1 }, side: 'S' });
+      for (let j = y; j < y + h; j++) cands.push({ r: { x: x - 1, y: j, w: 1, h: 1 }, side: 'W' }, { r: { x: x + w, y: j, w: 1, h: 1 }, side: 'E' });
+      cands = rng.shuffle(cands);
+    }
+    for (const c of cands) if (free(c.r, room) && commit(def, c.r, c.side, room)) return;
+  };
+
+  for (const room of rooms) {
+    for (const step of RECIPES[room.type]) {
+      if (step.chance !== undefined && !rng.chance(step.chance)) continue;
+      const parent = place(FURNITURE[step.id], room);
+      if (parent) for (const id of step.with ?? []) attach(FURNITURE[id], parent, room);
+    }
+  }
+
+  // Big rooms shouldn't echo: add everyday things until a quarter of the floor is furnished.
+  for (const room of rooms) {
+    const area = room.w * room.h;
+    const covered = () => pieces.filter((p) => p.roomId === room.id).reduce((n, p) => n + p.w * p.h, 0);
+    // One of each, except things a home really has several of.
+    const many = new Set(['plant', 'chair', 'counter', 'bookshelf', 'boxes']);
+    for (let tries = 0; tries < 12 && covered() < area * FILL_TARGET; tries++) {
+      const id = rng.pick(FILLERS[room.type]);
+      if (!many.has(id) && pieces.some((p) => p.roomId === room.id && p.def.id === id)) continue;
+      place(FURNITURE[id], room);
+    }
+  }
+
+  // Tonight's 10 hiding spots: different kinds, from all the furniture one could hide in.
+  const byId = new Map(SPOT_TEMPLATES.map((t) => [t.id, t]));
+  const used = new Set<string>();
+  let chosen = 0;
+  for (const p of rng.shuffle(pieces)) {
+    if (chosen >= BALANCE.spotsPerHouse || !p.def.spot || used.has(p.def.spot)) continue;
+    const tpl = byId.get(p.def.spot);
+    if (!tpl) continue;
+    p.template = tpl;
+    used.add(p.def.spot);
+    chosen++;
+    for (const t of tilesOf(p)) tiles[t.y][t.x] = TILE.FURNITURE;
+  }
+  if (chosen < BALANCE.spotsPerHouse) return null;
+  return [...rugs, ...pieces];
+}
+
+function finaliseSpots(g: G, raw: Piece[], entry: Point, W: number, H: number): PlacedSpot[] {
   // Number clockwise around the house centre, starting from the entry.
   const cx = W / 2;
   const cy = H / 2;
   const a0 = Math.atan2(entry.y - cy, entry.x - cx);
   const TAU = Math.PI * 2;
+  const mid = (p: Rect) => ({ x: p.x + p.w / 2, y: p.y + p.h / 2 });
   const sorted = raw
-    .map((s) => ({ s, a: (((Math.atan2(s.y - cy, s.x - cx) - a0) % TAU) + TAU) % TAU }))
+    .map((s) => ({ s, a: (((Math.atan2(mid(s).y - cy, mid(s).x - cx) - a0) % TAU) + TAU) % TAU }))
     .sort((p, q) => p.a - q.a)
     .map((p) => p.s);
 
   const dist = distanceMap(g, entry);
   const spots: PlacedSpot[] = sorted.map((s, index) => {
-    const adj = walkableNeighbours(g, s);
+    const adj = pieceAdj(g, s);
     return {
       index,
-      template: s.template,
+      template: s.template!,
       x: s.x,
       y: s.y,
+      w: s.w,
+      h: s.h,
+      side: s.side,
+      furniture: s.def.id,
       roomId: s.roomId,
       adj,
       doorDistance: Math.min(...adj.map((p) => dist[p.y][p.x])),
@@ -280,7 +366,7 @@ function finaliseSpots(g: { w: number; h: number; tiles: Tile[][] }, raw: RawSpo
     let bestD = Infinity;
     for (const o of spots) {
       if (o === s) continue;
-      const d = Math.hypot(o.x - s.x, o.y - s.y);
+      const d = Math.hypot(mid(o).x - mid(s).x, mid(o).y - mid(s).y);
       if (d < bestD) {
         bestD = d;
         best = o.index;

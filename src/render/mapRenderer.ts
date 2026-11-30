@@ -1,6 +1,6 @@
 import { TILE, type House } from '../core/types';
 import type { RoomType } from '../data/rooms';
-import { hasSprite, spriteCanvas } from './sprites';
+import { LIGHTS, paintFurniture } from './furniture';
 
 /** Pixels per tile in the base image (scaled up with pixelated CSS). */
 export const TILE_PX = 12;
@@ -132,38 +132,36 @@ export function renderHouse(house: House): HTMLCanvasElement {
     }
   }
 
-  // Pools of light: warm under lamps, cold moonlight at windows. The rest of the house stays dim.
-  const glow = (x: number, y: number, r: number, color: string) => {
-    const cx = x * T + T / 2;
-    const cy = y * T + T / 2;
-    const grad = g.createRadialGradient(cx, cy, 1, cx, cy, r * T);
-    grad.addColorStop(0, color);
+  // Everything standing in the house, hiding spots included, drawn the same way.
+  const pieces = [
+    ...house.decor.map((d) => ({ kind: d.id, x: d.x, y: d.y, w: d.w, h: d.h, side: d.side, blocks: d.blocks })),
+    ...house.spots.map((s) => ({ kind: s.furniture, x: s.x, y: s.y, w: s.w, h: s.h, side: s.side, blocks: true })),
+  ];
+
+  // Rugs on the floor first, then furniture top to bottom, each with a soft shadow.
+  for (const p of [...pieces].sort((a, b) => Number(a.blocks) - Number(b.blocks) || a.y - b.y)) {
+    if (p.blocks) {
+      g.fillStyle = 'rgba(0,0,0,.35)';
+      g.fillRect(p.x * T + 2, p.y * T + 2, p.w * T, p.h * T);
+    }
+    paintFurniture(g, p.kind, p.x * T, p.y * T, p.w * T, p.h * T, p.side);
+  }
+
+  // Pools of light: warm lamps and fire, cold windows and screens. The rest of the house stays dim.
+  g.globalCompositeOperation = 'lighter';
+  for (const p of pieces) {
+    const light = LIGHTS[p.kind];
+    if (!light) continue;
+    const cx = (p.x + p.w / 2) * T;
+    const cy = (p.y + p.h / 2) * T;
+    const r = (p.kind === 'lamp' || p.kind === 'fireplace' ? 3.2 : 2.4) * T;
+    const grad = g.createRadialGradient(cx, cy, 1, cx, cy, r);
+    grad.addColorStop(0, light);
     grad.addColorStop(1, 'rgba(0,0,0,0)');
     g.fillStyle = grad;
-    g.fillRect(cx - r * T, cy - r * T, r * T * 2, r * T * 2);
-  };
-  g.globalCompositeOperation = 'lighter';
-  for (const d of house.decor) if (d.id === 'lamp' || d.id === 'tv') glow(d.x, d.y, d.id === 'lamp' ? 3.2 : 2, d.id === 'lamp' ? 'rgba(255,190,90,.22)' : 'rgba(120,170,255,.18)');
-  for (const s of house.spots) if (s.template.tags.includes('light')) glow(s.x, s.y, 2.6, 'rgba(150,190,255,.16)');
+    g.fillRect(cx - r, cy - r, r * 2, r * 2);
+  }
   g.globalCompositeOperation = 'source-over';
-
-  // Rugs on the floor first, then the rest of the furniture, then hiding spots on top.
-  for (const d of [...house.decor].sort((a, b) => Number(a.blocks) - Number(b.blocks) || a.y - b.y)) {
-    if (!hasSprite(d.sprite)) continue;
-    if (d.blocks) {
-      g.fillStyle = 'rgba(0,0,0,.35)';
-      g.fillRect(d.x * T + 2, d.y * T + T - 2, T - 2, 2);
-    }
-    g.globalAlpha = d.blocks ? 0.85 : 0.55;
-    g.drawImage(spriteCanvas(d.sprite), d.x * T, d.y * T);
-    g.globalAlpha = 1;
-  }
-
-  for (const s of house.spots) {
-    g.fillStyle = 'rgba(0,0,0,.45)';
-    g.fillRect(s.x * T + 2, s.y * T + T - 2, T, 3);
-    if (hasSprite(s.template.sprite)) g.drawImage(spriteCanvas(s.template.sprite), s.x * T, s.y * T);
-  }
 
   cache.set(house, c);
   return c;

@@ -124,7 +124,7 @@ export function HouseMap() {
               key={s.index}
               type="button"
               class={cls.join(' ')}
-              style={{ left: pct(s.x, house.w), top: pct(s.y, house.h), width: pct(1, house.w), height: pct(1, house.h) }}
+              style={{ left: pct(s.x, house.w), top: pct(s.y, house.h), width: pct(s.w, house.w), height: pct(s.h, house.h) }}
               aria-label={`Укрытие ${s.index + 1}: ${s.template.name}`}
               onClick={() => choose(s.index)}
               onPointerEnter={() => (hovered.value = s.index)}

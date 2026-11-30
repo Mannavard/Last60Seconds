@@ -41,8 +41,15 @@ export interface PlacedSpot {
   /** 0-based; the player-facing number is index + 1 (clockwise from the entry). */
   index: number;
   template: SpotTemplate;
+  /** Top-left tile of the furniture; it covers w×h tiles. */
   x: number;
   y: number;
+  w: number;
+  h: number;
+  /** Which wall it stands against (how it is drawn). */
+  side: Side;
+  /** Furniture kind it is drawn as (bed, sofa…). */
+  furniture: string;
   roomId: number;
   /** Walkable tiles next to the furniture — where the killer stands. */
   adj: Point[];
@@ -53,12 +60,17 @@ export interface PlacedSpot {
   neighbour: number;
 }
 
-/** Non-hiding furniture placed for atmosphere. */
+export type Side = 'N' | 'S' | 'W' | 'E';
+
+/** Furniture that isn't one of tonight's numbered hiding spots. */
 export interface PlacedDecor {
+  /** Furniture kind (see FURNITURE). */
   id: string;
-  sprite: string;
   x: number;
   y: number;
+  w: number;
+  h: number;
+  side: Side;
   roomId: number;
   /** false for rugs: drawn under everything, walkable. */
   blocks: boolean;

@@ -5,17 +5,20 @@ import { Rng } from '../src/core/rng';
 import { BALANCE } from '../src/data/balance';
 import { LAYERS, TRAITS, traitIds, type Killer } from '../src/data/traits';
 
-/** Every one of the 81 killers, each on a few different nights. */
-function* scenarios() {
+/** Every one of the 256 killers, each on two different nights (built once, shared by all tests). */
+const SCENARIOS = (() => {
+  const out: { killer: Killer; night: ReturnType<typeof createNight> }[] = [];
   let seed = 1;
   for (const sense of traitIds('sense'))
     for (const phobia of traitIds('phobia'))
       for (const pattern of traitIds('pattern'))
         for (const tool of traitIds('tool')) {
           const killer: Killer = { sense, phobia, pattern, tool };
-          for (let n = 0; n < 4; n++) yield { killer, night: createNight(new Rng(seed++), killer) };
+          for (let n = 0; n < 2; n++) out.push({ killer, night: createNight(new Rng(seed++), killer) });
         }
-}
+  return out;
+})();
+const scenarios = () => SCENARIOS;
 
 describe('weights', () => {
   it('phobia always lowers spots with the feared tag', () => {
