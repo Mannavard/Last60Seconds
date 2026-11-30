@@ -33,8 +33,8 @@ export const BALANCE = {
   observationsDead: 1,
   /** Chance a survivor notices his habit tonight. */
   habitObservationChance: 0.6,
-  /** Evidence lands at this 0-based danger rank range (inclusive): risky but not certain death. */
-  evidenceRank: [4, 7] as const,
+  /** Seconds to search one spot for evidence (the clock keeps running). */
+  searchSeconds: 2.5,
 
   detour: { max: 2, chance: 0.35, playerBias: 0.55 },
 } as const;

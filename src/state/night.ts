@@ -1,6 +1,6 @@
 import { signal } from '@preact/signals';
 import { sfx, rumorSound } from '../audio/sfx';
-import { createNight, hide, mostDangerous, runPurge, type NightOutcome, type NightState, type PurgeStep, type Rumor } from '../core/night';
+import { createNight, hide, runPurge, search, tracesRoom, type NightOutcome, type NightState, type PurgeStep, type Rumor } from '../core/night';
 import type { PurgePlan } from '../core/killer';
 import type { Observation } from '../core/observe';
 import { nightRng } from '../core/run';
@@ -31,7 +31,12 @@ export const chosen = signal<number | null>(null);
 /** Spot under the pointer/finger, shared by map and strip. */
 export const hovered = signal<number | null>(null);
 export const bubble = signal<Rumor | null>(null);
-export const uvSpots = signal<number[]>([]);
+/** Room the UV lamp lit up (traces of the evidence), or null. */
+export const uvRoom = signal<number | null>(null);
+/** Search in progress: which spot and how far along (0..1). */
+export const searching = signal<{ spot: number; progress: number } | null>(null);
+/** Bumped after each search so the UI re-reads night.searched / foundEvidence. */
+export const searchTick = signal(0);
 export const uvCharges = signal(0);
 export const purge = signal<PurgeResult | null>(null);
 /** Short feedback line, e.g. "too early". */
@@ -60,7 +65,8 @@ export function beginNight(): void {
   chosen.value = null;
   hovered.value = null;
   bubble.value = null;
-  uvSpots.value = [];
+  uvRoom.value = null;
+  searching.value = null;
   uvCharges.value = BALANCE.uvChargesPerNight;
   purge.value = null;
   rumorsShown = 0;
@@ -77,9 +83,12 @@ function startPhase(p: Phase, seconds: number): void {
   runTimer();
 }
 
+let lastTickAt = 0;
+
 function runTimer(): void {
   stopTimer();
   phaseStart = performance.now();
+  lastTickAt = phaseStart;
   timer = window.setInterval(tick, 100);
 }
 
@@ -89,6 +98,10 @@ function stopTimer(): void {
 }
 
 function tick(): void {
+  const now = performance.now();
+  const dt = (now - lastTickAt) / 1000;
+  lastTickAt = now;
+  advanceSearch(dt);
   const elapsed = elapsedBeforePause + (performance.now() - phaseStart) / 1000;
   const left = Math.max(0, phaseTotal.value - elapsed);
   timeLeft.value = left;
@@ -114,6 +127,40 @@ function tick(): void {
   }
 }
 
+function advanceSearch(dt: number): void {
+  const cur = searching.value;
+  const n = night.value;
+  if (!cur || !n) return;
+  const progress = cur.progress + dt / BALANCE.searchSeconds;
+  if (progress < 1) {
+    searching.value = { ...cur, progress };
+    return;
+  }
+  searching.value = null;
+  const found = search(n, cur.spot);
+  searchTick.value++;
+  if (found) {
+    sfx.good();
+    say(`Улика! В №${cur.spot + 1} что-то есть — ✉ твоя.`);
+  } else {
+    sfx.blip();
+    say(`№${cur.spot + 1} — пусто.`);
+  }
+}
+
+/** Search the spot you're at. The clock keeps running. */
+export function startSearch(): void {
+  const n = night.value;
+  const at = chosen.value;
+  if (!n || at === null || phase.value === 'purge' || searching.value || n.foundEvidence) return;
+  if (n.searched.includes(at)) {
+    say('Здесь ты уже искал.');
+    return;
+  }
+  searching.value = { spot: at, progress: 0 };
+  sfx.step(0.5);
+}
+
 function showRumor(r: Rumor): void {
   recordRumor(r);
   bubble.value = r;
@@ -134,19 +181,21 @@ export function startHide(): void {
   if (!n || phase.value !== 'recon') return;
   while (rumorsShown < n.rumors.length) showRumor(n.rumors[rumorsShown++]);
   sfx.step();
+  // You're standing at the spot you were searching — that's where you hide unless you move.
+  if (chosen.value !== null) hide(n, chosen.value);
   startPhase('hide', BALANCE.hideSeconds);
 }
 
+/**
+ * Go to a spot. In recon that's where you'd search; once he's at the door it's where you hide.
+ * Walking away cancels a search.
+ */
 export function choose(index: number): void {
   const n = night.value;
-  if (!n) return;
-  if (phase.value === 'recon') {
-    say('Рано. Прятаться можно, когда он подойдёт к двери.');
-    return;
-  }
-  if (phase.value !== 'hide') return;
-  hide(n, index);
+  if (!n || phase.value === 'purge') return;
+  if (searching.value && searching.value.spot !== index) searching.value = null;
   chosen.value = index;
+  if (phase.value === 'hide') hide(n, index);
   sfx.blip();
 }
 
@@ -156,18 +205,24 @@ export function endHide(): void {
   const r = run.value;
   if (!n || !r || phase.value !== 'hide') return;
   stopTimer();
+  // Still rummaging when he walks in — you're out in the open.
+  if (searching.value) {
+    n.playerSpot = null;
+    searching.value = null;
+  }
   phase.value = 'purge';
   timeLeft.value = 0;
   purge.value = runPurge(nightRng(r).fork('purge'), n, r.cs.killer);
 }
 
+/** UV lamp: lights up traces in the room where the evidence is. */
 export function useUv(): void {
   const n = night.value;
-  const r = run.value;
-  if (!n || !r || uvCharges.value <= 0 || phase.value === 'purge') return;
+  if (!n || uvCharges.value <= 0 || phase.value === 'purge') return;
   uvCharges.value -= 1;
-  uvSpots.value = mostDangerous(n, r.cs.killer, 2);
+  uvRoom.value = tracesRoom(n);
   sfx.zap();
+  say('Под ультрафиолетом проступили следы — улика где-то в этой комнате.');
 }
 
 /** Opening the dossier mid-night freezes the clock. */

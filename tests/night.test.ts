@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { planPurge, randomKiller } from '../src/core/killer';
-import { applyDecoy, buildPurgeScript, createNight, hide, makeRumors, mostDangerous, resolveNight, runPurge, type PurgeStep } from '../src/core/night';
+import { applyDecoy, buildPurgeScript, createNight, hide, makeRumors, resolveNight, runPurge, search, tracesRoom, type PurgeStep } from '../src/core/night';
 import { isWalkable } from '../src/core/path';
 import { Rng } from '../src/core/rng';
 import { BALANCE } from '../src/data/balance';
@@ -14,13 +14,16 @@ const cases = Array.from({ length: 150 }, (_, i) => {
 });
 
 describe('createNight', () => {
-  it('places evidence in the risky rank band', () => {
+  it('hides evidence anywhere, not only where he is sure to go', () => {
+    let deadly = 0;
     for (const { killer, night } of cases) {
-      const ranking = planPurge(night.spots, killer).ranking.map((r) => r.index);
-      const rank = ranking.indexOf(night.evidenceIndex);
-      expect(rank).toBeGreaterThanOrEqual(BALANCE.evidenceRank[0]);
-      expect(rank).toBeLessThanOrEqual(BALANCE.evidenceRank[1]);
+      expect(night.foundEvidence).toBe(false);
+      expect(night.searched).toEqual([]);
+      if (planPurge(night.spots, killer).targets.includes(night.evidenceIndex)) deadly++;
     }
+    // Roughly in proportion to how many spots he checks — not always on a target.
+    expect(deadly / cases.length).toBeLessThan(0.85);
+    expect(deadly / cases.length).toBeGreaterThan(0.4);
   });
 
   it('starts with nobody hidden', () => {
@@ -64,10 +67,20 @@ describe('gadgets', () => {
     expect(night.spots[4].addedTags.has('noise')).toBe(true);
   });
 
-  it('UV returns the top-ranked spots', () => {
-    for (const { killer, night } of cases.slice(0, 20)) {
-      const top = planPurge(night.spots, killer).ranking.slice(0, 2).map((r) => r.index);
-      expect(mostDangerous(night, killer)).toEqual(top);
+  it('UV shows the room with the evidence, not where he will strike', () => {
+    for (const { night } of cases) expect(tracesRoom(night)).toBe(night.spots[night.evidenceIndex].roomId);
+  });
+
+  it('searching finds the evidence only in the right spot', () => {
+    for (const { night } of cases.slice(0, 30)) {
+      const wrong = (night.evidenceIndex + 1) % night.spots.length;
+      expect(search(night, wrong)).toBe(false);
+      expect(night.foundEvidence).toBe(false);
+      expect(search(night, night.evidenceIndex)).toBe(true);
+      expect(night.foundEvidence).toBe(true);
+      expect(night.searched).toEqual([wrong, night.evidenceIndex]);
+      night.searched = [];
+      night.foundEvidence = false;
     }
   });
 });
@@ -119,11 +132,23 @@ describe('resolveNight', () => {
           expect(o).toMatchObject({ survived: false, clues: 0, seen: BALANCE.observationsDead, killedAtOrder: plan.targets.indexOf(i) + 1 });
         } else {
           expect(o.survived).toBe(true);
-          expect(o.clues).toBe(i === night.evidenceIndex ? 1 : 0);
+          expect(o.clues).toBe(0);
           expect(o.seen).toBe(BALANCE.observationsAlive);
         }
       }
     }
+  });
+
+  it('evidence found in a search is kept even by the dead', () => {
+    const { killer, night } = cases[2];
+    const plan = planPurge(night.spots, killer);
+    search(night, night.evidenceIndex);
+    hide(night, plan.targets[0]);
+    expect(resolveNight(night, plan)).toMatchObject({ survived: false, foundEvidence: true, clues: 1 });
+    night.playerSpot = null;
+    expect(resolveNight(night, plan)).toMatchObject({ caughtInOpen: true, clues: 1 });
+    night.searched = [];
+    night.foundEvidence = false;
   });
 
   it('not hiding means death', () => {

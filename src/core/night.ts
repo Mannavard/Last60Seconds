@@ -2,7 +2,7 @@ import { BALANCE } from '../data/balance';
 import { LAYERS, TRAITS, traitIds, type Killer, type LayerId, type TraitDef } from '../data/traits';
 import type { TagId } from '../data/tags';
 import { generateHouse } from './house';
-import { planPurge, rankSpots, type PurgePlan } from './killer';
+import { planPurge, type PurgePlan } from './killer';
 import { observe } from './observe';
 import { findPath } from './path';
 import type { Rng } from './rng';
@@ -21,7 +21,11 @@ export interface Rumor {
 export interface NightState {
   house: House;
   spots: NightSpot[];
+  /** Hidden until searched: any spot, not tied to danger. */
   evidenceIndex: number;
+  /** Spots the player has searched tonight. */
+  searched: number[];
+  foundEvidence: boolean;
   rumors: Rumor[];
   playerSpot: number | null;
   /** How many spots he checks tonight, before his habit adjusts it. */
@@ -45,12 +49,12 @@ export function createNight(rng: Rng, killer: Killer, opts: NightOptions = {}): 
     addedTags: new Set<TagId>(),
     noise: r.int(0, BALANCE.noiseMax),
   }));
-  const ranking = rankSpots(spots, killer);
-  const [lo, hi] = BALANCE.evidenceRank;
-  const evidenceIndex = ranking[r.int(lo, hi)].index;
+  const evidenceIndex = r.int(0, spots.length - 1);
   const k = Math.min(Math.max((opts.night ?? 2) - 1, 0), BALANCE.clearByNight.length - 1);
   const rumors = makeRumors(r, killer, opts.rumorCount ?? BALANCE.rumorsByNight[k], opts.sureRumors ?? 0);
-  return { house, spots, evidenceIndex, rumors, playerSpot: null, clearCount: BALANCE.clearByNight[k] };
+  return {
+    house, spots, evidenceIndex, rumors, playerSpot: null, clearCount: BALANCE.clearByNight[k], searched: [], foundEvidence: false,
+  };
 }
 
 /** Rumours from different layers; each is true with `rumorTruth` chance, "sure" ones always true. */
@@ -85,9 +89,17 @@ export function applyDecoy(night: NightState, spotIndex: number): void {
   night.spots[spotIndex].addedTags.add('noise');
 }
 
-/** UV gadget: the `n` most dangerous spots right now. */
-export function mostDangerous(night: NightState, killer: Killer, n = 2): number[] {
-  return rankSpots(night.spots, killer).slice(0, n).map((r) => r.index);
+/** Search a spot for evidence. Returns true if the evidence was there. */
+export function search(night: NightState, spotIndex: number): boolean {
+  if (spotIndex < 0 || spotIndex >= night.spots.length) throw new Error(`search: bad spot ${spotIndex}`);
+  if (!night.searched.includes(spotIndex)) night.searched.push(spotIndex);
+  if (spotIndex === night.evidenceIndex) night.foundEvidence = true;
+  return spotIndex === night.evidenceIndex;
+}
+
+/** UV gadget: the room with traces — the evidence is somewhere in it. */
+export function tracesRoom(night: NightState): number {
+  return night.spots[night.evidenceIndex].roomId;
 }
 
 /* ---------- Purge script: what the animation plays ---------- */
@@ -153,7 +165,7 @@ export interface NightOutcome {
   /** 1-based strike order that killed the player, if any. */
   killedAtOrder: number | null;
   foundEvidence: boolean;
-  /** Confirmed traits earned: only the evidence ✉ gives a hard fact. */
+  /** Confirmed traits earned: only evidence ✉ found in a search gives a hard fact. */
   clues: number;
   /** How many observations the player keeps: the whole purge if alive, his first move if killed in a spot. */
   seen: number;
@@ -161,13 +173,15 @@ export interface NightOutcome {
 
 export function resolveNight(night: NightState, plan: PurgePlan): NightOutcome {
   const p = night.playerSpot;
-  if (p === null) return { survived: false, caughtInOpen: true, killedAtOrder: null, foundEvidence: false, clues: 0, seen: 0 };
+  // Evidence found during the search is yours even if he gets you afterwards.
+  const foundEvidence = night.foundEvidence;
+  const clues = foundEvidence ? 1 : 0;
+  if (p === null) return { survived: false, caughtInOpen: true, killedAtOrder: null, foundEvidence, clues, seen: 0 };
   const at = plan.targets.indexOf(p);
   if (at >= 0) {
-    return { survived: false, caughtInOpen: false, killedAtOrder: at + 1, foundEvidence: false, clues: 0, seen: BALANCE.observationsDead };
+    return { survived: false, caughtInOpen: false, killedAtOrder: at + 1, foundEvidence, clues, seen: BALANCE.observationsDead };
   }
-  const foundEvidence = p === night.evidenceIndex;
-  return { survived: true, caughtInOpen: false, killedAtOrder: null, foundEvidence, clues: foundEvidence ? 1 : 0, seen: BALANCE.observationsAlive };
+  return { survived: true, caughtInOpen: false, killedAtOrder: null, foundEvidence, clues, seen: BALANCE.observationsAlive };
 }
 
 /** Convenience: plan + script + outcome + what the player saw, for the current hiding choice. */

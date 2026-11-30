@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'preact/hooks';
 import { hasSprite, spriteUrl } from '../../render/sprites';
-import { choose, chosen, hovered, night, phase, purge, uvSpots } from '../../state/night';
+import { choose, chosen, hovered, night, phase, purge, searchTick, searching, uvRoom } from '../../state/night';
 import { finished, struck } from '../../state/purgePlayer';
 import { TagChip } from './TagChip';
 
@@ -21,10 +21,15 @@ export function SpotStrip() {
     <div class="spots" ref={ref} role="listbox" aria-label="Укрытия">
       {n.spots.map((s) => {
         const cls = ['spot'];
-        if (phase.value === 'hide') cls.push('spot--pick');
+        if (phase.value !== 'purge') cls.push('spot--pick');
         if (chosen.value === s.index) cls.push('spot--me');
         if (hovered.value === s.index) cls.push('spot--hl');
-        if (uvSpots.value.includes(s.index)) cls.push('spot--uv');
+        if (uvRoom.value === s.roomId) cls.push('spot--uv');
+        void searchTick.value;
+        const empty = n.searched.includes(s.index) && s.index !== n.evidenceIndex;
+        const showEvidence = s.index === n.evidenceIndex && (n.foundEvidence || done);
+        const progress = searching.value?.spot === s.index ? searching.value.progress : null;
+        if (empty) cls.push('spot--empty');
         const order = inPurge ? struck.value.indexOf(s.index) : -1;
         if (order >= 0) cls.push('spot--cleared');
         else if (done) cls.push('spot--safe');
@@ -53,7 +58,9 @@ export function SpotStrip() {
                 </span>
               )}
             </span>
-            {s.index === n.evidenceIndex && <span class="spot__flag">✉</span>}
+            {showEvidence && <span class="spot__flag">✉</span>}
+            {empty && !done && <span class="spot__empty">пусто</span>}
+            {progress !== null && <span class="spot__search" style={{ width: `${Math.round(progress * 100)}%` }} />}
           </button>
         );
       })}

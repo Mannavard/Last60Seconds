@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { ROOM_NAMES } from '../../data/rooms';
 import { renderHouse } from '../../render/mapRenderer';
 import { spriteUrl } from '../../render/sprites';
-import { bubble, choose, chosen, hovered, night, phase, purge, uvSpots } from '../../state/night';
+import { bubble, choose, chosen, hovered, night, phase, purge, searchTick, searching, uvRoom } from '../../state/night';
 import { finished, ghost, hunter, hunterMark, sniffing, speed, struck, targeting, trail } from '../../state/purgePlayer';
 
 const pct = (v: number, of: number) => `${(v / of) * 100}%`;
@@ -35,7 +35,7 @@ export function HouseMap() {
   const inPurge = phase.value === 'purge' && purge.value !== null;
   const hits = inPurge ? struck.value : [];
   const done = inPurge && finished.value;
-  const pickable = phase.value === 'hide';
+  const pickable = phase.value !== 'purge';
   const rumor = bubble.value;
   const h = hunter.value;
   const tile = widthPx / house.w;
@@ -62,6 +62,10 @@ export function HouseMap() {
       </div>
       <div class="map__dark" style={dark} aria-hidden="true" />
       <div class="map__ov">
+        {uvRoom.value !== null && (() => {
+          const r = house.rooms[uvRoom.value];
+          return <span class="room-uv" style={{ left: pct(r.x, house.w), top: pct(r.y, house.h), width: pct(r.w, house.w), height: pct(r.h, house.h) }} />;
+        })()}
         {house.rooms.map((r) => (
           <span key={r.id} class="room-label" style={{ left: pct(r.x + 0.2, house.w), top: pct(r.y + 0.1, house.h) }}>
             {ROOM_NAMES[r.type]}
@@ -74,7 +78,12 @@ export function HouseMap() {
           if (pickable) cls.push('pin--pick');
           if (chosen.value === s.index) cls.push('pin--me');
           if (hovered.value === s.index) cls.push('pin--hl');
-          if (uvSpots.value.includes(s.index)) cls.push('pin--uv');
+          if (uvRoom.value === s.roomId) cls.push('pin--uv');
+          void searchTick.value;
+          const empty = n.searched.includes(s.index) && s.index !== n.evidenceIndex;
+          const showEvidence = s.index === n.evidenceIndex && (n.foundEvidence || done);
+          if (empty) cls.push('pin--empty');
+          if (searching.value?.spot === s.index) cls.push('pin--search');
           if (order >= 0) cls.push('pin--cleared');
           else if (done) cls.push('pin--safe');
           if (sniffing.value === s.index) cls.push('pin--sniff');
@@ -95,7 +104,10 @@ export function HouseMap() {
                 {s.index + 1}
                 {order >= 0 ? <em>✕</em> : ''}
               </span>
-              {s.index === n.evidenceIndex && <span class="pin__flag" title="Улика">✉</span>}
+              {showEvidence && <span class="pin__flag" title="Улика">✉</span>}
+              {searching.value?.spot === s.index && (
+                <span class="pin__search" style={{ width: `${Math.round(searching.value.progress * 100)}%` }} />
+              )}
               {done && order >= 0 && <span class="pin__order" title={`Проверил ${order + 1}-м`}>{order + 1}-й</span>}
             </button>
           );

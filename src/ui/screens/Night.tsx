@@ -2,7 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { LAYER_NAMES } from '../../data/traits';
 import {
   beginNight, choose, chosen, endHide, night, nightNumber, notice, pauseNight, phase, phaseTotal, purge,
-  resumeNight, startHide, timeLeft, useUv, uvCharges,
+  resumeNight, searching, startHide, startSearch, timeLeft, useUv, uvCharges,
 } from '../../state/night';
 import { finished, flash, ghost, log, nightClues, nightSeen, playPurge, resetPurge, speed, toggleSpeed } from '../../state/purgePlayer';
 import { run } from '../../state/run';
@@ -59,7 +59,9 @@ export function Night() {
 
   let hint: preact.ComponentChildren;
   if (notice.value) hint = notice.value;
-  else if (ph === 'recon') hint = <>Осмотри дом и <b>слушай</b>, что за красной дверью.</>;
+  else if (ph === 'recon') hint = chosenSpot
+    ? <>Ты у <b>{chosenSpot.index + 1} · {chosenSpot.template.name}</b>. Можно обыскать — улика где-то в доме.</>
+    : <>Слушай, что за красной дверью. Тап по укрытию — подойти и обыскать.</>;
   else if (ph === 'hide') hint = chosenSpot
     ? <>Ты в укрытии <b>{chosenSpot.index + 1} · {chosenSpot.template.name}</b>. Можно передумать.</>
     : <>Шаги на лестнице. <b>Выбери укрытие</b> — тап по мебели или карточке.</>;
@@ -91,7 +93,14 @@ export function Night() {
       {ph !== 'purge' && (
         <div class="night__actions">
           <Button small disabled={uvCharges.value <= 0} onClick={useUv}>
-            УФ-ФОНАРЬ ×{uvCharges.value}
+            УФ ×{uvCharges.value}
+          </Button>
+          <Button
+            small
+            disabled={chosen.value === null || searching.value !== null || n.foundEvidence || n.searched.includes(chosen.value)}
+            onClick={startSearch}
+          >
+            {searching.value ? 'ИЩУ…' : chosen.value !== null ? `ОБЫСКАТЬ №${chosen.value + 1}` : 'ОБЫСКАТЬ'}
           </Button>
           {ph === 'recon' && <Button variant="danger" onClick={startHide}>ДАЛЬШЕ ▶</Button>}
           {ph === 'hide' && <Button variant="danger" disabled={chosen.value === null} onClick={endHide}>Я ГОТОВ ▶</Button>}
@@ -143,7 +152,7 @@ function NightResult() {
       {clues.map((c, i) =>
         c.kind === 'trait' ? (
           <div key={i} class="quote">
-            <span class="quote__head">✉ Улика в укрытии:</span> «{c.trait.clue}»
+            <span class="quote__head">✉ Улика из обыска:</span> «{c.trait.clue}»
             <span class="quote__fact">→ {LAYER_NAMES[c.layer]}: <b>{c.trait.name}</b> — {c.trait.desc}</span>
           </div>
         ) : (
