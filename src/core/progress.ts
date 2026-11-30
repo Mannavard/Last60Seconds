@@ -2,6 +2,7 @@ import { GADGETS, LOADOUT_SIZE, PERKS, type GadgetId, type PerkId } from '../dat
 import type { Rng } from './rng';
 import { MEMORIES } from '../data/memories';
 import { CABINET, type TalentId } from '../data/cabinet';
+import { TROPHIES, type PactId } from '../data/meta';
 
 /** Saved progress across sessions (localStorage in the app, in-memory in tests). */
 export interface Progress {
@@ -23,9 +24,13 @@ export interface Progress {
   perkOffer: PerkId[];
   /** Copycat cases solved after the story. */
   copycats: number;
-  /** Chosen threat level for copycats, and the highest unlocked. */
-  threat: number;
-  maxThreat: number;
+  /** Pact conditions switched on for copycats. */
+  pact: PactId[];
+  /** Trophies taken from caught killers ("tool:axe"…) and the one carried into cases. */
+  trophies: string[];
+  trophy: string | null;
+  /** Goals of "the case of a lifetime" already met. */
+  goals: string[];
   /** Case of the day: date id → fewest nights it took. */
   daily: Record<string, number>;
   /** Experiment: during the purge you only see what's visible from your spot. */
@@ -59,7 +64,7 @@ export const MAX_STARS = 3;
 export function defaultProgress(): Progress {
   return {
     version: 1, unlockedCase: 1, solvedCases: [], stars: MAX_STARS, budget: 0, seenTraits: [], introSeen: false,
-    gadgets: ['uv'], loadout: ['uv'], perks: [], perkOffer: [], copycats: 0, threat: 0, maxThreat: 0, daily: {}, limitedView: false,
+    gadgets: ['uv'], loadout: ['uv'], perks: [], perkOffer: [], copycats: 0, pact: [], trophies: [], trophy: null, goals: [], daily: {}, limitedView: false,
     shards: 0, shardsTotal: 0, endingSeen: false, cabinet: {}, flags: [], heard: {}, closed: 0, talkedAt: {},
   };
 }
@@ -144,13 +149,25 @@ export function gainStar(p: Progress): void {
 }
 
 /** Buy a gadget. Returns false if already owned or too expensive. */
-/** Talents currently active in the memory cabinet. */
+/** Active talents: the memory cabinet plus the trophy you carry (they stack). */
 export function talents(p: Progress): TalentId[] {
-  return Object.entries(p.cabinet).map(([slot, opt]) => CABINET[Number(slot)].options[opt].id);
+  const list = Object.entries(p.cabinet).map(([slot, opt]) => CABINET[Number(slot)].options[opt].id);
+  const trophy = TROPHIES.find((t) => t.id === p.trophy);
+  return trophy ? [...list, trophy.effect] : list;
+}
+
+export function togglePact(p: Progress, id: PactId): void {
+  const at = p.pact.indexOf(id);
+  if (at >= 0) p.pact.splice(at, 1);
+  else p.pact.push(id);
+}
+
+export function carryTrophy(p: Progress, id: string | null): void {
+  p.trophy = id !== null && p.trophies.includes(id) && p.trophy !== id ? id : null;
 }
 
 export function hasTalent(p: Progress, id: TalentId): boolean {
-  return talents(p).includes(id);
+  return Object.entries(p.cabinet).some(([slot, opt]) => CABINET[Number(slot)].options[opt].id === id);
 }
 
 /** Open a cabinet slot (pays shards, starts on the first option). */

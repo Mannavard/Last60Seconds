@@ -3,6 +3,7 @@ import { caseById, caseLabel } from '../../data/cases';
 import { LAYER_NAMES, TRAITS, type TraitDef } from '../../data/traits';
 import { startRun } from '../../state/run';
 import { GADGETS } from '../../data/office';
+import { TROPHIES } from '../../data/meta';
 import { progress } from '../../state/progress';
 import { Button } from '../components/Button';
 import { CasePhoto } from '../components/CasePhoto';
@@ -51,7 +52,7 @@ export function Briefing() {
           <p class="briefing__facts">
             <span>Подозреваемых: <b>{BALANCE.suspectCount}</b></span>
             <span>Ночей до отъезда: <b>{BALANCE.maxNights}</b></span>
-            <span>С собой: <b>{progress.value.loadout.map((g) => GADGETS[g].name).join(', ') || 'ничего'}</b></span>
+            <span>С собой: <b>{[...progress.value.loadout.map((g) => GADGETS[g].name), ...TROPHIES.filter((t) => t.id === progress.value.trophy).map((t) => t.name)].join(', ') || 'ничего'}</b></span>
           </p>
         </div>
       </div>

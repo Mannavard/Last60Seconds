@@ -19,9 +19,9 @@ export function startRun(caseId: number): void {
   const story = isStoryCase(caseId);
   // Story cases grow their trait pool with every solved case; copycats and the daily use everything.
   const pool = story ? poolFor(p.solvedCases.length) : FULL_POOL;
-  const threat = caseId > COPYCAT_BASE && caseId < DAILY_MIN ? p.threat : 0;
+  const pact = caseId > COPYCAT_BASE && caseId < DAILY_MIN ? [...p.pact] : [];
   const seed = caseId >= DAILY_MIN ? `daily-${caseId}` : `${caseId}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-  run.value = createRun(info, seed, pool, threat);
+  run.value = createRun(info, seed, pool, pact);
   if (info.hint) {
     const { layer, trait } = info.hint;
     updateProgress((p) => markTraitSeen(p, layer, trait));

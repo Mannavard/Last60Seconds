@@ -75,12 +75,12 @@ export function beginNight(): void {
   night.value = createNight(nightRng(r), r.cs.killer, {
     orientation: preferredOrientation(),
     night: r.cs.night,
-    extraRumors: mods.extraRumors,
+    extraRumors: mods.extraRumors - (r.pact.includes('mute') ? 1 : 0),
     sureRumors: mods.sureRumors,
     deadSeen: mods.deadSeen,
     pool: r.pool,
-    rumorTruth: r.threat >= 1 ? 0.6 : BALANCE.rumorTruth,
-    extraChecks: r.threat >= 2 ? 1 : 0,
+    rumorTruth: r.pact.includes('liars') ? 0.6 : BALANCE.rumorTruth,
+    extraChecks: r.pact.includes('thorough') ? 1 : 0,
   });
   nightNumber.value = r.cs.night;
   chosen.value = null;
@@ -88,7 +88,9 @@ export function beginNight(): void {
   bubble.value = null;
   uvRoom.value = null;
   searching.value = null;
-  uvCharges.value = r.threat >= 3 ? 0 : mods.uvCharges;
+  uvCharges.value = r.pact.includes('dark') ? 0 : mods.uvCharges;
+  if (r.pact.includes('rushed')) mods.reconSeconds = Math.max(5, mods.reconSeconds - 3);
+  if (r.pact.includes('hasty')) mods.hideSeconds = Math.max(5, mods.hideSeconds - 2);
   actionsLeft.value = mods.actions;
   purge.value = null;
   rumorsShown = 0;

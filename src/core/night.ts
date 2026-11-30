@@ -64,7 +64,7 @@ export function createNight(rng: Rng, killer: Killer, opts: NightOptions = {}): 
   const evidenceIndex = r.int(0, spots.length - 1);
   const k = Math.min(Math.max((opts.night ?? 2) - 1, 0), BALANCE.clearByNight.length - 1);
   const rumors = makeRumors(
-    r, killer, opts.rumorCount ?? BALANCE.rumorsByNight[k] + (opts.extraRumors ?? 0), opts.sureRumors ?? 0,
+    r, killer, opts.rumorCount ?? Math.max(0, BALANCE.rumorsByNight[k] + (opts.extraRumors ?? 0)), opts.sureRumors ?? 0,
     opts.pool ?? BASE_POOL, opts.rumorTruth ?? BALANCE.rumorTruth,
   );
   return {

@@ -120,3 +120,10 @@
 .person__new { margin-left: 6px; font-family: var(--font-head); font-size: 8px; color: #000; background: var(--warn); padding: 1px 4px; }
 .person__text { font-size: 15px; color: #d8d2ea; }
 .office-badge { margin-left: 6px; color: var(--warn); }
+
+/* Trophies and goals */
+.office__card--locked { border-style: dashed; color: var(--dim); }
+.goals { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 15px; }
+.goal__box { display: inline-flex; width: 18px; height: 18px; border: 2px solid var(--dim); margin-right: 8px; align-items: center; justify-content: center; font-size: 13px; vertical-align: middle; }
+.goal--done { color: var(--ok); }
+.goal--done .goal__box { border-color: var(--ok); }

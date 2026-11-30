@@ -1,7 +1,8 @@
 import { buyGadget, gadgetPrice, MAX_STARS, openSlot, switchSlot, toggleLoadout } from '../../core/progress';
 import { CABINET } from '../../data/cabinet';
 import { nextLine, PEOPLE } from '../../data/people';
-import { markHeard } from '../../core/progress';
+import { carryTrophy, markHeard } from '../../core/progress';
+import { GOALS, TROPHIES } from '../../data/meta';
 import { useEffect, useState } from 'preact/hooks';
 import { GADGETS, LOADOUT_SIZE, PERKS, type GadgetId } from '../../data/office';
 import { progress, updateProgress } from '../../state/progress';
@@ -95,6 +96,38 @@ export function Office() {
             );
           })}
         </div>
+      </section>
+
+      <section class="panel office__section">
+        <h3>ТРОФЕИ · {p.trophies.length} из {TROPHIES.length}</h3>
+        <p class="dim">С каждого пойманного — его оружие или вещь, выдающая привычку. В дело берёшь один.</p>
+        <div class="office__grid">
+          {TROPHIES.map((t) => {
+            const owned = p.trophies.includes(t.id);
+            const on = p.trophy === t.id;
+            return (
+              <div key={t.id} class={`office__card${on ? ' office__card--on' : ''}${owned ? '' : ' office__card--locked'}`}>
+                <b>{owned ? t.name : '???'}</b>
+                <span class="dim">{owned ? t.desc : 'Поймай убийцу с этой чертой.'}</span>
+                {owned && (
+                  <Button small selected={on} onClick={() => updateProgress((x) => carryTrophy(x, t.id))}>{on ? 'БЕРУ ✓' : 'ВЗЯТЬ'}</Button>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      <section class="panel office__section">
+        <h3>ДЕЛО ВСЕЙ ЖИЗНИ · {p.goals.length} из {GOALS.length}</h3>
+        <ul class="goals">
+          {GOALS.map((g) => (
+            <li key={g.id} class={p.goals.includes(g.id) ? 'goal--done' : ''}>
+              <span class="goal__box">{p.goals.includes(g.id) ? '✓' : ''}</span>
+              {g.text} <span class="dim">· {g.shards} оск.</span>
+            </li>
+          ))}
+        </ul>
       </section>
 
       <section class="panel office__section">

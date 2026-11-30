@@ -3,7 +3,8 @@ import { addFlag, gainShards, gainStar, hasTalent, loseStar, markSolved, offerPe
 import { SHARDS } from '../data/memories';
 import { FINAL_CASE } from '../data/cases';
 import { Rng } from './rng';
-import { COPYCAT_BASE, DAILY_MIN, THREAT_REWARD, THREATS } from '../data/cases';
+import { CASES, COPYCAT_BASE, DAILY_MIN } from '../data/cases';
+import { GOALS, PACT_REWARD, TROPHIES } from '../data/meta';
 import type { Run } from './run';
 
 export const REWARD = { base: 1000, perSavedNight: 250, wrongArrest: 600, escaped: 300 } as const;
@@ -13,7 +14,12 @@ export type Verdict = (
   | { kind: 'solved'; caseId: number; suspect: number; reward: number; savedNights: number; flawless: boolean; ending: boolean }
   | { kind: 'wrong'; caseId: number; suspect: number; penalty: number; gameOver: boolean }
   | { kind: 'escaped'; caseId: number; penalty: number; gameOver: boolean }
-) & { memories: string[] };
+) & {
+  memories: string[];
+  /** Trophies taken from this killer and goals met (names, for the verdict screen). */
+  trophies?: string[];
+  goals?: string[];
+};
 
 /**
  * Close a case and apply its consequences to saved progress.
@@ -26,15 +32,13 @@ export function settleCase(p: Progress, run: Run, suspect: number | null): Verdi
   if (suspect !== null && isKiller(cs, suspect)) {
     const savedNights = cs.maxNights - cs.night;
     const bonus = hasTalent(p, 'debtor') ? 300 : 0;
-    const reward = bonus + Math.round((REWARD.base + REWARD.perSavedNight * savedNights) * (1 + THREAT_REWARD * run.threat));
+    const reward = bonus + Math.round((REWARD.base + REWARD.perSavedNight * savedNights) * (1 + PACT_REWARD * run.pact.length));
     p.budget += reward;
     if (caseId >= DAILY_MIN) {
       const best = p.daily[caseId];
       p.daily[caseId] = best === undefined ? cs.night : Math.min(best, cs.night);
     } else if (caseId > COPYCAT_BASE) {
       p.copycats = Math.max(p.copycats, caseId - COPYCAT_BASE);
-      // Beating a copycat at your top threat opens the next one.
-      if (run.threat >= p.maxThreat) p.maxThreat = Math.min(THREATS.length - 1, p.maxThreat + 1);
     } else markSolved(p, caseId);
     // Not a single death in the trance: the bureau trusts you again.
     const flawless = run.deaths === 0 || (run.deaths === 1 && hasTalent(p, 'secondChance'));
@@ -46,7 +50,17 @@ export function settleCase(p: Progress, run: Run, suspect: number | null): Verdi
     const ending = caseId === FINAL_CASE.id;
     if (ending) p.endingSeen = true;
     const memories = gainShards(p, SHARDS.solved);
-    return { kind: 'solved', caseId, suspect, reward, savedNights, flawless, ending, memories };
+    // A trophy from every kind of killer: his weapon and his habit.
+    const trophies: string[] = [];
+    for (const id of [`tool:${cs.killer.tool}`, `pattern:${cs.killer.pattern}`]) {
+      const t = TROPHIES.find((x) => x.id === id);
+      if (t && !p.trophies.includes(id)) {
+        p.trophies.push(id);
+        trophies.push(t.name);
+      }
+    }
+    const goals = checkGoals(p, run, true, ending, memories);
+    return { kind: 'solved', caseId, suspect, reward, savedNights, flawless, ending, memories, trophies, goals };
   }
   if (suspect !== null) {
     addFlag(p, 'wrong');
@@ -60,4 +74,32 @@ export function settleCase(p: Progress, run: Run, suspect: number | null): Verdi
   p.budget -= penalty;
   const memories = gainShards(p, SHARDS.escaped);
   return { kind: 'escaped', caseId, penalty, gameOver: loseStar(p), memories };
+}
+
+/** Mark newly met goals of "the case of a lifetime" and pay them in shards (memories go to `memories`). */
+function checkGoals(p: Progress, run: Run, solved: boolean, ending: boolean, memories: string[]): string[] {
+  const { cs, caseId } = run;
+  const ctx = {
+    solved,
+    caseId,
+    night: cs.night,
+    deaths: run.deaths,
+    facts: Object.keys(cs.revealed).length,
+    interrogated: Object.keys(run.alibis).length > 0,
+    tookUv: p.loadout.includes('uv'),
+    pact: run.pact.length,
+    flags: p.flags,
+    copycats: p.copycats,
+    storyDone: CASES.every((c) => p.solvedCases.includes(c.id)),
+    ending,
+    daily: caseId >= DAILY_MIN,
+  };
+  const met: string[] = [];
+  for (const g of GOALS) {
+    if (p.goals.includes(g.id) || !g.done(ctx)) continue;
+    p.goals.push(g.id);
+    met.push(`${g.text} (+${g.shards} оск.)`);
+    memories.push(...gainShards(p, g.shards));
+  }
+  return met;
 }

@@ -176,11 +176,4 @@ export function caseLabel(id: number): string {
   return `№${id}`;
 }
 
-/** Threat levels after the story: each adds one twist on top of the previous. */
-export const THREATS: readonly { name: string; desc: string }[] = [
-  { name: 'Обычная', desc: 'Как в сюжете.' },
-  { name: 'Слухи лгут', desc: 'Слух правдив только в 60% случаев.' },
-  { name: 'Дотошный', desc: '+1 проверка каждую ночь.' },
-  { name: 'Без света', desc: 'УФ-фонарь не работает.' },
-];
-export const THREAT_REWARD = 0.25;
+

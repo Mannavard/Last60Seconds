@@ -148,7 +148,8 @@ describe('memory shards and the final case', () => {
     const p = defaultProgress();
     const v = settleCase(p, run, run.cs.killerIndex);
     expect(v).toMatchObject({ kind: 'solved', ending: true });
-    expect(v.memories.length).toBe(2);
+    expect(v.memories.length).toBeGreaterThanOrEqual(2);
+    expect(p.goals).toContain('mirror');
     expect(p.endingSeen).toBe(true);
   });
 });
@@ -200,5 +201,44 @@ describe('people of the bureau', () => {
     expect(nextLine(doc, p).line).toBeNull();
     gainShards(p, 10);
     expect(nextLine(doc, p).line?.id).toBe('d-m3');
+  });
+});
+
+describe('trophies, goals and the pact', () => {
+  it('a solved case gives his trophies and meets goals that pay shards', async () => {
+    const { defaultProgress, carryTrophy, talents } = await import('../src/core/progress');
+    const { createRun } = await import('../src/core/run');
+    const { settleCase } = await import('../src/core/verdict');
+    const { CASES } = await import('../src/data/cases');
+    const p = defaultProgress();
+    const run = createRun(CASES[0], 'troph');
+    const v = settleCase(p, run, run.cs.killerIndex);
+    expect(p.trophies).toContain(`tool:${run.cs.killer.tool}`);
+    expect(p.trophies).toContain(`pattern:${run.cs.killer.pattern}`);
+    expect(v.trophies?.length).toBe(2);
+    expect(p.goals).toEqual(expect.arrayContaining(['first', 'flawless', 'fast']));
+    // 2 for solving + 2 + 3 + 3 for the goals.
+    expect(p.shardsTotal).toBeGreaterThanOrEqual(10);
+    carryTrophy(p, 'tool:axe');
+    expect(talents(p)).toEqual(['habit']);
+  });
+
+  it('pact conditions make copycats harder and pay more', async () => {
+    const { defaultProgress, togglePact } = await import('../src/core/progress');
+    const { createRun } = await import('../src/core/run');
+    const { settleCase } = await import('../src/core/verdict');
+    const { copycatCase } = await import('../src/data/cases');
+    const { createNight } = await import('../src/core/night');
+    const { Rng } = await import('../src/core/rng');
+    const p = defaultProgress();
+    togglePact(p, 'liars');
+    togglePact(p, 'thorough');
+    expect(p.pact).toEqual(['liars', 'thorough']);
+    const plain = settleCase(defaultProgress(), createRun(copycatCase(1), 'pa'), createRun(copycatCase(1), 'pa').cs.killerIndex);
+    const r = createRun(copycatCase(1), 'pa', undefined, ['liars', 'thorough']);
+    const hard = settleCase(defaultProgress(), r, r.cs.killerIndex);
+    expect(hard.kind === 'solved' && plain.kind === 'solved' && hard.reward > plain.reward).toBe(true);
+    const night = createNight(new Rng(1), r.cs.killer, { night: 2, extraChecks: 1 });
+    expect(night.clearCount).toBe(8);
   });
 });

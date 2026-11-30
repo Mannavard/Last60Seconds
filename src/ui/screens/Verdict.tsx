@@ -58,6 +58,13 @@ export function Verdict() {
             <p class="dim">Город не перестанет убивать. Подражатели и дело дня ждут — но теперь ты знаешь, кем был.</p>
           </div>
         )}
+        {(v.trophies?.length ?? 0) > 0 && <p class="verdict__unlock">Трофей: {v.trophies!.join(', ')}</p>}
+        {(v.goals?.length ?? 0) > 0 && (
+          <div class="panel verdict__memories">
+            <h3>ДЕЛО ВСЕЙ ЖИЗНИ</h3>
+            {v.goals!.map((g) => <p key={g}>✓ {g}</p>)}
+          </div>
+        )}
         <Memories list={v.memories} />
         {v.flawless && <p class="verdict__unlock">Ни одной смерти в трансе — репутация растёт: {starLine}</p>}
         <Debrief r={r} />

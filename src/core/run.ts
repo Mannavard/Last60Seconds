@@ -3,6 +3,7 @@ import { BASE_POOL, type LayerId, type TraitPool } from '../data/traits';
 import type { Observation } from './observe';
 import { ALIBI_HOLDS } from '../data/office';
 import { AGENT } from '../data/memories';
+import type { PactId } from '../data/meta';
 import { FINAL_CASE } from '../data/cases';
 import { generateCase, type CaseState } from './caseGen';
 import { Rng } from './rng';
@@ -34,8 +35,8 @@ export interface Run {
   alibis: Record<number, Alibi>;
   /** Traits this case's killer and suspects come from. */
   pool: TraitPool;
-  /** Threat level (0 = story); see THREATS. */
-  threat: number;
+  /** Pact conditions this case is played under (copycats only). */
+  pact: PactId[];
 }
 
 export type Alibi = 'clear' | 'none';
@@ -44,7 +45,7 @@ export type Alibi = 'clear' | 'none';
  * Start a case. The story's hinted trait is fixed and already confirmed;
  * everything else comes from the seed, so every replay is a new killer.
  */
-export function createRun(info: CaseInfo, seed: string, pool: TraitPool = BASE_POOL, threat = 0): Run {
+export function createRun(info: CaseInfo, seed: string, pool: TraitPool = BASE_POOL, pact: PactId[] = []): Run {
   const fixed = info.hint ? { [info.hint.layer]: info.hint.trait } : {};
   const cs = generateCase(new Rng(seed).fork('case'), {
     fixed,
@@ -58,10 +59,10 @@ export function createRun(info: CaseInfo, seed: string, pool: TraitPool = BASE_P
     me.name = 'Ты';
     me.job = 'агент Отдела 60';
     cs2.night = 1;
-    return { caseId: info.id, seed, cs: cs2, rumors: [], observations: [], deaths: 0, alibis: {}, pool, threat };
+    return { caseId: info.id, seed, cs: cs2, rumors: [], observations: [], deaths: 0, alibis: {}, pool, pact };
   }
   cs.night = 1;
-  return { caseId: info.id, seed, cs, rumors: [], observations: [], deaths: 0, alibis: {}, pool, threat };
+  return { caseId: info.id, seed, cs, rumors: [], observations: [], deaths: 0, alibis: {}, pool, pact };
 }
 
 /** Deterministic per-night generator for this run. */
