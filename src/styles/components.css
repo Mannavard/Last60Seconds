@@ -94,6 +94,7 @@
 /* Tabs */
 .tabs { display: flex; gap: 6px; flex-wrap: wrap; }
 .tabs .btn[aria-selected='true'] { background: var(--fg); color: #000; }
+.threat__opts .btn[aria-selected='true'] { background: var(--fg); color: #000; }
 
 .logo-sprite { width: 72px; height: 96px; }
 
