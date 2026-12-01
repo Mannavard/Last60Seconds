@@ -4,7 +4,9 @@ import { inPlay } from '../../core/caseGen';
 import { run } from '../../state/run';
 import { TAG_IDS, type TagId } from '../../data/tags';
 import { TagChip } from './TagChip';
-import { coach, coachDone, skipTutorial } from '../../state/tutorial';
+import { answerWelcome, coach, coachDone, skipTutorial } from '../../state/tutorial';
+import { TRAINING_CASE } from '../../data/cases';
+import { go } from '../router';
 import { Portrait } from '../office/panels';
 
 interface Box {
@@ -116,7 +118,7 @@ export function Coach() {
   useEffect(() => {
     if (!id) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Enter') {
+      if (e.key === 'Enter' && !COACH[id].choice) {
         e.preventDefault();
         coachDone();
       }
@@ -148,10 +150,29 @@ export function Coach() {
           <span class="coach__who">ДОКТОР ВЕЛЬЦ</span>
         </div>
         <p>{coachText(typeof step.text === 'string' ? step.text : step.text(coachCtx()), step.tags)}</p>
-        <div class="coach__actions">
-          <button type="button" class="coach__skip" onClick={skipTutorial}>Пропустить обучение</button>
-          <button type="button" class="btn btn--small" onClick={coachDone}>ПОНЯТНО ▶</button>
-        </div>
+        {step.choice === 'welcome' ? (
+          <div class="coach__actions">
+            <button type="button" class="coach__skip" onClick={() => answerWelcome(false)}>Пропустить</button>
+            <button type="button" class="btn btn--small btn--danger" onClick={() => answerWelcome(true)}>ПРОЙТИ ОБУЧЕНИЕ ▶</button>
+          </div>
+        ) : step.choice === 'trial' ? (
+          <div class="coach__actions">
+            <button type="button" class="coach__skip" onClick={coachDone}>Позже</button>
+            <button
+              type="button"
+              class="btn btn--small btn--danger"
+              onClick={() => {
+                coachDone();
+                go('briefing', { caseId: TRAINING_CASE.id });
+              }}
+            >К ПРОБНОМУ ДЕЛУ ▶</button>
+          </div>
+        ) : (
+          <div class="coach__actions">
+            <button type="button" class="coach__skip" onClick={skipTutorial}>Пропустить обучение</button>
+            <button type="button" class="btn btn--small" onClick={coachDone}>ПОНЯТНО ▶</button>
+          </div>
+        )}
       </div>
     </>
   );

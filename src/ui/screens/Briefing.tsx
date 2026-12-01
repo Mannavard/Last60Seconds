@@ -1,6 +1,3 @@
-import { needsTutorial } from '../../core/progress';
-import { TRAINING_CASE } from '../../data/cases';
-import { updateProgress } from '../../state/progress';
 import { BALANCE } from '../../data/balance';
 import { caseById, caseLabel, DAILY_MIN, isRevengeCase, REVENGE_BASE, revengeCase } from '../../data/cases';
 import { authority } from '../../core/run';
@@ -14,7 +11,7 @@ import { progress } from '../../state/progress';
 import { Button } from '../components/Button';
 import { CasePhoto } from '../components/CasePhoto';
 import { Screen } from '../components/Screen';
-import { go, reset, route } from '../router';
+import { go, route } from '../router';
 
 export function Briefing() {
   const caseId = (route.value.params?.caseId as number | undefined) ?? 1;
@@ -26,11 +23,6 @@ export function Briefing() {
     ? (TRAITS[info.hint.layer] as Record<string, TraitDef>)[info.hint.trait]
     : null;
 
-  const training = info.id === TRAINING_CASE.id;
-  const skip = () => {
-    updateProgress((p) => (p.tutorialDone = true));
-    reset('office');
-  };
   const enter = () => {
     // A fresh attempt starts from a clean night: nothing of the last house, purge or morning stays.
     clearNight();
@@ -41,20 +33,11 @@ export function Briefing() {
 
   return (
     <Screen
-      title={`ДЕЛО ${caseLabel(info.id)}`}
+      title={info.id === 0 ? 'ПРОБНОЕ ДЕЛО' : `ДЕЛО ${caseLabel(info.id)}`}
       canGoBack
       backLabel="В ОФИС"
       desk="folder"
-      footer={
-        training && needsTutorial(progress.value) ? (
-          <>
-            <Button variant="ghost" onClick={skip}>ПРОПУСТИТЬ ОБУЧЕНИЕ</Button>
-            <Button variant="danger" onClick={enter}>НАЧАТЬ ОБУЧЕНИЕ ▶</Button>
-          </>
-        ) : (
-          <Button variant="danger" wide onClick={enter}>ПОГРУЗИТЬСЯ ▶</Button>
-        )
-      }
+      footer={<Button variant="danger" wide onClick={enter}>ПОГРУЗИТЬСЯ ▶</Button>}
     >
       <div class="briefing">
         <CasePhoto info={info} large />

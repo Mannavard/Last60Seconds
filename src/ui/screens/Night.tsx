@@ -2,7 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { LAYER_NAMES } from '../../data/traits';
 import {
   bubble, uvRoom, beginNight, choose, nightMemories, chosen, endHide, night, nightOf, notice, pauseNight, phase, phaseTotal, purge,
-  resumeNight, searching, startHide, startSearch, timeLeft, useUv, uvCharges,
+  canSearch, resumeNight, searching, startHide, startSearch, timeLeft, useUv, uvCharges,
 } from '../../state/night';
 import { finished, flash, ghost, log, nightClues, nightSeen, playPurge, resetPurge, speed, toggleSpeed } from '../../state/purgePlayer';
 import { run } from '../../state/run';
@@ -94,7 +94,7 @@ export function Night() {
   let hint: preact.ComponentChildren = null;
   if (notice.value) hint = notice.value;
   else if (ph === 'recon') hint = chosenSpot
-    ? <>У <b>№{chosenSpot.index + 1} «{chosenSpot.template.name}»</b>. Обыскать — пока тихо.</>
+    ? <>У <b>№{chosenSpot.index + 1} «{chosenSpot.template.name}»</b>.{r.tutorial && r.cs.night === 1 ? ' Пока тихо.' : ' Обыскать — пока тихо.'}</>
     : <>Пока тихо. Тап по укрытию — подойти к нему, осмотреть дом.</>;
   else if (ph === 'door') hint = chosenSpot
     ? <>Прячешься: <b>№{chosenSpot.index + 1} «{chosenSpot.template.name}»</b>. Слушай дверь — можно перейти.</>
@@ -106,20 +106,30 @@ export function Night() {
     </div>
   );
   const journal = <Button small disabled={ph === 'purge'} onClick={() => go('dossier', { fromNight: true })}>{desk ? 'ЖУРНАЛ [J]' : 'ЖУРНАЛ'}</Button>;
+  // The very first night of the lesson is only about listening and hiding: no lamp, no searching yet.
+  const lessonOne = Boolean(r.tutorial && r.cs.night === 1);
   const actions = (
     <div class="night__actions">
-      <Button small disabled={uvCharges.value <= 0} onClick={useUv}>
-        УФ ×{uvCharges.value}
-      </Button>
-      <Button
-        small
-        disabled={chosen.value === null || searching.value !== null || n.foundEvidence || n.searched.includes(chosen.value)}
-        onClick={startSearch}
-      >
-        {searching.value ? 'ИЩУ…' : chosen.value !== null ? `ОБЫСКАТЬ №${chosen.value + 1}` : 'ОБЫСКАТЬ'}
-      </Button>
-      {ph === 'recon' && <Button variant="danger" onClick={startHide}>ДАЛЬШЕ ▶</Button>}
-      {ph === 'door' && <Button variant="danger" disabled={chosen.value === null} onClick={endHide}>Я ГОТОВ ▶</Button>}
+      {!lessonOne && (
+        <div class="night__groups">
+          <div class="night__group night__group--items">
+            <span class="night__gtitle">ПРЕДМЕТЫ</span>
+            <div class="night__row">
+              <Button small disabled={uvCharges.value <= 0} onClick={useUv}>УФ ×{uvCharges.value}</Button>
+            </div>
+          </div>
+          <div class="night__group night__group--acts">
+            <span class="night__gtitle">ДЕЙСТВИЯ</span>
+            <div class="night__row">
+              <Button small disabled={!canSearch()} onClick={startSearch}>
+                {searching.value ? 'ИЩУ…' : chosen.value !== null ? `ОБЫСКАТЬ №${chosen.value + 1}` : 'ОБЫСКАТЬ'}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+      {ph === 'recon' && <Button variant="go" onClick={startHide}>ДАЛЬШЕ ▶</Button>}
+      {ph === 'door' && <Button variant="go" disabled={chosen.value === null} onClick={endHide}>Я ГОТОВ ▶</Button>}
     </div>
   );
   const hintLine = <p class={`night__hint${notice.value ? ' night__hint--notice' : ''}`} aria-live="polite">{hint}</p>;
@@ -132,12 +142,14 @@ export function Night() {
       <div class={`night night--desk${hot ? ' night--hot' : ''}${ph === 'purge' && ghost.value ? ' night--ghost' : ''}`}>
         <Flash />
         <aside class="night-side">
-          <header class="night-side__head">
-            <span class="hud__night">НОЧЬ {r.cs.night}/{r.cs.maxNights}</span>
-            <span class="night-side__phase">{ph === 'purge' ? (finished.value ? 'УТРО' : ghost.value ? 'ПРИЗРАК' : 'ОН ВНУТРИ') : PHASE_LABEL[ph]}</span>
-            <span class="night-side__secs">{ph === 'purge' ? '' : Math.ceil(timeLeft.value)}</span>
-          </header>
-          {timer}
+          <div class="night-side__clock">
+            <header class="night-side__head">
+              <span class="hud__night">НОЧЬ {r.cs.night}/{r.cs.maxNights}</span>
+              <span class="night-side__phase">{ph === 'purge' ? (finished.value ? 'УТРО' : ghost.value ? 'ПРИЗРАК' : 'ОН ВНУТРИ') : PHASE_LABEL[ph]}</span>
+              <span class="night-side__secs">{ph === 'purge' ? '' : Math.ceil(timeLeft.value)}</span>
+            </header>
+            {timer}
+          </div>
           {ph !== 'purge' && (
             <section class="night-side__block">
               {hintLine}

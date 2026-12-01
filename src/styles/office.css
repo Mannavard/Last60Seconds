@@ -92,6 +92,8 @@
 .hub-status__stats { display: flex; gap: 14px; align-items: center; font-family: var(--font-head); font-size: 10px; white-space: nowrap; }
 .hub-status__shards { color: var(--violet); }
 .hub-status__hint { font-size: 14px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hub-status__learn { background: none; border: 1px solid var(--dim); color: var(--dim); font-family: var(--font-text); font-size: 12px; letter-spacing: 1px; padding: 2px 8px; cursor: pointer; }
+.hub-status__learn:hover { color: #fff; border-color: #fff; }
 .stars-inline { color: var(--red); font-family: var(--font-text); font-size: 18px; letter-spacing: 2px; }
 
 .hub-drawer {

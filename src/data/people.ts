@@ -27,7 +27,7 @@ const mem = (p: Progress) => memoriesUnlocked(p);
 export const PEOPLE: readonly Person[] = [
   {
     id: 'chief',
-    name: 'Полковник Рябов',
+    name: 'Полковник Харрис',
     role: 'начальник Отдела 60',
     idle: 'Работай. Город сам себя не спасёт.',
     lines: [
@@ -44,7 +44,7 @@ export const PEOPLE: readonly Person[] = [
   },
   {
     id: 'forensic',
-    name: 'Лиза Корн',
+    name: 'Эмма Корн',
     role: 'судмедэксперт',
     idle: 'Трупы не врут. Живые — постоянно.',
     lines: [
@@ -78,7 +78,7 @@ export const PEOPLE: readonly Person[] = [
   },
   {
     id: 'archivist',
-    name: 'Семёныч',
+    name: 'Старый Арчи',
     role: 'архивариус',
     idle: 'Бумага всё стерпит. Особенно в подвале.',
     lines: [

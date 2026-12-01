@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { useDesktop } from '../useDesktop';
-import { coach, tourNext } from '../../state/tutorial';
+import { coach, replayTour, tourNext } from '../../state/tutorial';
 import officeArt from '../../assets/office.webp';
 import officeArtSmall from '../../assets/office-sm.webp';
 import { beginService, MAX_STARS } from '../../core/progress';
@@ -35,6 +35,7 @@ function Status() {
       <span class="stars-inline" title="Репутация">{'★'.repeat(p.stars)}{'☆'.repeat(MAX_STARS - p.stars)}</span>
       <span title="Бюджет">${p.budget}</span>
       <span title="Осколки памяти" class="hub-status__shards">◆ {p.shards}</span>
+      <button type="button" class="hub-status__learn" onClick={replayTour} title="Доктор Вельц снова покажет офис">? ОБУЧЕНИЕ</button>
     </span>
   );
 }
@@ -67,7 +68,7 @@ export function Office() {
   useEffect(() => {
     const id = window.setTimeout(tourNext, 400);
     return () => window.clearTimeout(id);
-  }, [coach.value, progress.value.tourPending]);
+  }, [coach.value, progress.value.tourPending, progress.value.welcomed]);
   const initial = (route.value.params?.panel as HubPanel | undefined) ?? null;
   return desk ? <DeskOffice initial={initial} /> : <PhoneOffice initial={initial} />;
 }

@@ -5,6 +5,7 @@ import { progress } from './progress';
 import { route } from '../ui/router';
 import { night, pauseNight, resumeNight } from './night';
 import { updateProgress } from './progress';
+import { needsTutorial } from '../core/progress';
 import { run } from './run';
 
 /** The tutorial tip on screen (id in COACH), or null. */
@@ -17,14 +18,14 @@ export const safeHint = computed<number[]>(() => {
   return r?.tutorial && r.cs.night === 1 ? safeHintRaw.value : [];
 });
 
-const isTour = (id: string) => (TOUR as readonly string[]).includes(id);
+const isTour = (id: string) => id === 'o-hello' || (TOUR as readonly string[]).includes(id);
 
 /** Show a tip if it belongs to what's going on (the training case, or the office tour), nothing else is open and it wasn't shown yet. */
 export function coachTry(id: string): boolean {
   if (coach.value) return false;
   if (isTour(id)) {
     const p = progress.value;
-    if (!p.tourPending || p.coachSeen.includes(id)) return false;
+    if (id === 'o-hello' ? p.welcomed : !p.tourPending || p.coachSeen.includes(id)) return false;
     coach.value = id;
     return true;
   }
@@ -59,13 +60,46 @@ export function initCoach(): void {
   });
 }
 
-/** The next office-tour tip, if the tour is on. */
+/** The next office-tour tip, if the tour is on; for a brand-new player, the welcome offer first. */
 export function tourNext(): void {
   const p = progress.value;
-  if (!p.tourPending || coach.value) return;
+  if (coach.value) return;
+  if (!p.welcomed && needsTutorial(p)) {
+    if (p.introSeen) coachTry('o-hello');
+    return;
+  }
+  if (!p.tourPending) return;
   const next = TOUR.find((id) => !p.coachSeen.includes(id));
   if (next) coachTry(next);
   else updateProgress((x) => (x.tourPending = false));
+}
+
+/** The welcome offer: show the office and the trial case, or skip it all (the office button brings the tour back). */
+export function answerWelcome(accept: boolean): void {
+  coach.value = null;
+  updateProgress((p) => {
+    p.welcomed = true;
+    if (accept) startTour(p);
+    else {
+      p.tutorialDone = true;
+      p.tourPending = false;
+    }
+  });
+}
+
+/** Start the office tour from the top (also from the office's "Обучение" button). */
+export function startTour(p: { tourPending: boolean; coachSeen: string[] }): void {
+  p.tourPending = true;
+  p.coachSeen = p.coachSeen.filter((id) => !(TOUR as readonly string[]).includes(id));
+}
+
+/** Replay the tour from the office. */
+export function replayTour(): void {
+  coach.value = null;
+  updateProgress((p) => {
+    p.welcomed = true;
+    startTour(p);
+  });
 }
 
 /** Turn the tutorial off for good (this case keeps its normal rules from now on). */

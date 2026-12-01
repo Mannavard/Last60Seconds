@@ -67,7 +67,7 @@ export function Verdict() {
         </div>
         {right && v.reward > 0 && <p class="verdict__unlock">Подъёмные от Отдела: ${v.reward}</p>}
         <Debrief r={r} />
-        <p class="dim">Учебное дело можно пройти ещё раз — оно всегда лежит первым на столе.</p>
+        <p class="dim">Пробное дело можно пройти ещё раз — оно всегда лежит в списке дел.</p>
       </Screen>
     );
   }
@@ -191,7 +191,7 @@ function Aftermath({ v }: { v: VerdictResult }) {
       {sv.end === 'completed' && (
         <div class="panel verdict__ending">
           <h2>СРОК СЛУЖБЫ ВЫШЕЛ</h2>
-          <p>{BALANCE.service.cases} дел за плечами. Полковник Рябов жмёт руку: «Отдохни. Город подождёт».</p>
+          <p>{BALANCE.service.cases} дел за плечами. Полковник Харрис жмёт руку: «Отдохни. Город подождёт».</p>
           <p class="dim">+{sv.shards} оск. памяти. Звёзды, паника и упущенные — с чистого листа; бюджет остаётся.</p>
         </div>
       )}

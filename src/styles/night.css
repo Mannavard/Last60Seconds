@@ -113,7 +113,13 @@
 .spot .chip { font-size: 11px; line-height: 15px; padding: 0 3px; }
 .spot__flag { position: absolute; top: 2px; right: 4px; color: var(--warn); font-size: 13px; }
 
-.night__actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.night__actions { display: flex; flex-direction: column; gap: 10px; align-items: stretch; width: 100%; }
+.night__groups { display: flex; gap: 14px; flex-wrap: wrap; }
+.night__group { display: flex; flex-direction: column; gap: 4px; }
+.night__gtitle { font-family: var(--font-head); font-size: 8px; letter-spacing: 1px; color: var(--dim, #8a8aa6); }
+.night__row { display: flex; gap: 8px; flex-wrap: wrap; }
+/* "Search" duplicated on the map, next to the spot you stand at. */
+.pin-act { position: absolute; z-index: 6; transform: translate(-50%, 0); white-space: nowrap; }
 
 /* Purge animation */
 .map__trail, .map__dark { position: absolute; inset: 0; pointer-events: none; }
@@ -205,7 +211,9 @@
   padding: 16px 18px 16px 16px;
   background: var(--bg);
 }
-.night-side { display: flex; flex-direction: column; gap: 12px; min-height: 0; overflow-y: auto; padding-right: 4px; }
+/* The padding (cancelled by the margin) keeps outlines of highlighted things from being cut by the scroll box. */
+.night-side { display: flex; flex-direction: column; gap: 12px; min-height: 0; overflow-y: auto; padding: 10px 12px 10px 10px; margin: -10px -8px -10px -10px; }
+.night-side__clock { display: flex; flex-direction: column; gap: 12px; }
 .night-side__head { display: flex; align-items: baseline; gap: 12px; font-family: var(--font-head); }
 .night-side__head .hud__night { font-size: 10px; color: var(--dim); }
 .night-side__phase { font-size: 14px; color: var(--cyan); }
@@ -231,8 +239,8 @@
 .night--desk .map { width: min(100%, calc((100vh - 32px) * var(--ratio))); max-height: calc(100vh - 32px); }
 .night-side > * { flex-shrink: 0; }
 .night-side__spots .spots { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
-.night-side__spots .spot { flex-direction: column; align-items: flex-start; gap: 2px; padding: 5px 6px 5px 26px; position: relative; }
-.night-side__spots .spot__num { position: absolute; left: 6px; top: 6px; font-size: 11px; }
+.night-side__spots .spot { flex-direction: column; align-items: flex-start; gap: 2px; padding: 5px 6px 5px 34px; position: relative; }
+.night-side__spots .spot__num { position: absolute; left: 4px; top: 6px; width: 26px; font-size: 11px; }
 .night-side__spots .spot__img { display: none; }
 .night-side__spots .spot__name { font-size: 13px; white-space: normal; line-height: 1.2; }
 .night-side__spots .chips { gap: 2px; }

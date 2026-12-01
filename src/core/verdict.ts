@@ -176,11 +176,10 @@ function checkGoals(p: Progress, run: Run, solved: boolean, ending: boolean, mem
   return met;
 }
 
-/** The training case: a lesson, not a case. A small budget to start with, then the office tour. */
+/** The training case: a lesson, not a case. A small budget to start with the first time. */
 function settleTraining(p: Progress, run: Run, suspect: number | null): Verdict {
   const first = !p.tutorialDone;
   p.tutorialDone = true;
-  p.tourPending = first;
   if (suspect !== null && isKiller(run.cs, suspect)) {
     const reward = first ? 500 : 0;
     p.budget += reward;

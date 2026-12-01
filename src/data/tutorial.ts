@@ -21,6 +21,8 @@ export interface CoachStep {
   target?: string;
   /** Doesn't stop anything: a note that stays until tapped (used while he walks the house). */
   passive?: boolean;
+  /** Own buttons instead of "Понятно": the welcome offer at a new game, the offer of the trial case after the tour. */
+  choice?: 'welcome' | 'trial';
 }
 
 export const TUTORIAL_TIME = 2;
@@ -42,8 +44,8 @@ export const COACH: Record<string, CoachStep> = {
   /* ---------- Night 1: listen, look, hide ---------- */
   'n1-intro': {
     id: 'n1-intro',
-    text: 'Дышите ровно. Это не ваша память — чужая: дом жертвы за минуту до того, как он пришёл. Дело старое, закрытое, здесь уже никто не умрёт. Пока я говорю, время стоит — видите часы?',
-    target: '.hud__timer',
+    text: 'Дышите ровно. Это не ваша память — чужая: дом жертвы за минуту до того, как он пришёл. Дело старое, закрытое, здесь уже никто не умрёт. Но время в памяти ограничено: вот номер ночи, стадия — сейчас «Разведка» — и обратный отсчёт. Он закончится, и стадия сменится, как бы вы ни готовились. Пока я говорю, часы стоят.',
+    target: '.night-side__clock, .hud',
   },
   'n1-tags': {
     id: 'n1-tags',
@@ -59,7 +61,7 @@ export const COACH: Record<string, CoachStep> = {
   'n1-next': {
     id: 'n1-next',
     text: 'Пройдитесь по дому: коснитесь укрытия — и вы рядом с ним. Когда налюбуетесь, нажмите «Дальше». Он уже на лестнице.',
-    target: '.night__actions .btn--danger',
+    target: '.night__actions .btn--go',
   },
   'n1-rumor': {
     id: 'n1-rumor',
@@ -109,7 +111,7 @@ export const COACH: Record<string, CoachStep> = {
   'n2-uv': {
     id: 'n2-uv',
     text: 'Пока тихо — он ещё не пришёл. Жертва что-то прятала в этом доме, бумаги, которые могут оправдать кого-то из двоих. Включите лампу: там, где касались её руки, проступят следы.',
-    target: '.night__actions .btn:first-child',
+    target: '.night__group--items .btn',
   },
   'n2-search': {
     id: 'n2-search',
@@ -136,13 +138,14 @@ export const COACH: Record<string, CoachStep> = {
   },
 
   /* ---------- The office tour, right after the training ---------- */
-  'o-welcome': {
-    id: 'o-welcome',
-    text: 'Вы вернулись. Это Отдел 60 — отсюда начинается каждое дело. Покажу, что где.',
+  'o-hello': {
+    id: 'o-hello',
+    text: 'Добро пожаловать в Отдел 60. Я доктор Вельц. Вы будете входить в чужую память, прятаться от убийцы и по его повадкам вычислять, кто он. Показать, как всё устроено? Это недолго.',
+    choice: 'welcome',
   },
   'o-desk': {
     id: 'o-desk',
-    text: 'На столе — дела. Сюжетные открываются по одному; потом появятся подражатели и дело дня.',
+    text: 'Это офис — отсюда начинается каждое дело. На столе — дела. Сюжетные открываются по одному; потом появятся подражатели и дело дня.',
     target: office('desk', 'cases'),
   },
   'o-gear': {
@@ -165,12 +168,13 @@ export const COACH: Record<string, CoachStep> = {
     text: 'Листок на стене — дело всей жизни: цели, за которые платят осколками. А радио — это звук, музыка и настройки.',
     target: office('goals', 'more'),
   },
-  'o-done': {
-    id: 'o-done',
-    text: 'Первое настоящее дело — «Плотник» — уже на столе. Удачи. Я буду ждать вас с отчётом.',
+  'o-trial': {
+    id: 'o-trial',
+    text: 'Вот и весь офис. Теперь попробуем на деле: пробное дело — старая закрытая запись, где ошибиться нельзя. Я буду рядом. Идём?',
     target: office('desk', 'cases'),
+    choice: 'trial',
   },
 };
 
-/** Office tour, in order. */
-export const TOUR = ['o-welcome', 'o-desk', 'o-gear', 'o-cabinet', 'o-people', 'o-goals', 'o-done'] as const;
+/** Office tour, in order (it opens with the welcome offer 'o-hello', which isn't part of it). */
+export const TOUR = ['o-desk', 'o-gear', 'o-cabinet', 'o-people', 'o-goals', 'o-trial'] as const;

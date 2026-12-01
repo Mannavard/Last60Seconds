@@ -5,10 +5,7 @@ import { updateProgress } from '../../state/progress';
 import { Button } from '../components/Button';
 import { Typewriter } from '../components/Typewriter';
 import { Rain } from '../components/Rain';
-import { go, reset } from '../router';
-import { needsTutorial } from '../../core/progress';
-import { TRAINING_CASE } from '../../data/cases';
-import { progress } from '../../state/progress';
+import { reset } from '../router';
 
 /** Story slides over zoomed crops of the key art. Tap: finish the line, tap again: next slide. */
 export function Intro() {
@@ -22,9 +19,8 @@ export function Intro() {
     updateProgress((p) => {
       p.introSeen = true;
     });
+    // The office greets a new player and offers the training (see tourNext).
     reset('office');
-    // New players go straight into the training case (they can skip it there).
-    if (needsTutorial(progress.value)) go('briefing', { caseId: TRAINING_CASE.id });
   };
 
   const advance = () => {

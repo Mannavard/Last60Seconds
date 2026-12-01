@@ -3,7 +3,8 @@ import { ROOM_NAMES } from '../../data/rooms';
 import { renderHouse } from '../../render/mapRenderer';
 import { safeHint } from '../../state/tutorial';
 import { spriteUrl } from '../../render/sprites';
-import { bubble, choose, chosen, hovered, limitedViewRooms, night, phase, purge, searchTick, searching, timeLeft, uvRoom } from '../../state/night';
+import { run } from '../../state/run';
+import { bubble, canSearch, choose, chosen, startSearch, hovered, limitedViewRooms, night, phase, purge, searchTick, searching, timeLeft, uvRoom } from '../../state/night';
 import { blackout, finished, ghost, hunter, hunterMark, sniffing, speed, struck, targeting, trail } from '../../state/purgePlayer';
 
 const pct = (v: number, of: number) => `${(v / of) * 100}%`;
@@ -145,6 +146,23 @@ export function HouseMap() {
             </button>
           );
         })}
+
+        {pickable && chosen.value !== null && !(run.value?.tutorial && run.value.cs.night === 1) && (() => {
+          const s = n.spots[chosen.value!];
+          if (!s) return null;
+          const below = s.y + s.h + 2.2 < house.h;
+          return (
+            <button
+              type="button"
+              class="btn btn--small pin-act"
+              style={{ left: pct(s.x + s.w / 2, house.w), top: below ? pct(s.y + s.h + 0.3, house.h) : pct(Math.max(0, s.y - 2.2), house.h) }}
+              disabled={!canSearch()}
+              onClick={startSearch}
+            >
+              {searching.value ? 'ИЩУ…' : `ОБЫСКАТЬ №${s.index + 1}`}
+            </button>
+          );
+        })()}
 
         {inPurge && h && hunterSeen && (
           <div

@@ -316,3 +316,10 @@ export function clearNight(): void {
   purge.value = null;
   nightOf.value = '';
 }
+
+/** Whether "search" works right now (shared by the panel button and the one on the map). */
+export function canSearch(): boolean {
+  const n = night.value;
+  const c = chosen.value;
+  return Boolean(n) && c !== null && searching.value === null && !n!.foundEvidence && !n!.searched.includes(c);
+}

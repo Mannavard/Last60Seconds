@@ -20,7 +20,9 @@ export interface Progress {
   introSeen: boolean;
   /** The training case was played (or skipped). */
   tutorialDone: boolean;
-  /** Right after the training: Dr. Welz shows the office around. */
+  /** The welcome offer at the start of a new game was answered (tour or skip). */
+  welcomed: boolean;
+  /** Dr. Welz is showing the office around (then offers the trial case). */
   tourPending: boolean;
   /** Office-tour tips already shown. */
   coachSeen: string[];
@@ -107,7 +109,7 @@ function startStock(): Record<GadgetId, number> {
 
 export function defaultProgress(): Progress {
   return {
-    version: 1, unlockedCase: 1, solvedCases: [], stars: MAX_STARS, budget: 0, seenTraits: [], introSeen: false, tutorialDone: false, tourPending: false, coachSeen: [],
+    version: 1, unlockedCase: 1, solvedCases: [], stars: MAX_STARS, budget: 0, seenTraits: [], introSeen: false, tutorialDone: false, welcomed: false, tourPending: false, coachSeen: [],
     stock: startStock(), loadout: ['uv'], perks: [], perkOffer: [], copycats: 0, pact: [], trophies: [], trophy: null, goals: [], daily: {}, difficulty: 'normal',
     shards: 0, shardsTotal: 0, endingSeen: false, cabinet: {}, flags: [], heard: {}, closed: 0, talkedAt: {},
     panic: 0, fugitives: [], service: newService(1, 0),

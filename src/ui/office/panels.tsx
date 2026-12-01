@@ -28,7 +28,7 @@ export function CasesPanel() {
   const today = dailyId();
   const best = p.daily[today];
   const extra: { info: CaseInfo; label: string }[] = [];
-  extra.push({ info: TRAINING_CASE, label: p.tutorialDone ? 'УЧЕБНОЕ · пройти ещё раз' : 'УЧЕБНОЕ · начни с него' });
+  extra.push({ info: TRAINING_CASE, label: p.tutorialDone ? 'ПРОБНОЕ · тренировка, можно ещё раз' : 'ПРОБНОЕ · тренировка' });
   // Killers you let go come back: their cases go on top of the pile.
   for (const f of dueFugitives(p)) extra.unshift({ info: revengeCase(f.n, f.title), label: `ВЕРНУЛСЯ · награда ×${BALANCE.revenge.reward}` });
   if (storyDone && allMemories(p)) extra.push({ info: FINAL_CASE, label: p.endingSeen ? 'ЗЕРКАЛО · закрыто' : 'ПОСЛЕДНЕЕ ДЕЛО' });
