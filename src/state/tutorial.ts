@@ -1,4 +1,4 @@
-import { effect, signal } from '@preact/signals';
+import { computed, effect, signal } from '@preact/signals';
 import { planPurge } from '../core/killer';
 import { COACH, TOUR } from '../data/tutorial';
 import { progress } from './progress';
@@ -10,7 +10,12 @@ import { run } from './run';
 /** The tutorial tip on screen (id in COACH), or null. */
 export const coach = signal<string | null>(null);
 /** Night 1 of the tutorial: two spots he won't check, lit up for the hide phase. */
-export const safeHint = signal<number[]>([]);
+const safeHintRaw = signal<number[]>([]);
+/** What the screens may light up: only in the tutorial case, night 1 — never in a real case, whatever was computed before. */
+export const safeHint = computed<number[]>(() => {
+  const r = run.value;
+  return r?.tutorial && r.cs.night === 1 ? safeHintRaw.value : [];
+});
 
 const isTour = (id: string) => (TOUR as readonly string[]).includes(id);
 
@@ -67,7 +72,7 @@ export function tourNext(): void {
 export function skipTutorial(): void {
   const r = run.value;
   coach.value = null;
-  safeHint.value = [];
+  safeHintRaw.value = [];
   if (r) run.value = { ...r, tutorial: false };
   updateProgress((p) => {
     p.tutorialDone = true;
@@ -80,7 +85,10 @@ export function skipTutorial(): void {
 export function computeSafeHint(): void {
   const n = night.value;
   const r = run.value;
-  if (!n || !r) return;
+  if (!n || !r?.tutorial) {
+    safeHintRaw.value = [];
+    return;
+  }
   const plan = planPurge(n.spots, r.cs.killer, { clearCount: n.clearCount, house: n.house });
-  safeHint.value = [...plan.ranking].reverse().map((x) => x.index).filter((i) => !plan.targets.includes(i)).slice(0, 2);
+  safeHintRaw.value = [...plan.ranking].reverse().map((x) => x.index).filter((i) => !plan.targets.includes(i)).slice(0, 2);
 }
