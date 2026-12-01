@@ -25,6 +25,25 @@ export const BALANCE = {
   suspectCount: 8,
   /** Evidence against people (Part 30): facts per bundle of papers, facts proving the killer, true-but-useless facts. */
   evidence: { factsPerCard: 3, killerFacts: 2, redHerrings: 2 },
+  /** The day between nights (Part 31): archive price grows with the city's panic. */
+  day: { archivePrice: 150, archivePerPanic: 50, warrantPrice: 400, gossipChance: 0.5 },
+  /** How much each day action alarms him (Part 32): asking/searching him vs. someone else. */
+  noise: { askHim: 30, askOther: 10, searchHim: 50, searchOther: 15 },
+  /** Alertness thresholds: each one crossed makes him react (by his habit); at `flee` he leaves. */
+  alert: { thresholds: [40, 70] as const, flee: 100, perPanic: 10, revenge: 20 },
+  /** Trust = stars = authority (Part 33): day actions, warrants per case, nights. Index = stars. */
+  authority: [
+    { actions: 0, warrants: 0, nights: 0, buyWarrant: false },
+    { actions: 1, warrants: 0, nights: 4, buyWarrant: false },
+    { actions: 2, warrants: 0, nights: 5, buyWarrant: true },
+    { actions: 3, warrants: 1, nights: 5, buyWarrant: true },
+  ] as const,
+  /** City panic 0..max: +1 per failure, -1 per proven arrest, -2 for a caught returning killer. */
+  panic: { max: 5, muteFrom: 3 },
+  /** A killer who got away returns this many closed cases later, nastier. */
+  revenge: { dueMin: 1, dueMax: 2, reward: 1.5, extraChecks: 1 },
+  /** A service (Part 34): cases in one run; finishing it pays shards. */
+  service: { cases: 6, completeShards: 3 },
   /** Arrest reward by how many of his traits the evidence proves: 0, 1, 2+. */
   proofReward: [0.3, 0.7, 1] as const,
   rumorsPerNight: 2,

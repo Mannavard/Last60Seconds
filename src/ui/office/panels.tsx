@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'preact/hooks';
 import {
-  allMemories, buyGadget, carryTrophy, gadgetPrice, markHeard, MAX_STARS, memoriesUnlocked, openSlot, switchSlot, toggleLoadout, togglePact,
+  allMemories, dueFugitives, buyGadget, carryTrophy, gadgetPrice, markHeard, MAX_STARS, memoriesUnlocked, openSlot, switchSlot, toggleLoadout, togglePact,
 } from '../../core/progress';
 import { CABINET } from '../../data/cabinet';
-import { CASES, FINAL_CASE, TRAINING_CASE, copycatCase, dailyCase, dailyId, type CaseInfo } from '../../data/cases';
+import { CASES, FINAL_CASE, TRAINING_CASE, copycatCase, dailyCase, dailyId, revengeCase, type CaseInfo } from '../../data/cases';
+import { BALANCE } from '../../data/balance';
+import { authority } from '../../core/run';
 import { PORTRAITS } from '../../data/hub';
 import { MEMORIES } from '../../data/memories';
 import { GOALS, PACT, PACT_REWARD, TROPHIES, type PactId } from '../../data/meta';
@@ -26,12 +28,15 @@ export function CasesPanel() {
   const best = p.daily[today];
   const extra: { info: CaseInfo; label: string }[] = [];
   extra.push({ info: TRAINING_CASE, label: p.tutorialDone ? 'УЧЕБНОЕ · пройти ещё раз' : 'УЧЕБНОЕ · начни с него' });
+  // Killers you let go come back: their cases go on top of the pile.
+  for (const f of dueFugitives(p)) extra.unshift({ info: revengeCase(f.n, f.title), label: `ВЕРНУЛСЯ · награда ×${BALANCE.revenge.reward}` });
   if (storyDone && allMemories(p)) extra.push({ info: FINAL_CASE, label: p.endingSeen ? 'ЗЕРКАЛО · закрыто' : 'ПОСЛЕДНЕЕ ДЕЛО' });
   if (storyDone) extra.push({ info: copycatCase(p.copycats + 1), label: `ПОДРАЖАТЕЛЬ · пакт: ${p.pact.length}` });
   if (p.solvedCases.length > 0) extra.push({ info: dailyCase(today), label: best ? `ДЕЛО ДНЯ · лучший итог: ${best} ноч.` : 'ДЕЛО ДНЯ · общее для всех' });
 
   return (
     <div class="hub-panel__body">
+      <ServiceStatus />
       <p class="dim">Раскрой дело, чтобы открыть следующее.</p>
       {storyDone && (
         <div class="threat">
@@ -78,6 +83,26 @@ export function CasesPanel() {
           );
         })}
       </div>
+    </div>
+  );
+}
+
+/** The current service: trust, what it lets you do, the city's panic, who is still out there. */
+function ServiceStatus() {
+  const p = progress.value;
+  const a = authority(p.stars);
+  const waiting = p.fugitives.filter((f) => f.dueIn > 0).length;
+  return (
+    <div class="service panel">
+      <p>
+        <b>СЛУЖБА №{p.service.number}</b> · дело {p.service.cases + 1} из {BALANCE.service.cases} ·{' '}
+        <span class="stars-inline">{'★'.repeat(p.stars)}{'☆'.repeat(MAX_STARS - p.stars)}</span>
+      </p>
+      <p class="dim">
+        Полномочия: {a.actions} действ. днём, {a.nights} ночей, {a.warrants ? `${a.warrants} ордер на дело` : a.buyWarrant ? `ордер за $${BALANCE.day.warrantPrice}` : 'ордеров не дают'}.
+        {' '}Паника: <span class="panic">{'▮'.repeat(p.panic)}{'▯'.repeat(BALANCE.panic.max - p.panic)}</span>
+        {waiting ? ` · упущенных на свободе: ${waiting}` : ''}
+      </p>
     </div>
   );
 }
@@ -210,7 +235,7 @@ export function SettingsPanel() {
       </Button>
       <h3>РЕПУТАЦИЯ</h3>
       <p class="dim">
-        <span class="stars-inline">{'★'.repeat(p.stars)}{'☆'.repeat(MAX_STARS - p.stars)}</span> Ошибся с арестом или упустил убийцу — минус звезда. Раскрыл дело и ни разу не погиб в трансе — звезда возвращается.
+        <span class="stars-inline">{'★'.repeat(p.stars)}{'☆'.repeat(MAX_STARS - p.stars)}</span> Звёзды — доверие Отдела и твои полномочия: действия днём, ордера, число ночей. Ошибся с арестом или упустил убийцу — минус звезда, паника в городе растёт, а он вернётся. Раскрыл с уликами и ни разу не погиб в трансе — звезда возвращается. Без звёзд — отстранение и новая служба.
       </p>
       <h3>ВЫХОД</h3>
       <Button variant="ghost" onClick={() => reset('menu')}>ВЫЙТИ В ГЛАВНОЕ МЕНЮ</Button>

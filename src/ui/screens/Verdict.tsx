@@ -1,14 +1,15 @@
 import { useEffect } from 'preact/hooks';
 import { sfx } from '../../audio/sfx';
 import { memoryMotif } from '../../audio/music';
-import { MAX_STARS } from '../../core/progress';
+import { beginService, MAX_STARS } from '../../core/progress';
+import { BALANCE } from '../../data/balance';
 import type { Verdict as VerdictResult } from '../../core/verdict';
 import { CASES, caseById, isStoryCase, TRAINING_CASE } from '../../data/cases';
 import { Portrait } from '../office/panels';
 import { LAYERS, LAYER_NAMES, TRAITS, type TraitDef } from '../../data/traits';
 import type { Run } from '../../core/run';
 import { pickedTrait } from '../../core/caseGen';
-import { progress, resetProgress, updateProgress } from '../../state/progress';
+import { progress, updateProgress } from '../../state/progress';
 import { takePerk } from '../../core/progress';
 import { PERKS } from '../../data/office';
 import { endRun, run } from '../../state/run';
@@ -39,6 +40,8 @@ export function Verdict() {
   const starLine = '★'.repeat(stars) + '☆'.repeat(MAX_STARS - stars);
   const toCases = () => {
     endRun();
+    // A service that just ended: the next one starts when you walk back into the office.
+    updateProgress(beginService);
     reset('office');
   };
 
@@ -100,6 +103,7 @@ export function Verdict() {
         )}
         <Memories list={v.memories} />
         {v.flawless && v.proof > 0 && <p class="verdict__unlock">Ни одной смерти в трансе — репутация растёт: {starLine}</p>}
+        <Aftermath v={v} />
         <Debrief r={r} />
         {progress.value.perkOffer.length > 0 && (
           <>
@@ -133,7 +137,7 @@ export function Verdict() {
       desk="paper"
       footer={
         v.gameOver ? (
-          <Button variant="danger" onClick={() => { endRun(); resetProgress(); reset('menu'); }}>НАЧАТЬ ЗАНОВО</Button>
+          <Button variant="danger" onClick={toCases}>НОВАЯ СЛУЖБА ▶</Button>
         ) : (
           <Button onClick={toCases}>В ОФИС ▶</Button>
         )
@@ -151,15 +155,43 @@ export function Verdict() {
         </p>
         <p>Бюджет отдела урезан на ${v.penalty}. Репутация детектива: <span class="paper__stars">{starLine}</span></p>
       </article>
+      <Aftermath v={v} />
       <Debrief r={r} />
       <Memories list={v.memories} />
-      {v.gameOver && (
+    </Screen>
+  );
+}
+
+/** What the case left in the city and in your service. */
+function Aftermath({ v }: { v: VerdictResult }) {
+  const sv = v.service;
+  if (!sv) return null;
+  const panic = v.panic ?? 0;
+  return (
+    <>
+      <div class="panel aftermath">
+        <p>
+          Паника в городе: <span class="panic">{'▮'.repeat(panic)}{'▯'.repeat(BALANCE.panic.max - panic)}</span>
+          {panic >= BALANCE.panic.muteFrom ? ' — свидетели молчат, убийцы пугливы.' : ''}
+        </p>
+        {v.fugitive && <p>Он ещё вернётся — через одно-два дела. Твои записи о нём сохранены.</p>}
+        <p class="dim">Служба №{sv.number}: дело {sv.cases} из {BALANCE.service.cases} · поймано {sv.caught} · упущено {sv.lost}</p>
+      </div>
+      {sv.end === 'dismissed' && (
         <div class="panel verdict__over">
           <h2>ОТСТРАНЁН ОТ СЛУЖБЫ</h2>
-          <p>Три ошибки. Значок на стол.</p>
+          <p>Три ошибки. Значок на стол. Бюджет и доверие сгорели, упущенные убийцы ушли в чужие дела.</p>
+          <p class="dim">Память, кабинет, трофеи и снаряжение остаются с тобой. Новая служба начнётся в офисе.</p>
         </div>
       )}
-    </Screen>
+      {sv.end === 'completed' && (
+        <div class="panel verdict__ending">
+          <h2>СРОК СЛУЖБЫ ВЫШЕЛ</h2>
+          <p>{BALANCE.service.cases} дел за плечами. Полковник Рябов жмёт руку: «Отдохни. Город подождёт».</p>
+          <p class="dim">+{sv.shards} оск. памяти. Звёзды, паника и упущенные — с чистого листа; бюджет остаётся.</p>
+        </div>
+      )}
+    </>
   );
 }
 

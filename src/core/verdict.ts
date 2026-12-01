@@ -1,8 +1,9 @@
 import { isKiller, proofAgainst } from './caseGen';
 import { BALANCE } from '../data/balance';
-import { addFlag, gainShards, gainStar, hasTalent, loseStar, markSolved, offerPerks, type Progress } from './progress';
+import { addFlag, addPanic, gainShards, gainStar, hasTalent, loseStar, markSolved, offerPerks, type Progress } from './progress';
 import { SHARDS } from '../data/memories';
-import { FINAL_CASE, TRAINING_CASE } from '../data/cases';
+import { caseById, FINAL_CASE, isRevengeCase, REVENGE_BASE, TRAINING_CASE } from '../data/cases';
+import { LAYERS } from '../data/traits';
 import { Rng } from './rng';
 import { CASES, COPYCAT_BASE, DAILY_MIN } from '../data/cases';
 import { GOALS, PACT_REWARD, TROPHIES } from '../data/meta';
@@ -23,6 +24,11 @@ export type Verdict = (
   /** Trophies taken from this killer and goals met (names, for the verdict screen). */
   trophies?: string[];
   goals?: string[];
+  /** The city's panic after this case, and whether this killer will be back. */
+  panic?: number;
+  fugitive?: boolean;
+  /** The service (run) as it stands after this case; `end` is set when it just ended. */
+  service?: { number: number; cases: number; caught: number; lost: number; end: 'dismissed' | 'completed' | null; shards: number };
 };
 
 /**
@@ -30,11 +36,62 @@ export type Verdict = (
  * `suspect` = arrested index, or null if the player let the last night pass.
  */
 export function settleCase(p: Progress, run: Run, suspect: number | null): Verdict {
+  if (run.caseId === TRAINING_CASE.id) return settleTraining(p, run, suspect);
+  const v = settle(p, run, suspect);
+  return run.tutorial || run.caseId >= DAILY_MIN ? v : { ...v, ...afterCase(p, run, v) };
+}
+
+/**
+ * What a case leaves behind in the service: panic, a killer who will be back,
+ * and the service itself (dismissed after the last star, or the term is up).
+ */
+function afterCase(p: Progress, run: Run, v: Verdict): Pick<Verdict, 'panic' | 'fugitive' | 'service' | 'memories'> {
+  const solved = v.kind === 'solved';
+  for (const f of p.fugitives) f.dueIn -= 1;
+  let title = caseById(run.caseId).title;
+  if (isRevengeCase(run.caseId)) {
+    const n = run.caseId - REVENGE_BASE;
+    const old = p.fugitives.find((f) => f.n === n);
+    if (old) title = old.title;
+    p.fugitives = p.fugitives.filter((f) => f.n !== n);
+  }
+  if (solved) addPanic(p, run.revenge ? -2 : v.proof > 0 ? -1 : 0);
+  else addPanic(p, 1);
+  let fugitive = false;
+  if (!solved && run.caseId !== FINAL_CASE.id) {
+    const { dueMin, dueMax } = BALANCE.revenge;
+    const n = ++p.service.fugitivesSeen;
+    p.fugitives.push({
+      n, title, killer: { ...run.cs.killer }, revealed: LAYERS.filter((l) => run.cs.revealed[l]), marks: { ...run.cs.marks },
+      dueIn: new Rng(run.seed).fork('fugitive').int(dueMin, dueMax),
+    });
+    fugitive = true;
+  }
+  const sv = p.service;
+  sv.cases += 1;
+  if (solved) sv.caught += 1;
+  else sv.lost += 1;
+  const gameOver = v.kind !== 'solved' && v.gameOver;
+  let shards = 0;
+  const memories = [...v.memories];
+  if (gameOver) {
+    sv.ended = 'dismissed';
+    addFlag(p, 'dismissed');
+  } else if (sv.cases >= BALANCE.service.cases) {
+    sv.ended = 'completed';
+    shards = BALANCE.service.completeShards;
+    memories.push(...gainShards(p, shards));
+    addFlag(p, 'served');
+  }
+  return { panic: p.panic, fugitive, memories, service: { number: sv.number, cases: sv.cases, caught: sv.caught, lost: sv.lost, end: sv.ended, shards } };
+}
+
+function settle(p: Progress, run: Run, suspect: number | null): Verdict {
   const { cs, caseId } = run;
-  if (caseId === TRAINING_CASE.id) return settleTraining(p, run, suspect);
   p.closed += 1;
   // The tutorial forgives mistakes, and once it's closed it's done.
-  const forgiving = Boolean(run.tutorial);
+  // The case of the day is a contest, not a service: it never costs a star.
+  const forgiving = Boolean(run.tutorial) || caseId >= DAILY_MIN;
   if (run.tutorial) p.tutorialDone = true;
   if (run.deaths > 0) addFlag(p, 'died');
   if (suspect !== null && isKiller(cs, suspect)) {
@@ -43,11 +100,14 @@ export function settleCase(p: Progress, run: Run, suspect: number | null): Verdi
     // Right man, but how much of it holds up in court? Papers that prove his traits pay.
     const proof = cs.open ? LAYERS_PROVEN : proofAgainst(cs, suspect);
     const proofMul = BALANCE.proofReward[Math.min(proof, BALANCE.proofReward.length - 1)];
-    const reward = bonus + Math.round((REWARD.base + REWARD.perSavedNight * savedNights) * (1 + PACT_REWARD * run.pact.length) * proofMul);
+    const revengeMul = run.revenge ? BALANCE.revenge.reward : 1;
+    const reward = bonus + Math.round((REWARD.base + REWARD.perSavedNight * savedNights) * (1 + PACT_REWARD * run.pact.length) * proofMul * revengeMul);
     p.budget += reward;
     if (caseId >= DAILY_MIN) {
       const best = p.daily[caseId];
       p.daily[caseId] = best === undefined ? cs.night : Math.min(best, cs.night);
+    } else if (isRevengeCase(caseId)) {
+      addFlag(p, 'revenge');
     } else if (caseId > COPYCAT_BASE) {
       p.copycats = Math.max(p.copycats, caseId - COPYCAT_BASE);
     } else markSolved(p, caseId);
@@ -97,7 +157,7 @@ function checkGoals(p: Progress, run: Run, solved: boolean, ending: boolean, mem
     night: cs.night,
     deaths: run.deaths,
     facts: Object.keys(cs.revealed).length,
-    interrogated: Object.keys(run.alibis).length > 0,
+    interrogated: run.interrogated.length > 0,
     tookUv: !!run.usedUv,
     pact: run.pact.length,
     flags: p.flags,

@@ -124,6 +124,26 @@ export function copycatCase(n: number): CaseInfo {
   };
 }
 
+/** A killer who got away and came back (Part 33): ids REVENGE_BASE + fugitive number. */
+export const REVENGE_BASE = 10_000;
+
+export function revengeCase(n: number, title = 'Упущенный'): CaseInfo {
+  return {
+    id: REVENGE_BASE + n,
+    title: `${title}: возвращение`,
+    district: pick(DISTRICTS, n * 7 + 3),
+    victims: 2 + (n % 3),
+    teaser: 'Ты его упустил. Он вернулся — осторожнее, чем был.',
+    plot: [
+      'Тот же почерк. Тот же человек — ты отпустил его однажды, и газеты это помнят.',
+      'Твои старые записи в журнале. Но теперь он ждёт тебя: проверяет больше укрытий и пугается быстрее.',
+    ],
+    photo: { x: 30 + ((n * 13) % 50), y: 40 + ((n * 7) % 30), zoom: 2.3 },
+  };
+}
+
+export const isRevengeCase = (id: number) => id >= REVENGE_BASE && id < DAILY_MIN;
+
 export function dailyId(date: Date = new Date()): number {
   return date.getFullYear() * 10_000 + (date.getMonth() + 1) * 100 + date.getDate();
 }
@@ -180,6 +200,7 @@ export function caseById(id: number): CaseInfo {
   if (id === TRAINING_CASE.id) return TRAINING_CASE;
   if (id === FINAL_CASE.id) return FINAL_CASE;
   if (id >= DAILY_MIN) return dailyCase(id);
+  if (isRevengeCase(id)) return revengeCase(id - REVENGE_BASE);
   if (id > COPYCAT_BASE) return copycatCase(id - COPYCAT_BASE);
   const c = CASES.find((x) => x.id === id);
   if (!c) throw new Error(`Unknown case ${id}`);
@@ -191,6 +212,7 @@ export const isStoryCase = (id: number) => id < COPYCAT_BASE;
 /** Short case number for stamps and titles: 3, П-2, ДЕНЬ. */
 export function caseLabel(id: number): string {
   if (id >= DAILY_MIN) return 'ДЕНЬ';
+  if (isRevengeCase(id)) return `Р-${id - REVENGE_BASE}`;
   if (id > COPYCAT_BASE) return `П-${id - COPYCAT_BASE}`;
   return `№${id}`;
 }

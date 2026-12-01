@@ -44,6 +44,10 @@ export interface CaseState {
   deck: Evidence[];
   /** Ids of the evidence found so far. */
   found: number[];
+  /** What the days brought: interrogations, archive, searches (Part 31). */
+  notes: Evidence[];
+  /** Witnesses he silenced when frightened (always innocents). */
+  dead: number[];
   /** Everyone's traits are on the cards from the start (the tutorial). */
   open?: boolean;
 }
@@ -96,7 +100,7 @@ export function generateCase(rng: Rng, opts: CaseOptions = {}): CaseState {
   const revealed: CaseState['revealed'] = {};
   for (const l of opts.revealed ?? []) revealed[l] = true;
   const deck = buildDeck(rng.fork('deck'), suspects, killerIndex, pool);
-  const cs: CaseState = { killer, killerIndex, suspects, revealed, struck: [], marks: {}, night: 0, maxNights: BALANCE.maxNights, deck, found: [] };
+  const cs: CaseState = { killer, killerIndex, suspects, revealed, struck: [], marks: {}, night: 0, maxNights: BALANCE.maxNights, deck, found: [], notes: [], dead: [] };
   if (opts.open) cs.open = true;
   return cs;
 }
@@ -152,7 +156,7 @@ export function takeEvidence(cs: CaseState): Evidence | null {
 
 /** Every fact found so far. */
 export function knownFacts(cs: CaseState): PersonFact[] {
-  return cs.deck.filter((e) => cs.found.includes(e.id)).flatMap((e) => e.facts);
+  return [...cs.deck.filter((e) => cs.found.includes(e.id)), ...cs.notes].flatMap((e) => e.facts);
 }
 
 /** What the player knows about a person in one layer: the trait itself, or traits ruled out. */

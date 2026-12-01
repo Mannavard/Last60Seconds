@@ -3,6 +3,8 @@ import type { Rng } from './rng';
 import { MEMORIES } from '../data/memories';
 import { CABINET, type TalentId } from '../data/cabinet';
 import { TROPHIES, type PactId } from '../data/meta';
+import { BALANCE } from '../data/balance';
+import type { Killer, LayerId } from '../data/traits';
 
 /** Saved progress across sessions (localStorage in the app, in-memory in tests). */
 export interface Progress {
@@ -56,6 +58,37 @@ export interface Progress {
   closed: number;
   /** Per person: `closed` when they last said something new. */
   talkedAt: Record<string, number>;
+  /** City panic, 0..5 (Part 33): failures raise it, proven arrests calm it. */
+  panic: number;
+  /** Killers who got away and will come back. */
+  fugitives: Fugitive[];
+  /** The current service — one roguelike run (Part 34). */
+  service: Service;
+}
+
+/** A killer who got away: comes back `dueIn` closed cases later as a revenge case. */
+export interface Fugitive {
+  /** Number in the revenge case id (REVENGE_BASE + n). */
+  n: number;
+  title: string;
+  killer: Killer;
+  revealed: LayerId[];
+  marks: Record<string, 'yes' | 'no'>;
+  dueIn: number;
+}
+
+/** One service = one run: a few cases until you're dismissed (3 failures) or your term is up. */
+export interface Service {
+  /** Service number, from 1. */
+  number: number;
+  /** Cases closed in this service (training and the case of the day don't count). */
+  cases: number;
+  caught: number;
+  lost: number;
+  /** Set when the service ended; the next trip to the office starts a new one. */
+  ended: 'dismissed' | 'completed' | null;
+  /** Fugitive numbers handed out so far (never reused). */
+  fugitivesSeen: number;
 }
 
 export interface KeyValueStore {
@@ -76,7 +109,35 @@ export function defaultProgress(): Progress {
     version: 1, unlockedCase: 1, solvedCases: [], stars: MAX_STARS, budget: 0, seenTraits: [], introSeen: false, tutorialDone: false, tourPending: false, coachSeen: [],
     stock: startStock(), loadout: ['uv'], perks: [], perkOffer: [], copycats: 0, pact: [], trophies: [], trophy: null, goals: [], daily: {}, limitedView: false,
     shards: 0, shardsTotal: 0, endingSeen: false, cabinet: {}, flags: [], heard: {}, closed: 0, talkedAt: {},
+    panic: 0, fugitives: [], service: newService(1, 0),
   };
+}
+
+function newService(number: number, fugitivesSeen: number): Service {
+  return { number, cases: 0, caught: 0, lost: 0, ended: null, fugitivesSeen };
+}
+
+/**
+ * Start the next service after the last one ended. Meta stays (story, shards, cabinet,
+ * trophies, gadgets); trust, panic and fugitives start over. Dismissal also empties the budget.
+ */
+export function beginService(p: Progress): void {
+  const ended = p.service.ended;
+  if (!ended) return;
+  p.stars = MAX_STARS;
+  p.panic = 0;
+  p.fugitives = [];
+  if (ended === 'dismissed') p.budget = 0;
+  p.service = newService(p.service.number + 1, p.service.fugitivesSeen);
+}
+
+export function addPanic(p: Progress, n: number): void {
+  p.panic = Math.max(0, Math.min(BALANCE.panic.max, p.panic + n));
+}
+
+/** Returning killers whose time has come. */
+export function dueFugitives(p: Progress): Fugitive[] {
+  return p.fugitives.filter((f) => f.dueIn <= 0);
 }
 
 /** Never throws: missing, blocked or corrupted storage yields a fresh progress. */
@@ -90,7 +151,7 @@ export function loadProgress(store: KeyValueStore | null): Progress {
     // Saves from before gadgets were consumables: whatever was bought comes with a small supply.
     const old = (p as { gadgets?: GadgetId[] }).gadgets;
     const stock = p.stock ?? (old ? { ...d.stock, ...Object.fromEntries(old.map((g) => [g, 2])) } : d.stock);
-    return { ...d, ...p, stock: { ...d.stock, ...stock } };
+    return { ...d, ...p, stock: { ...d.stock, ...stock }, service: { ...d.service, ...p.service } };
   } catch {
     return defaultProgress();
   }

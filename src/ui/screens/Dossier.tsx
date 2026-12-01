@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'preact/hooks';
 import { coach, coachTry } from '../../state/tutorial';
 import { contradicts, fitsJournal, isLocked, knownAbout, markOf, pickedTrait, type Suspect } from '../../core/caseGen';
-import { isLastNight } from '../../core/run';
+import { authority, isLastNight } from '../../core/run';
+import { alertWord, archivePrice, canAct, type DayResult } from '../../core/day';
+import type { Evidence } from '../../core/caseGen';
+import { BALANCE } from '../../data/balance';
+import { progress } from '../../state/progress';
 import { LAYERS, LAYER_NAMES, TRAITS, type LayerId, type TraitDef } from '../../data/traits';
 import { spriteUrl } from '../../render/sprites';
-import { closeCase, interrogateSuspect, nextNight, run, toggleMark, toggleSuspect } from '../../state/run';
-import type { Alibi } from '../../core/run';
+import { buyWarrant, closeCase, dayArchive, dayAsk, daySearch, nextNight, run, toggleMark, toggleSuspect } from '../../state/run';
 import { Button } from '../components/Button';
 import { EvidenceCard } from '../components/EvidenceCard';
 import { Modal } from '../components/Modal';
@@ -24,12 +27,16 @@ const JTABS: { id: JTab; label: string }[] = [
 
 export function Dossier() {
   const r = run.value;
-  const [arresting, setArresting] = useState(false);
+  /** What a tap on a suspect card does right now. */
+  const [mode, setMode] = useState<'arrest' | 'ask' | 'archive' | 'search' | null>(null);
+  const arresting = mode === 'arrest';
+  const setArresting = (on: boolean) => setMode(on ? 'arrest' : null);
+  /** Archive: whose file, then which line of it. */
+  const [archiveFor, setArchiveFor] = useState<Suspect | null>(null);
+  const [dayShown, setDayShown] = useState<{ title: string; note: Evidence | null; reactions: string[]; error?: string } | null>(null);
   const [confirm, setConfirm] = useState<Suspect | null>(null);
   const [confirmEscape, setConfirmEscape] = useState(false);
   const [tab, setTab] = useState<JTab>('signs');
-  const [asking, setAsking] = useState(false);
-  const [alibiShown, setAlibiShown] = useState<{ name: string; alibi: Alibi } | null>(null);
 
   // Opened mid-night: read-only peek, return to the map.
   const fromNight = Boolean(route.value.params?.fromNight);
@@ -47,7 +54,7 @@ export function Dossier() {
     const rr = run.value;
     if (!rr?.tutorial || coach.value || fromNight) return;
     if (rr.observations.length > 0) void (coachTry('j-signs') || coachTry('j-board') || (rr.cs.night < 2 && coachTry('j-next')));
-    const fits = rr.cs.suspects.filter((s) => fitsJournal(rr.cs, s) && !rr.cs.struck.includes(s.index) && rr.alibis[s.index] !== 'clear').length;
+    const fits = rr.cs.suspects.filter((s) => fitsJournal(rr.cs, s) && !rr.cs.struck.includes(s.index)).length;
     if (fits <= 2 && rr.cs.night >= 2) coachTry('j-arrest');
   }, [run.value, coach.value]);
   // On phones the journal shows one tab at a time: open the one the tip talks about.
@@ -68,27 +75,35 @@ export function Dossier() {
     reset('verdict', { verdict });
   };
 
+  const showDay = (title: string, res: DayResult) =>
+    setDayShown(res.ok ? { title, note: res.note, reactions: res.reactions } : { title, note: null, reactions: [], error: res.reason });
+
   const onSuspect = (s: Suspect) => {
-    if (asking) {
-      setAsking(false);
-      const alibi = interrogateSuspect(s.index);
-      if (alibi) setAlibiShown({ name: s.name, alibi });
-      return;
-    }
-    if (arresting) setConfirm(s);
+    const m = mode;
+    if (m !== 'arrest') setMode(null);
+    if (m === 'ask') showDay(`ДОПРОС: ${s.name}`, dayAsk(s.index));
+    else if (m === 'search') showDay(`ОБЫСК: ${s.name}`, daySearch(s.index));
+    else if (m === 'archive') setArchiveFor(s);
+    else if (m === 'arrest') setConfirm(s);
     else toggleSuspect(s.index);
   };
 
+  const PROMPTS = {
+    arrest: 'Кого арестовать? Нажми на карточку.',
+    ask: 'Кого допросить? Он узнает, что ты копаешь.',
+    archive: 'На кого поднять справки? Это тихо.',
+    search: 'К кому с обыском? Это очень громко.',
+  } as const;
+
   const footer = fromNight ? (
     <Button onClick={back}>◀ К КАРТЕ</Button>
-  ) : arresting || asking ? (
+  ) : mode ? (
     <>
-      <span class="dossier__prompt">{asking ? 'Кого допросить? Это займёт ночь.' : 'Кого арестовать? Нажми на карточку.'}</span>
-      <Button variant="ghost" onClick={() => { setArresting(false); setAsking(false); }}>ОТМЕНА</Button>
+      <span class="dossier__prompt">{PROMPTS[mode]}</span>
+      <Button variant="ghost" onClick={() => setMode(null)}>ОТМЕНА</Button>
     </>
   ) : (
     <>
-      {!isLastNight(r) && <Button onClick={() => { setAsking(true); setTab('board'); }}>ДОПРОС</Button>}
       <Button variant="danger" onClick={() => { setArresting(true); setTab('board'); }}>АРЕСТОВАТЬ</Button>
       {isLastNight(r) ? (
         <Button onClick={() => setConfirmEscape(true)}>ДОЖДАТЬСЯ УТРА</Button>
@@ -98,7 +113,11 @@ export function Dossier() {
     </>
   );
 
-  const fits = cs.suspects.filter((x) => fitsJournal(cs, x) && !cs.struck.includes(x.index) && r.alibis[x.index] !== 'clear').length;
+  const fits = cs.suspects.filter((x) => fitsJournal(cs, x) && !cs.struck.includes(x.index) && !cs.dead.includes(x.index)).length;
+  const auth = authority(r.stars);
+  const price = archivePrice(progress.value.panic);
+  const dayOpen = !fromNight && !cs.open && r.observations.length + r.deaths > 0;
+  const act = (m: 'ask' | 'archive' | 'search') => { setMode(m); setTab('board'); };
   const cap = (t: string) => t[0].toUpperCase() + t.slice(1);
   /** Traits the papers prove about a person. */
   const provenNames = (s: Suspect) => LAYERS.flatMap((l) => {
@@ -107,7 +126,7 @@ export function Dossier() {
   });
 
   return (
-    <Screen desk="board" title="ЖУРНАЛ" footer={footer} headerRight={<span class="dossier__nights">Ночь {cs.night}/{cs.maxNights}</span>}>
+    <Screen desk="board" title="ЖУРНАЛ" footer={footer} headerRight={<span class="dossier__nights">Ночь {cs.night}/{cs.maxNights}{cs.open ? '' : ` · он ${alertWord(r.alert)}`}</span>}>
       <div class="tabs journal__tabs" role="tablist">
         {JTABS.map((t) => (
           <Button key={t.id} small selected={tab === t.id} onClick={() => setTab(t.id)}>{t.label}</Button>
@@ -117,7 +136,19 @@ export function Dossier() {
       <div class={`journal journal--${tab}`}>
         <section class="journal__notes panel">
           <h3>ЗАМЕТКИ</h3>
-          {nightsSeen.length === 0 && r.rumors.length === 0 && cs.found.length === 0 && <p class="dim">Пока пусто. Переживи ночь — и запиши, что видел.</p>}
+          {r.alertLog.length > 0 && (
+            <details open>
+              <summary>Что он сделал, когда занервничал ({r.alertLog.length})</summary>
+              <ul>{[...r.alertLog].reverse().map((x, i) => <li key={i}><span class="dim">н{x.night}:</span> {x.text}</li>)}</ul>
+            </details>
+          )}
+          {cs.notes.length > 0 && (
+            <details open>
+              <summary>Днём ({cs.notes.length})</summary>
+              {[...cs.notes].reverse().map((e) => <EvidenceCard key={e.id} evidence={e} suspects={cs.suspects} />)}
+            </details>
+          )}
+          {nightsSeen.length === 0 && r.rumors.length === 0 && cs.found.length === 0 && cs.notes.length === 0 && <p class="dim">Пока пусто. Переживи ночь — и запиши, что видел.</p>}
           {cs.found.length > 0 && (
             <details open>
               <summary>Улики ({cs.found.length} из {cs.deck.length})</summary>
@@ -180,10 +211,35 @@ export function Dossier() {
                 ? 'Кто противоречит журналу — погашен сам. Тап — вычеркнуть вручную.'
                 : 'Черты людей открывают только улики. Кто противоречит журналу — погашен сам. Тап — вычеркнуть вручную.'}
           </p>
+          {dayOpen && (
+            <div class="day panel">
+              <div class="day__head">
+                <b>ДЕНЬ</b>
+                <span class="dim">
+                  действий: {r.dayLeft}/{auth.actions} · ордеров: {r.warrants} · он {alertWord(r.alert)}
+                </span>
+              </div>
+              <div class="day__actions">
+                <Button small disabled={!canAct(r)} onClick={() => act('ask')}>ДОПРОС</Button>
+                <Button small disabled={!canAct(r) || progress.value.budget < price} onClick={() => act('archive')}>АРХИВ ${price}</Button>
+                <Button small disabled={!canAct(r) || r.warrants <= 0} onClick={() => act('search')}>ОБЫСК</Button>
+                {auth.buyWarrant && (
+                  <Button small variant="ghost" disabled={progress.value.budget < BALANCE.day.warrantPrice} onClick={() => buyWarrant()}>
+                    ОРДЕР ${BALANCE.day.warrantPrice}
+                  </Button>
+                )}
+              </div>
+              <p class="dim day__help">
+                Допрос и обыск шумят — он настораживается. Архив тихий, но стоит денег.
+                {auth.actions < 3 ? ' Доверия мало — Отдел урезал полномочия.' : ''}
+              </p>
+            </div>
+          )}
           <div class="suspects">
             {cs.suspects.map((s) => {
               const struckOut = cs.struck.includes(s.index);
-              const off = !fitsJournal(cs, s) || r.alibis[s.index] === 'clear';
+              const dead = cs.dead.includes(s.index);
+              const off = !fitsJournal(cs, s) || dead;
               return (
                 <button
                   key={s.index}
@@ -196,9 +252,8 @@ export function Dossier() {
                   <span class="suspect__info">
                     <span class="suspect__name">{s.name}</span>
                     <span class="suspect__job">{s.job}</span>
-                    {r.alibis[s.index] && (
-                      <span class={`alibi alibi--${r.alibis[s.index]}`}>{r.alibis[s.index] === 'clear' ? 'алиби подтвердилось' : 'алиби нет'}</span>
-                    )}
+                    {dead && <span class="alibi alibi--clear">убит — свидетель замолчал</span>}
+                    {!dead && r.interrogated.includes(s.index) && <span class="alibi alibi--none">допрошен</span>}
                     {LAYERS.map((l) => {
                       const k = knownAbout(cs, s, l);
                       const picked = pickedTrait(cs, l);
@@ -216,16 +271,28 @@ export function Dossier() {
         </section>
       </div>
 
-      {alibiShown && (
-        <Modal title={`ДОПРОС: ${alibiShown.name}`} onClose={() => setAlibiShown(null)}>
-          <p>
-            {alibiShown.alibi === 'clear'
-              ? 'Алиби подтвердилось: в ту ночь его видели в другом конце города.'
-              : 'Алиби нет. Путается в показаниях. Это ещё ничего не доказывает.'}
-          </p>
-          <p class="dim">Ночь ушла на допрос. Сейчас — ночь {cs.night} из {cs.maxNights}.</p>
+      {archiveFor && (
+        <Modal title={`АРХИВ: ${archiveFor.name}`} onClose={() => setArchiveFor(null)}>
+          <p>Что поднять из бумаг? Справка стоит ${price}.</p>
           <div class="modal__actions">
-            <Button onClick={() => setAlibiShown(null)}>ЯСНО</Button>
+            {LAYERS.filter((l) => knownAbout(cs, archiveFor, l).trait === null).map((l) => (
+              <Button key={l} onClick={() => { const who = archiveFor; setArchiveFor(null); showDay(`АРХИВ: ${who.name}`, dayArchive(who.index, l)); }}>
+                {LAYER_NAMES[l].toUpperCase()}
+              </Button>
+            ))}
+            <Button variant="ghost" onClick={() => setArchiveFor(null)}>ОТМЕНА</Button>
+          </div>
+        </Modal>
+      )}
+
+      {dayShown && (
+        <Modal title={dayShown.title} onClose={() => setDayShown(null)}>
+          {dayShown.error && <p>{dayShown.error}</p>}
+          {!dayShown.error && (dayShown.note ? <EvidenceCard evidence={dayShown.note} suspects={cs.suspects} /> : <p>Ничего нового.</p>)}
+          {dayShown.reactions.map((t) => <p key={t} class="quote quote--memory">{t}</p>)}
+          <p class="dim">Действий на сегодня: {r.dayLeft}. Он {alertWord(r.alert)}.</p>
+          <div class="modal__actions">
+            <Button onClick={() => setDayShown(null)}>ЯСНО</Button>
           </div>
         </Modal>
       )}

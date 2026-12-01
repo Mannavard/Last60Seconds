@@ -3,9 +3,11 @@ import { cycleMark, revealClues, takeEvidence, toggleStruck, type Clue } from '.
 import type { Rumor } from '../core/night';
 import type { Observation } from '../core/observe';
 import { markTraitSeen } from '../core/progress';
-import { advanceNight, createRun, interrogate, nightRng, type Alibi, type Run } from '../core/run';
+import { advanceNight, authority, createRun, nightRng, type Run, type RunContext } from '../core/run';
+import { archive, archivePrice, interrogate, searchHome, type DayResult } from '../core/day';
+import { BALANCE } from '../data/balance';
 import { settleCase, type Verdict } from '../core/verdict';
-import { caseById, COPYCAT_BASE, DAILY_MIN, isStoryCase, TRAINING_CASE } from '../data/cases';
+import { caseById, COPYCAT_BASE, DAILY_MIN, isRevengeCase, isStoryCase, REVENGE_BASE, TRAINING_CASE } from '../data/cases';
 import { BASE_POOL, FULL_POOL, LAYERS, poolFor, type LayerId } from '../data/traits';
 import { progress } from './progress';
 import { updateProgress } from './progress';
@@ -22,7 +24,13 @@ export function startRun(caseId: number): void {
   const pact = caseId > COPYCAT_BASE && caseId < DAILY_MIN ? [...p.pact] : [];
   const seed = caseId === TRAINING_CASE.id ? 'training' : caseId >= DAILY_MIN ? `daily-${caseId}` : `${caseId}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
   // The training case is the tutorial, every time it's played.
-  run.value = { ...createRun(info, seed, caseId === TRAINING_CASE.id ? BASE_POOL : pool, pact), tutorial: caseId === TRAINING_CASE.id, coachSeen: [] };
+  // Trust decides what you may do; the city's panic makes him jumpy; a returning killer brings his old file.
+  const ctx: RunContext = caseId === TRAINING_CASE.id || caseId >= DAILY_MIN ? {} : { stars: p.stars, panic: p.panic };
+  if (isRevengeCase(caseId)) {
+    const f = p.fugitives.find((x) => x.n === caseId - REVENGE_BASE);
+    if (f) ctx.fugitive = { killer: f.killer, revealed: f.revealed, marks: f.marks };
+  }
+  run.value = { ...createRun(info, seed, caseId === TRAINING_CASE.id ? BASE_POOL : pool, pact, ctx), tutorial: caseId === TRAINING_CASE.id, coachSeen: [] };
   if (info.hint) {
     const { layer, trait } = info.hint;
     updateProgress((p) => markTraitSeen(p, layer, trait));
@@ -97,13 +105,43 @@ export function recordDeath(): void {
   if (cur) run.value = { ...cur, deaths: cur.deaths + 1 };
 }
 
-/** Spend the next night interrogating a suspect. */
-export function interrogateSuspect(index: number): Alibi | null {
+/** Apply a day action to a copy of the run; keep it only if it worked. */
+function dayAct(f: (r: Run) => DayResult): DayResult {
   const cur = run.value;
-  if (!cur) return null;
-  const { run: next, alibi } = interrogate(cur, index);
-  run.value = next;
-  return alibi;
+  if (!cur) return { ok: false, reason: 'Нет дела.' };
+  const next: Run = structuredClone(cur);
+  const res = f(next);
+  if (res.ok) run.value = next;
+  return res;
+}
+
+/** Day: interrogate someone (loud). */
+export function dayAsk(index: number): DayResult {
+  return dayAct((r) => interrogate(r, index));
+}
+
+/** Day: the archive or the expert (quiet, costs money). */
+export function dayArchive(index: number, layer: LayerId): DayResult {
+  const price = archivePrice(progress.value.panic);
+  if (progress.value.budget < price) return { ok: false, reason: `Справка из архива стоит $${price}. Денег нет.` };
+  const res = dayAct((r) => archive(r, index, layer));
+  if (res.ok) updateProgress((p) => { p.budget = p.budget - price; });
+  return res;
+}
+
+/** Day: search a home with a warrant (very loud). */
+export function daySearch(index: number): DayResult {
+  return dayAct((r) => searchHome(r, index));
+}
+
+/** Buy a warrant from the prosecutor, only while the bureau still trusts you enough. */
+export function buyWarrant(): boolean {
+  const cur = run.value;
+  const price = BALANCE.day.warrantPrice;
+  if (!cur || !authority(cur.stars).buyWarrant || progress.value.budget < price) return false;
+  updateProgress((p) => { p.budget = p.budget - price; });
+  run.value = { ...cur, warrants: cur.warrants + 1 };
+  return true;
 }
 
 /** Cross a suspect out (or back in) on the board. */

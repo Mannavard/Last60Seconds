@@ -115,10 +115,10 @@ describe('office', () => {
   });
 });
 
-describe('flawless case and interrogation', () => {
-  it('a solved case without deaths gives a star back; the killer never has an alibi', async () => {
+describe('flawless case', () => {
+  it('a solved case without deaths gives a star back', async () => {
     const { defaultProgress } = await import('../src/core/progress');
-    const { createRun, interrogate } = await import('../src/core/run');
+    const { createRun } = await import('../src/core/run');
     const { settleCase } = await import('../src/core/verdict');
     const { CASES } = await import('../src/data/cases');
     const p = defaultProgress();
@@ -129,12 +129,6 @@ describe('flawless case and interrogation', () => {
     expect(v).toMatchObject({ kind: 'solved', flawless: true });
     expect(p.stars).toBe(2);
     expect(p.perkOffer.length).toBeGreaterThan(0);
-    for (let i = 0; i < 20; i++) {
-      const r = createRun(CASES[0], `a${i}`);
-      const { run: next, alibi } = interrogate(r, r.cs.killerIndex);
-      expect(alibi).toBe('none');
-      expect(next.cs.night).toBe(r.cs.night + 1);
-    }
   });
 });
 

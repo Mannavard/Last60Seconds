@@ -1,7 +1,7 @@
 import type { CaseInfo } from '../data/cases';
-import { BASE_POOL, type LayerId, type TraitPool } from '../data/traits';
+import { BASE_POOL, FULL_POOL, type Killer, type LayerId, type TraitPool } from '../data/traits';
 import type { Observation } from './observe';
-import { ALIBI_HOLDS } from '../data/office';
+import { BALANCE } from '../data/balance';
 import { AGENT } from '../data/memories';
 import type { PactId } from '../data/meta';
 import { FINAL_CASE, TRAINING_CASE } from '../data/cases';
@@ -31,8 +31,22 @@ export interface Run {
   observations: NightObservation[];
   /** Nights the player died in (a flawless case wins a star back). */
   deaths: number;
-  /** Interrogated suspects: 'clear' = alibi holds, 'none' = no alibi. */
-  alibis: Record<number, Alibi>;
+  /** Suspects interrogated in this case. */
+  interrogated: number[];
+  /** Day actions left today (refilled every night from the authority the stars give). */
+  dayLeft: number;
+  /** Search warrants left for this case. */
+  warrants: number;
+  /** How alarmed the killer is, 0..100 (Part 32). */
+  alert: number;
+  /** What he did when frightened, for the journal. */
+  alertLog: { night: number; text: string }[];
+  /** Extra spots he checks each night (frightened pedant, a returning killer). */
+  extraChecks: number;
+  /** Stars when the case started: what the bureau lets you do. */
+  stars: number;
+  /** A killer who got away once and came back (Part 33). */
+  revenge?: boolean;
   /** Traits this case's killer and suspects come from. */
   pool: TraitPool;
   /** Pact conditions this case is played under (copycats only). */
@@ -45,7 +59,19 @@ export interface Run {
   coachSeen?: string[];
 }
 
-export type Alibi = 'clear' | 'none';
+/** What the run starts with besides the case: trust, panic, a returning killer. */
+export interface RunContext {
+  stars?: number;
+  panic?: number;
+  /** A returning killer: his traits, and the journal from last time. */
+  fugitive?: { killer: Killer; revealed: LayerId[]; marks: Record<string, 'yes' | 'no'> };
+}
+
+/** What the bureau lets you do with this many stars. */
+export function authority(stars: number) {
+  const a = BALANCE.authority;
+  return a[Math.max(0, Math.min(a.length - 1, stars))];
+}
 
 /**
  * Start a case. The story's hinted trait is fixed and already confirmed;
@@ -54,7 +80,39 @@ export type Alibi = 'clear' | 'none';
 /** The killer of the training case: a lame axe-man who listens and starts at the door. */
 export const TRAINING_KILLER = { sense: 'ear', phobia: 'lame', pattern: 'brawler', tool: 'axe' } as const;
 
-export function createRun(info: CaseInfo, seed: string, pool: TraitPool = BASE_POOL, pact: PactId[] = []): Run {
+export function createRun(info: CaseInfo, seed: string, pool: TraitPool = BASE_POOL, pact: PactId[] = [], ctx: RunContext = {}): Run {
+  const stars = ctx.stars ?? 3;
+  const auth = authority(stars);
+  const panic = ctx.panic ?? 0;
+  const base = (cs: CaseState): Run => ({
+    caseId: info.id, seed, cs, rumors: [], observations: [], deaths: 0, pool, pact,
+    interrogated: [], dayLeft: auth.actions, warrants: auth.warrants, alert: Math.min(BALANCE.alert.flee - 1, panic * BALANCE.alert.perPanic),
+    alertLog: [], extraChecks: 0, stars,
+  });
+  if (info.id === FINAL_CASE.id) {
+    // The final case: his traits are the agent's own, and the agent is on the board.
+    const cs2 = generateCase(new Rng(seed).fork('case'), { fixed: AGENT, pool });
+    const me = cs2.suspects[cs2.killerIndex];
+    me.name = 'Ты';
+    me.job = 'агент Отдела 60';
+    cs2.night = 1;
+    cs2.maxNights = auth.nights;
+    return base(cs2);
+  }
+  if (ctx.fugitive) {
+    // He's back: same man, the old journal, and he's warier now.
+    const f = ctx.fugitive;
+    const cs3 = generateCase(new Rng(seed).fork('case'), { fixed: f.killer, revealed: f.revealed, pool: FULL_POOL });
+    cs3.marks = { ...f.marks };
+    cs3.night = 1;
+    cs3.maxNights = auth.nights;
+    const r = base(cs3);
+    r.pool = FULL_POOL;
+    r.revenge = true;
+    r.alert = Math.min(BALANCE.alert.flee - 1, r.alert + BALANCE.alert.revenge);
+    r.extraChecks = BALANCE.revenge.extraChecks;
+    return r;
+  }
   // The training killer is fixed whole, so every run of the lesson is the same story.
   const fixed = info.id === TRAINING_CASE.id ? TRAINING_KILLER : info.hint ? { [info.hint.layer]: info.hint.trait } : {};
   const cs = generateCase(new Rng(seed).fork('case'), {
@@ -64,17 +122,9 @@ export function createRun(info: CaseInfo, seed: string, pool: TraitPool = BASE_P
     // The lesson keeps everyone's traits on the cards: it teaches the night, not the papers.
     open: info.id === TRAINING_CASE.id,
   });
-  if (info.id === FINAL_CASE.id) {
-    // The final case: his traits are the agent's own, and the agent is on the board.
-    const cs2 = generateCase(new Rng(seed).fork('case'), { fixed: AGENT, pool });
-    const me = cs2.suspects[cs2.killerIndex];
-    me.name = 'Ты';
-    me.job = 'агент Отдела 60';
-    cs2.night = 1;
-    return { caseId: info.id, seed, cs: cs2, rumors: [], observations: [], deaths: 0, alibis: {}, pool, pact };
-  }
   cs.night = 1;
-  return { caseId: info.id, seed, cs, rumors: [], observations: [], deaths: 0, alibis: {}, pool, pact };
+  if (info.id !== TRAINING_CASE.id) cs.maxNights = auth.nights;
+  return base(cs);
 }
 
 /** Deterministic per-night generator for this run. */
@@ -88,17 +138,5 @@ export function isLastNight(run: Run): boolean {
 
 /** Advance to the next night (returns a new object so signals update). */
 export function advanceNight(run: Run): Run {
-  return { ...run, cs: { ...run.cs, night: Math.min(run.cs.maxNights, run.cs.night + 1) } };
-}
-
-/**
- * Spend tonight interrogating a suspect instead of going into a trance.
- * The killer never has an alibi; an innocent's alibi holds most of the time.
- */
-export function interrogate(run: Run, suspect: number): { run: Run; alibi: Alibi } {
-  const killer = suspect === run.cs.killerIndex;
-  const holds = new Rng(run.seed).fork(`alibi-${suspect}`).chance(ALIBI_HOLDS);
-  const alibi: Alibi = !killer && holds ? 'clear' : 'none';
-  const next = advanceNight({ ...run, alibis: { ...run.alibis, [suspect]: alibi } });
-  return { run: next, alibi };
+  return { ...run, dayLeft: authority(run.stars).actions, cs: { ...run.cs, night: Math.min(run.cs.maxNights, run.cs.night + 1) } };
 }

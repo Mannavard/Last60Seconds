@@ -118,3 +118,13 @@
 
 .training-verdict { display: flex; gap: 14px; align-items: center; text-align: left; width: min(620px, 100%); }
 .training-verdict p { margin: 0; font-size: 17px; }
+
+/* Day between nights (Part 31) */
+.day { margin: 0 0 10px; padding: 8px 10px; }
+.day__head { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+.day__actions { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 4px; }
+.day__help { margin: 0; font-size: 12px; }
+.panic { color: var(--red); letter-spacing: 1px; }
+.aftermath p { margin: 4px 0; }
+.service { padding: 8px 10px; margin-bottom: 8px; }
+.service p { margin: 2px 0; }

@@ -38,5 +38,3 @@ export const PERKS: Record<PerkId, PerkDef> = {
   secondLook: { id: 'secondLook', name: 'Последний взгляд', desc: 'Погибнув, запоминаешь 2 наблюдения, а не одно.' },
 };
 
-/** Interrogation: an innocent's alibi holds this often; the killer never has one. */
-export const ALIBI_HOLDS = 0.7;

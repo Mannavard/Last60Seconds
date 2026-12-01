@@ -3,10 +3,10 @@ import { useDesktop } from '../useDesktop';
 import { coach, tourNext } from '../../state/tutorial';
 import officeArt from '../../assets/office.webp';
 import officeArtSmall from '../../assets/office-sm.webp';
-import { MAX_STARS } from '../../core/progress';
+import { beginService, MAX_STARS } from '../../core/progress';
 import { HOTSPOTS, type HubAction, type HubPanel } from '../../data/hub';
 import { PEOPLE, type Person } from '../../data/people';
-import { progress } from '../../state/progress';
+import { progress, updateProgress } from '../../state/progress';
 import { CabinetPanel, CasesPanel, GearPanel, GoalsPanel, hasNews, PeoplePanel, SettingsPanel, TalkPanel } from '../office/panels';
 import { go, reset, route } from '../router';
 
@@ -58,6 +58,10 @@ const titleOf = (panel: HubPanel) =>
   panel.startsWith('talk:') ? PEOPLE.find((x) => `talk:${x.id}` === panel)!.name.toUpperCase() : TITLES[panel];
 
 export function Office() {
+  // The app was closed on the verdict of a service's last case: start the next service now.
+  useEffect(() => {
+    if (progress.value.service.ended) updateProgress(beginService);
+  }, []);
   const desk = useDesktop();
   // Right after the training, Dr. Welz shows the office around, one tip at a time.
   useEffect(() => {

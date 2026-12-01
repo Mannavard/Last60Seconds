@@ -81,12 +81,13 @@ export function beginNight(): void {
   night.value = createNight(nightRng(r), r.cs.killer, {
     orientation: preferredOrientation(),
     night: r.cs.night,
-    extraRumors: mods.extraRumors - (r.pact.includes('mute') ? 1 : 0),
+    // A panicking city talks less: one rumour fewer.
+    extraRumors: mods.extraRumors - (r.pact.includes('mute') ? 1 : 0) - (!r.tutorial && progress.value.panic >= BALANCE.panic.muteFrom ? 1 : 0),
     sureRumors: mods.sureRumors,
     deadSeen: mods.deadSeen,
     pool: r.pool,
     rumorTruth: r.pact.includes('liars') ? 0.6 : BALANCE.rumorTruth,
-    extraChecks: r.pact.includes('thorough') ? 1 : 0,
+    extraChecks: (r.pact.includes('thorough') ? 1 : 0) + r.extraChecks,
   });
   nightNumber.value = r.cs.night;
   chosen.value = null;

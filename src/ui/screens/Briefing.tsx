@@ -2,7 +2,8 @@ import { needsTutorial } from '../../core/progress';
 import { TRAINING_CASE } from '../../data/cases';
 import { updateProgress } from '../../state/progress';
 import { BALANCE } from '../../data/balance';
-import { caseById, caseLabel } from '../../data/cases';
+import { caseById, caseLabel, DAILY_MIN, isRevengeCase, REVENGE_BASE, revengeCase } from '../../data/cases';
+import { authority } from '../../core/run';
 import { LAYER_NAMES, TRAITS, type TraitDef } from '../../data/traits';
 import { startRun } from '../../state/run';
 import { GADGETS } from '../../data/office';
@@ -14,7 +15,11 @@ import { Screen } from '../components/Screen';
 import { go, reset, route } from '../router';
 
 export function Briefing() {
-  const info = caseById((route.value.params?.caseId as number | undefined) ?? 1);
+  const caseId = (route.value.params?.caseId as number | undefined) ?? 1;
+  // A returning killer keeps the name the papers gave him the first time.
+  const fugitive = isRevengeCase(caseId) ? progress.value.fugitives.find((f) => f.n === caseId - REVENGE_BASE) : undefined;
+  const info = fugitive ? revengeCase(fugitive.n, fugitive.title) : caseById(caseId);
+  const nights = caseId === 0 || caseId >= DAILY_MIN ? BALANCE.maxNights : authority(progress.value.stars).nights;
   const hintTrait: TraitDef | null = info.hint
     ? (TRAITS[info.hint.layer] as Record<string, TraitDef>)[info.hint.trait]
     : null;
@@ -63,6 +68,19 @@ export function Briefing() {
                 </p>
                 <p class="dim">Уже отмечено в журнале.</p>
               </>
+            ) : fugitive ? (
+              <>
+                <p>Твой старый журнал по нему — всё на месте:</p>
+                {fugitive.revealed.map((l) => {
+                  const t = (TRAITS[l] as Record<string, TraitDef>)[fugitive.killer[l]];
+                  return <p key={l} class="clue-box__fact">→ {LAYER_NAMES[l]}: <b>{t.name}</b> — факт</p>;
+                })}
+                {Object.entries(fugitive.marks).filter(([, m]) => m === 'yes').map(([k]) => {
+                  const [l, id] = k.split(':') as [keyof typeof TRAITS, string];
+                  return <p key={k} class="dim">✓ {LAYER_NAMES[l]}: {(TRAITS[l] as Record<string, TraitDef>)[id]?.name} — твоя догадка</p>;
+                })}
+                {!fugitive.revealed.length && !Object.values(fugitive.marks).includes('yes') && <p class="dim">Записей почти нет.</p>}
+              </>
             ) : (
               <p class="dim">Ничего. Придётся начинать с нуля.</p>
             )}
@@ -70,7 +88,7 @@ export function Briefing() {
 
           <p class="briefing__facts">
             <span>Подозреваемых: <b>{BALANCE.suspectCount}</b></span>
-            <span>Ночей до отъезда: <b>{BALANCE.maxNights}</b></span>
+            <span>Ночей до отъезда: <b>{nights}</b></span>
             <span>С собой: <b>{[...progress.value.loadout.map((g) => `${GADGETS[g].name} ×${progress.value.stock[g] ?? 0}`), ...TROPHIES.filter((t) => t.id === progress.value.trophy).map((t) => t.name)].join(', ') || 'ничего'}</b></span>
           </p>
         </div>
