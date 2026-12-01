@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'preact/hooks';
 import { LAYER_NAMES } from '../../data/traits';
 import {
-  bubble, uvRoom, beginNight, choose, nightMemories, chosen, endHide, night, nightNumber, notice, pauseNight, phase, phaseTotal, purge,
+  bubble, uvRoom, beginNight, choose, nightMemories, chosen, endHide, night, nightOf, notice, pauseNight, phase, phaseTotal, purge,
   resumeNight, searching, startHide, startSearch, timeLeft, useUv, uvCharges,
 } from '../../state/night';
 import { finished, flash, ghost, log, nightClues, nightSeen, playPurge, resetPurge, speed, toggleSpeed } from '../../state/purgePlayer';
 import { run } from '../../state/run';
+import { nightKey } from '../../core/run';
 import { Button } from '../components/Button';
 import { EvidenceCard } from '../components/EvidenceCard';
 import { HouseMap } from '../components/HouseMap';
@@ -23,15 +24,16 @@ export function Night() {
   const desk = useDesktop();
   const r = run.value;
 
-  // New night → new house; coming back from the dossier → resume the clock.
+  // New night (or a new case) → new house; coming back from the dossier → resume the clock.
+  const key = r ? nightKey(r) : '';
   useEffect(() => {
     if (!run.value) return;
-    if (!night.value || nightNumber.value !== run.value.cs.night) {
+    if (!night.value || nightOf.value !== nightKey(run.value)) {
       resetPurge();
       beginNight();
     } else if (!coach.value || COACH[coach.value].passive) resumeNight();
     return () => pauseNight();
-  }, [r?.cs.night]);
+  }, [key]);
 
   // Tutorial: the next tip for what's on screen now (one at a time, each once).
   useEffect(() => {
@@ -82,7 +84,7 @@ export function Night() {
     return null;
   }
   const n = night.value;
-  if (!n || nightNumber.value !== r.cs.night) return <div class="screen" />;
+  if (!n || nightOf.value !== key) return <div class="screen" />;
 
   const ph = phase.value;
   const hot = ph !== 'recon';

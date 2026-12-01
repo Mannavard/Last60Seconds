@@ -30,7 +30,8 @@ export function startRun(caseId: number): void {
     const f = p.fugitives.find((x) => x.n === caseId - REVENGE_BASE);
     if (f) ctx.fugitive = { killer: f.killer, revealed: f.revealed, marks: f.marks };
   }
-  run.value = { ...createRun(info, seed, caseId === TRAINING_CASE.id ? BASE_POOL : pool, pact, ctx), tutorial: caseId === TRAINING_CASE.id, coachSeen: [] };
+  const token = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+  run.value = { ...createRun(info, seed, caseId === TRAINING_CASE.id ? BASE_POOL : pool, pact, ctx), token, tutorial: caseId === TRAINING_CASE.id, coachSeen: [] };
   if (info.hint) {
     const { layer, trait } = info.hint;
     updateProgress((p) => markTraitSeen(p, layer, trait));

@@ -79,3 +79,20 @@ describe('after the story', () => {
     expect(poolFor(2).phobia).not.toContain('nycto');
   });
 });
+
+describe('a new case starts with a clean house (bug: last night carried over)', () => {
+  it('night 1 of another case — or of a replay of the same one — is a different night', async () => {
+    const { createRun, nightKey, advanceNight } = await import('../src/core/run');
+    const { CASES } = await import('../src/data/cases');
+    const a = { ...createRun(CASES[0], 'same'), token: 'first' };
+    const b = { ...createRun(CASES[1], 'other'), token: 'second' };
+    const replay = { ...createRun(CASES[0], 'same'), token: 'third' };
+    expect(a.cs.night).toBe(1);
+    expect(b.cs.night).toBe(1);
+    expect(nightKey(a)).not.toBe(nightKey(b));
+    expect(nightKey(a)).not.toBe(nightKey(replay));
+    // The same attempt keeps its night through the journal and a day action (a clone), and moves on with the next night.
+    expect(nightKey(structuredClone(a))).toBe(nightKey(a));
+    expect(nightKey(advanceNight(a))).not.toBe(nightKey(a));
+  });
+});

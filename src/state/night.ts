@@ -3,7 +3,7 @@ import { sfx, rumorSound } from '../audio/sfx';
 import { createNight, hide, runPurge, search, tracesRoom, type NightOutcome, type NightState, type PurgeStep, type Rumor } from '../core/night';
 import type { PurgePlan } from '../core/killer';
 import type { Observation } from '../core/observe';
-import { nightRng } from '../core/run';
+import { nightKey, nightRng } from '../core/run';
 import type { Orientation } from '../core/types';
 import { BALANCE } from '../data/balance';
 import { TUTORIAL_TIME } from '../data/tutorial';
@@ -30,8 +30,8 @@ export interface PurgeResult {
 }
 
 export const night = signal<NightState | null>(null);
-/** Which run night `night` belongs to (to detect a new night). */
-export const nightNumber = signal(0);
+/** Which night of which case attempt `night` belongs to (see nightKey). */
+export const nightOf = signal('');
 export const phase = signal<Phase>('recon');
 export const timeLeft = signal(0);
 export const phaseTotal = signal(1);
@@ -94,7 +94,7 @@ export function beginNight(): void {
     rumorTruth: mods.clearSigns || r.tutorial ? 1 : r.pact.includes('liars') ? 0.6 : BALANCE.rumorTruth,
     extraChecks: (r.pact.includes('thorough') ? 1 : 0) + r.extraChecks,
   });
-  nightNumber.value = r.cs.night;
+  nightOf.value = nightKey(r);
   chosen.value = null;
   hovered.value = null;
   bubble.value = null;
@@ -314,5 +314,5 @@ export function clearNight(): void {
   stopTimer();
   night.value = null;
   purge.value = null;
-  nightNumber.value = 0;
+  nightOf.value = '';
 }

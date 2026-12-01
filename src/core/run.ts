@@ -29,6 +29,8 @@ export interface NightObservation extends Observation {
 export interface Run {
   caseId: number;
   seed: string;
+  /** This attempt at the case (a replay of the same seed is a new attempt): the night belongs to it. */
+  token?: string;
   cs: CaseState;
   rumors: HeardRumor[];
   observations: NightObservation[];
@@ -143,6 +145,14 @@ function setUpLesson(cs: CaseState, rng: Rng, pool: TraitPool): void {
   const lines = rng.shuffle(ALIBI_LINES);
   cs.alibis = Object.fromEntries(innocents.map((s, i) => [s.index, lines[i % lines.length]]));
   cs.weapon = WEAPON_FOUND[cs.killer.tool];
+}
+
+/**
+ * Which night of which attempt: a new case starts at night 1 too, so the night number
+ * alone would let last case's house carry over.
+ */
+export function nightKey(run: Run): string {
+  return `${run.token ?? run.seed}#${run.caseId}#${run.cs.night}`;
 }
 
 /** Deterministic per-night generator for this run. */
