@@ -127,3 +127,43 @@
 .goal__box { display: inline-flex; width: 18px; height: 18px; border: 2px solid var(--dim); margin-right: 8px; align-items: center; justify-content: center; font-size: 13px; vertical-align: middle; }
 .goal--done { color: var(--ok); }
 .goal--done .goal__box { border-color: var(--ok); }
+
+/* Tutorial coach */
+.coach {
+  position: fixed;
+  z-index: 1000;
+  width: min(380px, calc(100vw - 16px));
+  padding: 12px 14px;
+  background: #fff8e6;
+  color: #15121c;
+  border: 3px solid #15121c;
+  box-shadow: 6px 6px 0 rgba(0, 0, 0, 0.75), 0 0 0 3px var(--warn);
+  font-size: 15px;
+  animation: coach-in 0.2s ease-out;
+}
+@keyframes coach-in { from { opacity: 0; transform: translateY(6px); } }
+.coach p { margin: 6px 0 10px; line-height: 1.45; }
+.coach__who { font-family: var(--font-head); font-size: 8px; color: #8a0f24; }
+.coach__actions { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.coach__skip { background: none; border: none; padding: 0; color: #6a6488; font-family: var(--font-text); font-size: 13px; text-decoration: underline; cursor: pointer; }
+.coach .btn { color: #fff; }
+.coach--up::before, .coach--down::before {
+  content: '';
+  position: absolute;
+  left: calc(50% - 8px);
+  border: 8px solid transparent;
+}
+.coach--up::before { top: -19px; border-bottom-color: #15121c; }
+.coach--down::before { bottom: -19px; border-top-color: #15121c; }
+.coach--passive { opacity: 0.94; }
+.coach-target {
+  outline: 3px solid var(--warn) !important;
+  outline-offset: 3px;
+  animation: coach-pulse 1.2s ease-in-out infinite;
+  position: relative;
+  z-index: 30;
+}
+@keyframes coach-pulse { 50% { outline-color: rgba(240, 192, 80, 0.35); } }
+/* Night 1 of the tutorial: the two spots he won't check. */
+.spot--hint { border-color: var(--ok) !important; box-shadow: 0 0 0 2px var(--ok), 0 0 16px rgba(168, 214, 124, 0.5); }
+.pin--hint::after { border-color: var(--ok) !important; box-shadow: 0 0 14px var(--ok); }

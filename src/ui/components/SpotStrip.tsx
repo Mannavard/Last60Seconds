@@ -3,6 +3,7 @@ import { hasSprite, spriteUrl } from '../../render/sprites';
 import { choose, chosen, hovered, night, phase, purge, searchTick, searching, uvRoom } from '../../state/night';
 import { finished, struck } from '../../state/purgePlayer';
 import { TagChip } from './TagChip';
+import { safeHint } from '../../state/tutorial';
 
 /** The 10 hiding spots as cards. Same selection/hover state as the map. */
 export function SpotStrip() {
@@ -30,6 +31,7 @@ export function SpotStrip() {
         const showEvidence = s.index === n.evidenceIndex && (n.foundEvidence || done);
         const progress = searching.value?.spot === s.index ? searching.value.progress : null;
         if (empty) cls.push('spot--empty');
+        if (safeHint.value.includes(s.index) && phase.value === 'hide') cls.push('spot--hint');
         const order = inPurge ? struck.value.indexOf(s.index) : -1;
         if (order >= 0) cls.push('spot--cleared');
         else if (done) cls.push('spot--safe');

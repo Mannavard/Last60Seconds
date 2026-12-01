@@ -6,6 +6,7 @@ import type { Observation } from '../core/observe';
 import { nightRng } from '../core/run';
 import type { Orientation } from '../core/types';
 import { BALANCE } from '../data/balance';
+import { TUTORIAL_TIME } from '../data/tutorial';
 import { nightMods, type NightMods } from '../core/mods';
 import { seenFrom, visibleRooms } from '../core/observe';
 import { progress, updateProgress } from './progress';
@@ -102,6 +103,11 @@ export function beginNight(): void {
   handleTurned = false;
   memoryTonight = false;
   nightMemories.value = [];
+  // The tutorial gives twice the time.
+  if (r.tutorial) {
+    mods.reconSeconds *= TUTORIAL_TIME;
+    mods.hideSeconds *= TUTORIAL_TIME;
+  }
   startPhase('recon', mods.reconSeconds);
 }
 

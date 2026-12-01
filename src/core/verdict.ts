@@ -28,6 +28,9 @@ export type Verdict = (
 export function settleCase(p: Progress, run: Run, suspect: number | null): Verdict {
   const { cs, caseId } = run;
   p.closed += 1;
+  // The tutorial forgives mistakes, and once it's closed it's done.
+  const forgiving = Boolean(run.tutorial);
+  if (run.tutorial) p.tutorialDone = true;
   if (run.deaths > 0) addFlag(p, 'died');
   if (suspect !== null && isKiller(cs, suspect)) {
     const savedNights = cs.maxNights - cs.night;
@@ -67,13 +70,13 @@ export function settleCase(p: Progress, run: Run, suspect: number | null): Verdi
     const penalty = hasTalent(p, 'calm') ? REWARD.wrongArrest / 2 : REWARD.wrongArrest;
     p.budget -= penalty;
     const memories = gainShards(p, SHARDS.wrongArrest);
-    return { kind: 'wrong', caseId, suspect, penalty, gameOver: loseStar(p), memories };
+    return { kind: 'wrong', caseId, suspect, penalty, gameOver: forgiving ? false : loseStar(p), memories };
   }
   addFlag(p, 'escaped');
   const penalty = hasTalent(p, 'calm') ? REWARD.escaped / 2 : REWARD.escaped;
   p.budget -= penalty;
   const memories = gainShards(p, SHARDS.escaped);
-  return { kind: 'escaped', caseId, penalty, gameOver: loseStar(p), memories };
+  return { kind: 'escaped', caseId, penalty, gameOver: forgiving ? false : loseStar(p), memories };
 }
 
 /** Mark newly met goals of "the case of a lifetime" and pay them in shards (memories go to `memories`). */

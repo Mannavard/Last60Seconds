@@ -2,7 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { LAYER_NAMES } from '../../data/traits';
 import { RECON_ACTIONS, type ReconAction } from '../../core/night';
 import {
-  actionsLeft, beginNight, choose, doAction, nightMemories, chosen, endHide, night, nightNumber, notice, pauseNight, phase, phaseTotal, purge,
+  actionsLeft, bubble, uvRoom, beginNight, choose, doAction, nightMemories, chosen, endHide, night, nightNumber, notice, pauseNight, phase, phaseTotal, purge,
   resumeNight, searching, startHide, startSearch, timeLeft, useUv, uvCharges,
 } from '../../state/night';
 import { finished, flash, ghost, log, nightClues, nightSeen, playPurge, resetPurge, speed, toggleSpeed } from '../../state/purgePlayer';
@@ -14,6 +14,8 @@ import { SoundToggle } from '../components/SoundToggle';
 import { SpotStrip } from '../components/SpotStrip';
 import { go, reset } from '../router';
 import { useDesktop } from '../useDesktop';
+import { COACH } from '../../data/tutorial';
+import { coach, coachDone, coachTry, computeSafeHint } from '../../state/tutorial';
 
 const PHASE_LABEL = { recon: 'РАЗВЕДКА', hide: 'ПРЯЧЬСЯ', purge: '' } as const;
 
@@ -27,9 +29,32 @@ export function Night() {
     if (!night.value || nightNumber.value !== run.value.cs.night) {
       resetPurge();
       beginNight();
-    } else resumeNight();
+    } else if (!coach.value || COACH[coach.value].passive) resumeNight();
     return () => pauseNight();
   }, [r?.cs.night]);
+
+  // Tutorial: the next tip for what's on screen now (one at a time, each once).
+  useEffect(() => {
+    const rr = run.value;
+    if (!rr?.tutorial || !night.value) return;
+    // A passive note ("watch where he goes") closes by itself when the purge ends.
+    if (coach.value && COACH[coach.value].passive && finished.value) coachDone();
+    if (coach.value) return;
+    const ph = phase.value;
+    const nn = rr.cs.night;
+    if (nn === 1) {
+      if (ph === 'recon') void (coachTry('n1-intro') || (bubble.value && coachTry('n1-rumor')) || coachTry('n1-tags') || coachTry('n1-next'));
+      else if (ph === 'hide') {
+        computeSafeHint();
+        coachTry('n1-hide');
+      } else if (!finished.value) coachTry('n1-purge');
+      else if (purge.value?.observations.length) coachTry('n1-result');
+    } else if (nn === 2 && ph === 'recon' && (uvCharges.value > 0 || uvRoom.value !== null)) {
+      void (uvRoom.value === null ? coachTry('n2-uv') : coachTry('n2-search'));
+    } else if (nn >= 3 && ph === 'recon') {
+      void (coachTry('n3-actions') || coachTry('n3-free'));
+    }
+  }, [phase.value, finished.value, bubble.value, uvRoom.value, coach.value, purge.value, r?.cs.night]);
 
   // The killer comes in as soon as hiding ends.
   useEffect(() => {

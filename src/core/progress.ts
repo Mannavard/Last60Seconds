@@ -15,6 +15,8 @@ export interface Progress {
   /** "layer:traitId" confirmed at least once — unlocks encyclopedia entries. */
   seenTraits: string[];
   introSeen: boolean;
+  /** The first case was played as the tutorial (or skipped). */
+  tutorialDone: boolean;
   /** Gadgets in stock (consumables: one of each to start, more bought in the office). */
   stock: Record<GadgetId, number>;
   /** Gadgets taken into the next case. */
@@ -67,7 +69,7 @@ function startStock(): Record<GadgetId, number> {
 
 export function defaultProgress(): Progress {
   return {
-    version: 1, unlockedCase: 1, solvedCases: [], stars: MAX_STARS, budget: 0, seenTraits: [], introSeen: false,
+    version: 1, unlockedCase: 1, solvedCases: [], stars: MAX_STARS, budget: 0, seenTraits: [], introSeen: false, tutorialDone: false,
     stock: startStock(), loadout: ['uv'], perks: [], perkOffer: [], copycats: 0, pact: [], trophies: [], trophy: null, goals: [], daily: {}, limitedView: false,
     shards: 0, shardsTotal: 0, endingSeen: false, cabinet: {}, flags: [], heard: {}, closed: 0, talkedAt: {},
   };
@@ -104,6 +106,11 @@ export function clearProgress(store: KeyValueStore | null): void {
   } catch {
     /* ignore */
   }
+}
+
+/** The first case teaches the game — unless it was already played or the player skipped it. */
+export function needsTutorial(p: Progress): boolean {
+  return !p.tutorialDone && !p.solvedCases.includes(1);
 }
 
 export function hasSave(p: Progress): boolean {

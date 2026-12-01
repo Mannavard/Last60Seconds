@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { ROOM_NAMES } from '../../data/rooms';
 import { renderHouse } from '../../render/mapRenderer';
+import { safeHint } from '../../state/tutorial';
 import { spriteUrl } from '../../render/sprites';
 import { bubble, choose, chosen, hovered, limitedViewRooms, night, phase, purge, searchTick, searching, timeLeft, uvRoom } from '../../state/night';
 import { finished, ghost, hunter, hunterMark, sniffing, speed, struck, targeting, trail } from '../../state/purgePlayer';
@@ -114,6 +115,7 @@ export function HouseMap() {
           const empty = n.searched.includes(s.index) && s.index !== n.evidenceIndex;
           const showEvidence = s.index === n.evidenceIndex && (n.foundEvidence || done);
           if (empty) cls.push('pin--empty');
+          if (safeHint.value.includes(s.index) && phase.value === 'hide') cls.push('pin--hint');
           if (searching.value?.spot === s.index) cls.push('pin--search');
           if (order >= 0) cls.push('pin--cleared');
           else if (done) cls.push('pin--safe');

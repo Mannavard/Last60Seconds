@@ -2,7 +2,7 @@ import { signal } from '@preact/signals';
 import { cycleMark, revealClues, toggleStruck, type Clue } from '../core/caseGen';
 import type { Rumor } from '../core/night';
 import type { Observation } from '../core/observe';
-import { markTraitSeen } from '../core/progress';
+import { markTraitSeen, needsTutorial } from '../core/progress';
 import { advanceNight, createRun, interrogate, nightRng, type Alibi, type Run } from '../core/run';
 import { settleCase, type Verdict } from '../core/verdict';
 import { caseById, COPYCAT_BASE, DAILY_MIN, isStoryCase } from '../data/cases';
@@ -21,7 +21,7 @@ export function startRun(caseId: number): void {
   const pool = story ? poolFor(p.solvedCases.length) : FULL_POOL;
   const pact = caseId > COPYCAT_BASE && caseId < DAILY_MIN ? [...p.pact] : [];
   const seed = caseId >= DAILY_MIN ? `daily-${caseId}` : `${caseId}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-  run.value = createRun(info, seed, pool, pact);
+  run.value = { ...createRun(info, seed, pool, pact), tutorial: caseId === 1 && needsTutorial(p), coachSeen: [] };
   if (info.hint) {
     const { layer, trait } = info.hint;
     updateProgress((p) => markTraitSeen(p, layer, trait));

@@ -39,6 +39,10 @@ export interface Run {
   pact: PactId[];
   /** The UV lamp was switched on at some point in this case. */
   usedUv?: boolean;
+  /** Played as the tutorial: coach tips, double time, no star lost for a mistake. */
+  tutorial?: boolean;
+  /** Tutorial tips already shown. */
+  coachSeen?: string[];
 }
 
 export type Alibi = 'clear' | 'none';

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
+import { coach, coachTry } from '../../state/tutorial';
 import { contradicts, fitsJournal, isLocked, markOf, pickedTrait, type Suspect } from '../../core/caseGen';
 import { isLastNight } from '../../core/run';
 import { LAYERS, LAYER_NAMES, TRAITS, type LayerId, type TraitDef } from '../../data/traits';
@@ -39,6 +40,20 @@ export function Dossier() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [fromNight]);
+
+  // Tutorial: tips about the journal after the first night, and when it's time to arrest.
+  useEffect(() => {
+    const rr = run.value;
+    if (!rr?.tutorial || coach.value || fromNight) return;
+    if (rr.observations.length > 0) void (coachTry('j-signs') || coachTry('j-board') || (rr.cs.night < 2 && coachTry('j-next')));
+    const fits = rr.cs.suspects.filter((s) => fitsJournal(rr.cs, s) && !rr.cs.struck.includes(s.index) && rr.alibis[s.index] !== 'clear').length;
+    if (fits <= 2 && rr.cs.night >= 2) coachTry('j-arrest');
+  }, [run.value, coach.value]);
+  // On phones the journal shows one tab at a time: open the one the tip talks about.
+  useEffect(() => {
+    if (coach.value === 'j-signs') setTab('signs');
+    else if (coach.value === 'j-board' || coach.value === 'j-arrest') setTab('board');
+  }, [coach.value]);
 
   if (!r) {
     queueMicrotask(() => reset('office'));

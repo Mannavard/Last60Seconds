@@ -8,6 +8,7 @@ import { Dossier } from './ui/screens/Dossier';
 import { Verdict } from './ui/screens/Verdict';
 import { Encyclopedia } from './ui/screens/Encyclopedia';
 import { Office } from './ui/screens/Office';
+import { Coach } from './ui/components/Coach';
 
 const SCREENS: Record<ScreenId, FunctionComponent> = {
   menu: MainMenu,
@@ -25,6 +26,7 @@ export function App() {
   return (
     <>
       <Current />
+      <Coach />
       <div class="crt" aria-hidden="true" />
     </>
   );
