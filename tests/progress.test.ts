@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { dayCosts, nightMods } from '../src/core/mods';
 import { defaultProgress, hasSave, loadProgress, loseStar, markSolved, markTraitSeen, saveProgress, type KeyValueStore } from '../src/core/progress';
 import { Rng } from '../src/core/rng';
 
@@ -74,7 +75,7 @@ describe('office', () => {
   it('gadgets are consumables: one of each to start, bought one at a time, at most two kinds taken', async () => {
     const { defaultProgress, buyGadget, toggleLoadout, spendGadget, gadgetsAtHand } = await import('../src/core/progress');
     const p = defaultProgress();
-    expect(p.stock).toEqual({ uv: 1, recorder: 1, chalk: 1 });
+    expect(p.stock).toEqual({ uv: 1, peephole: 1, camera: 1, monitor: 1 });
     expect(p.loadout).toEqual(['uv']);
     expect(buyGadget(p, 'uv')).toBe(false);
     p.budget = 2000;
@@ -82,23 +83,24 @@ describe('office', () => {
     expect(buyGadget(p, 'uv')).toBe(true);
     expect(p.stock.uv).toBe(3);
     expect(p.budget).toBe(800);
-    toggleLoadout(p, 'chalk');
-    toggleLoadout(p, 'recorder');
-    expect(p.loadout).toEqual(['uv', 'chalk']);
-    expect(spendGadget(p, 'chalk')).toBe(true);
-    expect(p.stock.chalk).toBe(0);
+    toggleLoadout(p, 'camera');
+    toggleLoadout(p, 'monitor');
+    expect(p.loadout).toEqual(['uv', 'camera']);
+    expect(spendGadget(p, 'camera')).toBe(true);
+    expect(p.stock.camera).toBe(0);
     expect(p.loadout).toEqual(['uv']);
-    expect(spendGadget(p, 'chalk')).toBe(false);
-    toggleLoadout(p, 'chalk');
+    expect(spendGadget(p, 'camera')).toBe(false);
+    toggleLoadout(p, 'camera');
     expect(p.loadout).toEqual(['uv']);
     expect(gadgetsAtHand(p)).toEqual(['uv']);
   });
 
-  it('old saves with bought gadgets get a small supply', async () => {
+  it('old saves with bought gadgets get a small supply; gadgets that are gone are dropped', async () => {
     const { loadProgress } = await import('../src/core/progress');
     const raw = JSON.stringify({ version: 1, gadgets: ['uv', 'recorder'], loadout: ['uv', 'recorder'] });
     const p = loadProgress({ getItem: () => raw, setItem() {}, removeItem() {} });
-    expect(p.stock).toEqual({ uv: 2, recorder: 2, chalk: 1 });
+    expect(p.stock).toEqual({ uv: 2, peephole: 1, camera: 1, monitor: 1 });
+    expect(p.loadout).toEqual(['uv']);
   });
 
   it('offers three new perks and keeps the one taken', async () => {
@@ -166,7 +168,6 @@ describe('memory shards and the final case', () => {
 describe('memory cabinet', () => {
   it('opens slots for shards, switches for free, and talents change the night', async () => {
     const { defaultProgress, openSlot, switchSlot, talents, gadgetPrice } = await import('../src/core/progress');
-    const { nightMods } = await import('../src/core/mods');
     const p = defaultProgress();
     expect(openSlot(p, 0)).toBe(false);
     p.shards = 30;
@@ -174,13 +175,13 @@ describe('memory cabinet', () => {
     expect(openSlot(p, 0)).toBe(false);
     expect(p.shards).toBe(27);
     expect(talents(p)).toEqual(['habit']);
-    expect(nightMods([], ['uv'], talents(p)).actions).toBe(nightMods([], ['uv']).actions + 1);
+    expect(dayCosts([], talents(p)).ask).toBe(dayCosts([]).ask - 5);
     switchSlot(p, 0);
     expect(talents(p)).toEqual(['quiet']);
     expect(p.shards).toBe(27);
     openSlot(p, 4);
     switchSlot(p, 4);
-    expect(gadgetPrice(p, 'recorder')).toBe(210);
+    expect(gadgetPrice(p, 'monitor')).toBe(175);
   });
 });
 
@@ -249,5 +250,18 @@ describe('trophies, goals and the pact', () => {
     expect(hard.kind === 'solved' && plain.kind === 'solved' && hard.reward > plain.reward).toBe(true);
     const night = createNight(new Rng(1), r.cs.killer, { night: 2, extraChecks: 1 });
     expect(night.clearCount).toBe(8);
+  });
+});
+
+describe('perks for the day (part 40)', () => {
+  it('a quiet interrogation and a friendly warrant make less noise', () => {
+    expect(dayCosts([])).toEqual({ ask: 25, search: 60 });
+    expect(dayCosts(['quietAsk', 'friendlyWarrant'])).toEqual({ ask: 15, search: 35 });
+  });
+
+  it('gadgets turn into sure signs at the door', () => {
+    const m = nightMods([], ['peephole', 'camera']);
+    expect(m.sureLayers).toEqual(['tool', 'phobia']);
+    expect(nightMods([], ['monitor']).clearSigns).toBe(true);
   });
 });

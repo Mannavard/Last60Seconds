@@ -32,7 +32,7 @@ export const BALANCE = {
    */
   day: { alibiChance: 0.7, weaponChance: 0.8, searchAlibiChance: 0.3 },
   /** How much each day action alarms him, %: whoever it's about, it reaches him. */
-  noise: { ask: 25, search: 60 },
+  noise: { ask: 25, search: 60, quietAsk: 15, friendlySearch: 35 },
   /** Alertness, %: words change at the thresholds; past `flee` he's gone at once. Panic and a returning killer start him higher. */
   alert: { thresholds: [40, 70] as const, flee: 100, perPanic: 10, revenge: 20 },
   /** Trust = stars = authority (Part 33): nights the bureau gives you for a case. Index = stars. */
@@ -58,9 +58,6 @@ export const BALANCE = {
   weaponSight: 5,
   /** Traces found on the morning inspection (survivors only). */
   morningTraces: 2,
-  /** Recon actions (radio, light, window, water): how many per night and how much recon time each eats. */
-  actionsPerNight: 2,
-  actionSeconds: 3,
   /** Seconds to search one spot for evidence (the clock keeps running). */
   searchSeconds: 2.5,
 

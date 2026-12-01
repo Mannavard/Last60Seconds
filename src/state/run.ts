@@ -2,9 +2,10 @@ import { signal } from '@preact/signals';
 import { cycleMark, revealClues, takeEvidence, toggleStruck, type Clue } from '../core/caseGen';
 import type { Rumor } from '../core/night';
 import type { Observation } from '../core/observe';
-import { markTraitSeen } from '../core/progress';
+import { markTraitSeen, talents } from '../core/progress';
 import { advanceNight, createRun, nightRng, type Run, type RunContext } from '../core/run';
-import { interrogate, searchHome, type DayResult } from '../core/day';
+import { interrogate, searchHome, type DayCosts, type DayResult } from '../core/day';
+import { dayCosts } from '../core/mods';
 import { settleCase, type Verdict } from '../core/verdict';
 import { caseById, COPYCAT_BASE, DAILY_MIN, isRevengeCase, isStoryCase, REVENGE_BASE, TRAINING_CASE } from '../data/cases';
 import { BASE_POOL, FULL_POOL, LAYERS, poolFor, type LayerId } from '../data/traits';
@@ -113,14 +114,19 @@ function dayAct(f: (r: Run) => DayResult): DayResult {
   return res;
 }
 
+/** What day actions cost right now (perks, talents). */
+export function currentDayCosts(): DayCosts {
+  return dayCosts(progress.value.perks, talents(progress.value));
+}
+
 /** Day: interrogate someone (loud). */
 export function dayAsk(index: number): DayResult {
-  return dayAct((r) => interrogate(r, index));
+  return dayAct((r) => interrogate(r, index, currentDayCosts()));
 }
 
 /** Day: search a home with a warrant (very loud). */
 export function daySearch(index: number): DayResult {
-  return dayAct((r) => searchHome(r, index));
+  return dayAct((r) => searchHome(r, index, currentDayCosts()));
 }
 
 /** Cross a suspect out (or back in) on the board. */

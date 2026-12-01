@@ -60,6 +60,8 @@ export interface NightOptions {
   /** Extra checks per night (threat levels). */
   extraChecks?: number;
   sureRumors?: number;
+  /** Layers a gadget shows for sure at the door. */
+  sureLayers?: readonly LayerId[];
 }
 
 export function createNight(rng: Rng, killer: Killer, opts: NightOptions = {}): NightState {
@@ -75,7 +77,7 @@ export function createNight(rng: Rng, killer: Killer, opts: NightOptions = {}): 
   const k = Math.min(Math.max((opts.night ?? 2) - 1, 0), BALANCE.clearByNight.length - 1);
   const rumors = makeRumors(
     r, killer, opts.rumorCount ?? Math.max(0, BALANCE.doorSigns + (opts.extraRumors ?? 0)), opts.sureRumors ?? 0,
-    opts.pool ?? BASE_POOL, opts.rumorTruth ?? BALANCE.rumorTruth, opts.signLayers,
+    opts.pool ?? BASE_POOL, opts.rumorTruth ?? BALANCE.rumorTruth, opts.signLayers, opts.sureLayers,
   );
   return {
     house, spots, evidenceIndex, rumors, playerSpot: null, clearCount: BALANCE.clearByNight[k] + (opts.extraChecks ?? 0), searched: [], foundEvidence: false,
@@ -89,70 +91,42 @@ export function createNight(rng: Rng, killer: Killer, opts: NightOptions = {}): 
  */
 export function makeRumors(
   rng: Rng, killer: Killer, count: number, sure = 0, pool: TraitPool = BASE_POOL, truth: number = BALANCE.rumorTruth, order?: readonly LayerId[],
+  sureLayers: readonly LayerId[] = [],
 ): Rumor[] {
   const shuffled = rng.shuffle(LAYERS);
-  const layers = order ? [...order, ...shuffled.filter((l) => !order.includes(l))] : shuffled;
+  const first = [...sureLayers, ...(order ?? []).filter((l) => !sureLayers.includes(l))];
+  const layers = [...first, ...shuffled.filter((l) => !first.includes(l))];
   const out: Rumor[] = [];
-  for (let i = 0; i < Math.min(count + sure, layers.length); i++) {
+  for (let i = 0; i < Math.min(count + sure + sureLayers.length, layers.length); i++) {
     const layer = layers[i];
-    const isSure = i >= count;
+    const gadget = i < sureLayers.length;
+    const isSure = gadget || i >= count + sureLayers.length;
     const truthful = isSure || rng.chance(truth);
     const ids = pool[layer] as readonly string[];
     const real = killer[layer] as string;
     const traitId = truthful ? real : rng.pick(ids.filter((id) => id !== real));
     const def = (TRAITS[layer] as Record<string, TraitDef>)[traitId];
-    out.push({ layer, traitId, text: rng.pick(def.rumors), hint: def.doorHint, truthful, sure: isSure });
+    out.push({ layer, traitId, text: gadget ? gadgetSign(layer, traitId, def) : rng.pick(def.rumors), hint: def.doorHint, truthful, sure: isSure });
   }
   return out;
+}
+
+/** What a gadget shows at the door: the weapon through the peephole, his fear on the entrance camera. */
+const CAMERA: Record<string, string> = {
+  lame: 'хромает, тяжело опирается на перила.',
+  claustro: 'у лифта постоял — и пошёл пешком.',
+  hydro: 'обошёл лужу у подъезда по самому краю.',
+  nycto: 'прежде чем войти, включил свет в подъезде.',
+};
+function gadgetSign(layer: LayerId, traitId: string, def: TraitDef): string {
+  if (layer === 'tool') return `В глазок: ${def.seen}`;
+  if (layer === 'phobia') return `Камера у подъезда, 23:47: ${CAMERA[traitId] ?? def.rumors[0]}`;
+  return def.rumors[0];
 }
 
 export function hide(night: NightState, spotIndex: number): void {
   if (spotIndex < 0 || spotIndex >= night.spots.length) throw new Error(`hide: bad spot ${spotIndex}`);
   night.playerSpot = spotIndex;
-}
-
-/** Decoy gadget: all [noise] moves to one spot. */
-export function applyDecoy(night: NightState, spotIndex: number): void {
-  for (const s of night.spots) {
-    s.tags.delete('noise');
-    s.addedTags.delete('noise');
-  }
-  night.spots[spotIndex].tags.add('noise');
-  night.spots[spotIndex].addedTags.add('noise');
-}
-
-/** Things you can do to a spot during recon, to steer where he goes. */
-export type ReconAction = 'radio' | 'light' | 'window' | 'water';
-
-export const RECON_ACTIONS: Record<ReconAction, { label: string; done: string }> = {
-  radio: { label: 'РАДИО', done: 'Включил радио — теперь шумно только здесь.' },
-  light: { label: 'СВЕТ', done: 'Щёлкнул светом.' },
-  window: { label: 'ОКНО', done: 'Распахнул окно — тут всё на виду.' },
-  water: { label: 'ВОДА', done: 'Разлил воду — тут мокро.' },
-};
-
-function addTag(spot: NightSpot, tag: TagId): void {
-  spot.tags.add(tag);
-  spot.addedTags.add(tag);
-}
-
-/** Change a spot's tags: radio steals all [noise], light swaps [dark]↔[light], window adds [open], water adds [water]. */
-export function applyAction(night: NightState, kind: ReconAction, spotIndex: number): void {
-  const spot = night.spots[spotIndex];
-  if (!spot) throw new Error(`applyAction: bad spot ${spotIndex}`);
-  if (kind === 'radio') applyDecoy(night, spotIndex);
-  else if (kind === 'light') {
-    if (spot.tags.has('light')) {
-      spot.tags.delete('light');
-      spot.addedTags.delete('light');
-      addTag(spot, 'dark');
-    } else {
-      spot.tags.delete('dark');
-      spot.addedTags.delete('dark');
-      addTag(spot, 'light');
-    }
-  } else if (kind === 'window') addTag(spot, 'open');
-  else addTag(spot, 'water');
 }
 
 /** Search a spot for evidence. Returns true if the evidence was there. */

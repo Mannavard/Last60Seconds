@@ -152,7 +152,11 @@ export function loadProgress(store: KeyValueStore | null): Progress {
     // Saves from before gadgets were consumables: whatever was bought comes with a small supply.
     const old = (p as { gadgets?: GadgetId[] }).gadgets;
     const stock = p.stock ?? (old ? { ...d.stock, ...Object.fromEntries(old.map((g) => [g, 2])) } : d.stock);
-    return { ...d, ...p, stock: { ...d.stock, ...stock }, service: { ...d.service, ...p.service } };
+    // Gadgets that no longer exist (the old recorder and chalk) are dropped.
+    const ids = Object.keys(d.stock) as GadgetId[];
+    const merged = { ...d.stock, ...stock } as Record<string, number>;
+    const loadout = (p.loadout ?? d.loadout).filter((g) => ids.includes(g));
+    return { ...d, ...p, stock: Object.fromEntries(ids.map((id) => [id, merged[id]])) as Record<GadgetId, number>, loadout, service: { ...d.service, ...p.service } };
   } catch {
     return defaultProgress();
   }

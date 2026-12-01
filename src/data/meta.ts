@@ -5,11 +5,11 @@ import type { TalentId } from './cabinet';
 export type PactId = 'liars' | 'thorough' | 'dark' | 'rushed' | 'mute' | 'hasty';
 
 export const PACT: Record<PactId, { name: string; desc: string }> = {
-  liars: { name: 'Слухи лгут', desc: 'Слух правдив только в 60% случаев.' },
+  liars: { name: 'Гулкий подъезд', desc: 'У двери легко ослышаться: признак верен лишь в 60% случаев.' },
   thorough: { name: 'Дотошный', desc: '+1 проверка каждую ночь.' },
   dark: { name: 'Без света', desc: 'УФ-фонарь не работает.' },
   rushed: { name: 'Спешка', desc: '−3 с на разведку.' },
-  mute: { name: 'Глухая дверь', desc: '−1 слух за ночь.' },
+  mute: { name: 'Глухая дверь', desc: '−1 признак у двери за ночь.' },
   hasty: { name: 'Он быстрее', desc: '−2 с, чтобы спрятаться.' },
 };
 export const PACT_REWARD = 0.2;
@@ -26,14 +26,14 @@ export interface Trophy {
 }
 
 export const TROPHIES: readonly Trophy[] = [
-  { id: 'tool:axe', name: 'Топор Плотника', desc: '+1 действие в разведке.', effect: 'habit' },
+  { id: 'tool:axe', name: 'Топор Плотника', desc: 'Допрос настораживает его на 5% меньше.', effect: 'habit' },
   { id: 'tool:shock', name: 'Шокер', desc: '+1 заряд УФ-фонаря.', effect: 'foresight' },
   { id: 'tool:knife', name: 'Складной нож', desc: 'Обыск на 0.7 с быстрее.', effect: 'quiet' },
   { id: 'tool:hammer', name: 'Молоток', desc: '+3 с, чтобы спрятаться.', effect: 'cold' },
-  { id: 'pattern:pedant', name: 'Мел педанта', desc: '+1 слух за ночь.', effect: 'whisper' },
+  { id: 'pattern:pedant', name: 'Мел педанта', desc: '+1 признак у двери за ночь.', effect: 'whisper' },
   { id: 'pattern:brawler', name: 'Дверная цепочка', desc: '+4 с на разведку.', effect: 'patience' },
   { id: 'pattern:sadist', name: 'Кастет', desc: 'Погибнув, запоминаешь на 1 наблюдение больше.', effect: 'bodyMemory' },
-  { id: 'pattern:returner', name: 'Связка ключей', desc: 'Один слух за ночь — всегда правда.', effect: 'beast' },
+  { id: 'pattern:returner', name: 'Связка ключей', desc: 'Один признак у двери за ночь — всегда верный.', effect: 'beast' },
 ];
 
 /* ---------- The case of a lifetime: goals that pay in memory shards ---------- */

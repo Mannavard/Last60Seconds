@@ -2,7 +2,7 @@
  * Gadgets are consumables: one of each to start with, then bought in the office.
  * You take up to 2 kinds into a case; each use (UV) or each night (the others) spends one.
  */
-export type GadgetId = 'uv' | 'recorder' | 'chalk';
+export type GadgetId = 'uv' | 'peephole' | 'camera' | 'monitor';
 
 export interface GadgetDef {
   id: GadgetId;
@@ -13,8 +13,9 @@ export interface GadgetDef {
 
 export const GADGETS: Record<GadgetId, GadgetDef> = {
   uv: { id: 'uv', name: 'УФ-лампа', desc: 'Одна вспышка: до прихода убийцы подсвечивает комнату со следами улики.', price: 600 },
-  recorder: { id: 'recorder', name: 'Кассета для диктофона', desc: 'На одну ночь: один слух из-за двери — точно правда.', price: 300 },
-  chalk: { id: 'chalk', name: 'Мел и спички', desc: 'На одну ночь: +1 действие в разведке.', price: 200 },
+  peephole: { id: 'peephole', name: 'Широкий глазок', desc: 'На одну ночь: у двери видно, что у него в руке, — точный признак оружия.', price: 350 },
+  camera: { id: 'camera', name: 'Камера у подъезда', desc: 'На одну ночь: запись того, как он входит, — точный признак его страха.', price: 400 },
+  monitor: { id: 'monitor', name: 'Радионяня на площадке', desc: 'На одну ночь: всё, что слышно у двери, — без ошибок.', price: 250 },
 };
 
 export const LOADOUT_SIZE = 2;
@@ -22,7 +23,7 @@ export const LOADOUT_SIZE = 2;
 export const START_STOCK = 1;
 
 /** "Flashes of intuition": one of three after each solved case, kept for good. */
-export type PerkId = 'longRecon' | 'fastSearch' | 'steadyHands' | 'sharpEar' | 'secondLook';
+export type PerkId = 'longRecon' | 'fastSearch' | 'steadyHands' | 'sharpEar' | 'secondLook' | 'quietAsk' | 'friendlyWarrant';
 
 export interface PerkDef {
   id: PerkId;
@@ -34,7 +35,9 @@ export const PERKS: Record<PerkId, PerkDef> = {
   longRecon: { id: 'longRecon', name: 'Тихий шаг', desc: '+4 с на разведку.' },
   fastSearch: { id: 'fastSearch', name: 'Намётанный глаз', desc: 'Обыск укрытия — 1.5 с вместо 2.5.' },
   steadyHands: { id: 'steadyHands', name: 'Холодная голова', desc: '+3 с, чтобы спрятаться.' },
-  sharpEar: { id: 'sharpEar', name: 'Чуткое ухо', desc: '+1 слух за ночь.' },
+  sharpEar: { id: 'sharpEar', name: 'Чуткий сон', desc: '+1 признак у двери каждую ночь.' },
   secondLook: { id: 'secondLook', name: 'Последний взгляд', desc: 'Погибнув, запоминаешь 2 наблюдения, а не одно.' },
+  quietAsk: { id: 'quietAsk', name: 'Тихий допрос', desc: 'Допрос настораживает его на 15%, а не на 25%.' },
+  friendlyWarrant: { id: 'friendlyWarrant', name: 'Ордер по знакомству', desc: 'Обыск настораживает его на 35%, а не на 60%.' },
 };
 

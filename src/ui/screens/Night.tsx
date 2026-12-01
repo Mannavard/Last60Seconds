@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { LAYER_NAMES } from '../../data/traits';
-import { RECON_ACTIONS, type ReconAction } from '../../core/night';
 import {
-  actionsLeft, bubble, uvRoom, beginNight, choose, doAction, nightMemories, chosen, endHide, night, nightNumber, notice, pauseNight, phase, phaseTotal, purge,
+  bubble, uvRoom, beginNight, choose, nightMemories, chosen, endHide, night, nightNumber, notice, pauseNight, phase, phaseTotal, purge,
   resumeNight, searching, startHide, startSearch, timeLeft, useUv, uvCharges,
 } from '../../state/night';
 import { finished, flash, ghost, log, nightClues, nightSeen, playPurge, resetPurge, speed, toggleSpeed } from '../../state/purgePlayer';
@@ -121,16 +120,6 @@ export function Night() {
       {ph === 'door' && <Button variant="danger" disabled={chosen.value === null} onClick={endHide}>Я ГОТОВ ▶</Button>}
     </div>
   );
-  const tools = ph === 'recon' && (
-    <div class="night__tools" role="group" aria-label="Действия с укрытием">
-      <span class="dim">С укрытием ×{actionsLeft.value}:</span>
-      {(Object.keys(RECON_ACTIONS) as ReconAction[]).map((k) => (
-        <Button key={k} small disabled={chosen.value === null || actionsLeft.value <= 0 || searching.value !== null} onClick={() => doAction(k)}>
-          {RECON_ACTIONS[k].label}
-        </Button>
-      ))}
-    </div>
-  );
   const hintLine = <p class={`night__hint${notice.value ? ' night__hint--notice' : ''}`} aria-live="polite">{hint}</p>;
   const showSpots = ph !== 'purge' || (finished.value && ghost.value);
 
@@ -151,7 +140,6 @@ export function Night() {
             <section class="night-side__block">
               {hintLine}
               {actions}
-              {tools}
             </section>
           )}
           {ph === 'purge' && !finished.value && <PurgeLog />}
@@ -206,7 +194,6 @@ export function Night() {
           )}
           {hintLine}
           {actions}
-          {tools}
         </div>
       )}
       {showSpots && <SpotStrip />}

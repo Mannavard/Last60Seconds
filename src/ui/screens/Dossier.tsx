@@ -7,7 +7,7 @@ import type { Evidence } from '../../core/caseGen';
 import { BALANCE } from '../../data/balance';
 import { LAYERS, LAYER_NAMES, TRAITS, type LayerId, type TraitDef } from '../../data/traits';
 import { spriteUrl } from '../../render/sprites';
-import { closeCase, dayAsk, daySearch, nextNight, run, toggleMark, toggleSuspect } from '../../state/run';
+import { closeCase, currentDayCosts, dayAsk, daySearch, nextNight, run, toggleMark, toggleSuspect } from '../../state/run';
 import { Button } from '../components/Button';
 import { EvidenceCard } from '../components/EvidenceCard';
 import { Modal } from '../components/Modal';
@@ -94,10 +94,11 @@ export function Dossier() {
     else toggleSuspect(s.index);
   };
 
+  const costs = currentDayCosts();
   const PROMPTS = {
     arrest: 'Кого арестовать? Нажми на карточку.',
-    ask: `Кого допросить? +${BALANCE.noise.ask}% к его настороженности.`,
-    search: `К кому с обыском? +${BALANCE.noise.search}% — это очень громко.`,
+    ask: `Кого допросить? +${costs.ask}% к его настороженности.`,
+    search: `К кому с обыском? +${costs.search}% — это очень громко.`,
   } as const;
 
   const gone = fled(r);
@@ -125,7 +126,7 @@ export function Dossier() {
   );
 
   const fits = cs.suspects.filter((x) => inPlay(cs, x)).length;
-  const left = actionsLeft(r);
+  const left = actionsLeft(r, costs);
   // The tutorial opens the day once the house has had its say (after the second night).
   const dayOpen = !fromNight && (r.tutorial ? cs.night >= 2 : r.observations.length + r.deaths > 0);
   const lesson = Boolean(r.tutorial);
@@ -231,8 +232,8 @@ export function Dossier() {
                 <span class="alert-bar__label">{Math.min(r.alert, BALANCE.alert.flee)}%</span>
               </div>
               <div class="day__actions">
-                <Button small disabled={!canAct(r)} onClick={() => act('ask')}>ДОПРОС +{BALANCE.noise.ask}%</Button>
-                <Button small disabled={!canAct(r)} onClick={() => act('search')}>ОБЫСК +{BALANCE.noise.search}%</Button>
+                <Button small disabled={!canAct(r)} onClick={() => act('ask')}>ДОПРОС +{costs.ask}%</Button>
+                <Button small disabled={!canAct(r)} onClick={() => act('search')}>ОБЫСК +{costs.search}%</Button>
               </div>
               <p class="dim day__help">
                 Каждый допрос и обыск доходит до него. Перевалит за 100% — уедет сразу, и дело провалено.

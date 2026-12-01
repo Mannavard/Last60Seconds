@@ -1,6 +1,6 @@
 import { signal } from '@preact/signals';
 import { sfx, rumorSound } from '../audio/sfx';
-import { applyAction, createNight, hide, RECON_ACTIONS, runPurge, search, tracesRoom, type ReconAction, type NightOutcome, type NightState, type PurgeStep, type Rumor } from '../core/night';
+import { createNight, hide, runPurge, search, tracesRoom, type NightOutcome, type NightState, type PurgeStep, type Rumor } from '../core/night';
 import type { PurgePlan } from '../core/killer';
 import type { Observation } from '../core/observe';
 import { nightRng } from '../core/run';
@@ -46,7 +46,6 @@ export const searching = signal<{ spot: number; progress: number } | null>(null)
 /** Bumped after each search so the UI re-reads night.searched / foundEvidence. */
 export const searchTick = signal(0);
 export const uvCharges = signal(0);
-export const actionsLeft = signal(0);
 /** Memories that came back tonight (from dying or an empty search). */
 export const nightMemories = signal<string[]>([]);
 export const purge = signal<PurgeResult | null>(null);
@@ -74,7 +73,7 @@ export function beginNight(): void {
   const r = run.value;
   if (!r) return;
   stopTimer();
-  // Passive gadgets (recorder, chalk) work for one night and are spent when it starts;
+  // Passive gadgets (peephole, camera, baby monitor) work for one night and are spent when it starts;
   // the UV lamp is spent only when switched on.
   const atHand = gadgetsAtHand(progress.value);
   mods = nightMods(progress.value.perks, atHand, talents(progress.value));
@@ -89,9 +88,10 @@ export function beginNight(): void {
     signLayers: r.tutorial && r.cs.night === 1 ? ['phobia', 'sense'] : undefined,
     keepEvidence: difficultyOf(progress.value, r.tutorial).keepEvidence,
     sureRumors: mods.sureRumors,
+    sureLayers: mods.sureLayers,
     deadSeen: mods.deadSeen,
     pool: r.pool,
-    rumorTruth: r.pact.includes('liars') ? 0.6 : BALANCE.rumorTruth,
+    rumorTruth: mods.clearSigns ? 1 : r.pact.includes('liars') ? 0.6 : BALANCE.rumorTruth,
     extraChecks: (r.pact.includes('thorough') ? 1 : 0) + r.extraChecks,
   });
   nightNumber.value = r.cs.night;
@@ -103,7 +103,6 @@ export function beginNight(): void {
   uvCharges.value = r.pact.includes('dark') ? 0 : Math.min(mods.uvCharges, progress.value.stock.uv ?? 0);
   if (r.pact.includes('rushed')) mods.reconSeconds = Math.max(5, mods.reconSeconds - 3);
   if (r.pact.includes('hasty')) mods.hideSeconds = Math.max(5, mods.hideSeconds - 2);
-  actionsLeft.value = mods.actions;
   purge.value = null;
   rumorsShown = 0;
   handleTurned = false;
@@ -278,19 +277,6 @@ export function endHide(): void {
   const view = limitedViewRooms();
   if (view && result.outcome.survived) result.observations = seenFrom(result.observations, n.spots, view);
   purge.value = result;
-}
-
-/** Recon action on the spot you're at. Costs recon time. */
-export function doAction(kind: ReconAction): void {
-  const n = night.value;
-  const at = chosen.value;
-  if (!n || at === null || phase.value !== 'recon' || actionsLeft.value <= 0 || searching.value) return;
-  applyAction(n, kind, at);
-  actionsLeft.value -= 1;
-  elapsedBeforePause += BALANCE.actionSeconds;
-  night.value = { ...n };
-  sfx.step(0.6);
-  say(RECON_ACTIONS[kind].done);
 }
 
 /** Rooms the hidden player can see, or null when every room is visible (easy, normal) / nobody is hidden. */
