@@ -38,7 +38,8 @@ export function Night() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (/^[0-9]$/.test(e.key)) choose(e.key === '0' ? 9 : Number(e.key) - 1);
+      if (e.code === 'KeyJ' && phase.value !== 'purge') go('dossier', { fromNight: true });
+      else if (/^[0-9]$/.test(e.key)) choose(e.key === '0' ? 9 : Number(e.key) - 1);
       else if (e.key === ' ') {
         e.preventDefault();
         if (phase.value === 'recon') startHide();
@@ -75,7 +76,7 @@ export function Night() {
       <div style={{ width: `${ph === 'purge' ? 0 : (timeLeft.value / phaseTotal.value) * 100}%` }} />
     </div>
   );
-  const journal = <Button small disabled={ph === 'purge'} onClick={() => go('dossier', { fromNight: true })}>ЖУРНАЛ</Button>;
+  const journal = <Button small disabled={ph === 'purge'} onClick={() => go('dossier', { fromNight: true })}>{desk ? 'ЖУРНАЛ [J]' : 'ЖУРНАЛ'}</Button>;
   const actions = (
     <div class="night__actions">
       <Button small disabled={uvCharges.value <= 0} onClick={useUv}>

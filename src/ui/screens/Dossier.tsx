@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { contradicts, fitsJournal, isLocked, markOf, pickedTrait, type Suspect } from '../../core/caseGen';
 import { isLastNight } from '../../core/run';
 import { LAYERS, LAYER_NAMES, TRAITS, type LayerId, type TraitDef } from '../../data/traits';
@@ -29,12 +29,21 @@ export function Dossier() {
   const [asking, setAsking] = useState(false);
   const [alibiShown, setAlibiShown] = useState<{ name: string; alibi: Alibi } | null>(null);
 
+  // Opened mid-night: read-only peek, return to the map.
+  const fromNight = Boolean(route.value.params?.fromNight);
+  useEffect(() => {
+    if (!fromNight) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' || e.code === 'KeyJ') back();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [fromNight]);
+
   if (!r) {
     queueMicrotask(() => reset('office'));
     return null;
   }
-  // Opened mid-night: read-only peek, return to the map.
-  const fromNight = Boolean(route.value.params?.fromNight);
   const { cs } = r;
   const nightsSeen = [...new Set(r.observations.map((o) => o.night))].sort((a, b) => b - a);
 

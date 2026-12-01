@@ -292,3 +292,77 @@
   /* Verdict: the morning paper or the closed file, centred on the desk. */
   .screen--desk-paper .screen__body { max-width: 780px; }
 }
+
+/* ---------- Phone look of the in-between screens ---------- */
+@media (max-width: 1023px), (max-height: 559px) {
+  /* The main action is always under your thumb: a bar stuck to the bottom of the screen. */
+  .screen--desk .screen__foot {
+    position: sticky;
+    bottom: 0;
+    z-index: 20;
+    margin: 0 calc(-1 * var(--gutter)) calc(-1 * (var(--gutter) + var(--safe-bottom)));
+    padding: 10px var(--gutter) calc(10px + var(--safe-bottom));
+    background: rgba(10, 8, 24, 0.96);
+    border-top: 3px solid var(--line);
+    box-shadow: 0 -10px 24px rgba(0, 0, 0, 0.55);
+    flex-wrap: nowrap;
+  }
+  .screen--desk .screen__foot .btn { flex: 1; min-width: 0; padding-left: 4px; padding-right: 4px; font-size: 9px; white-space: nowrap; }
+  .screen--desk .screen__foot .dossier__prompt { flex: 2; font-size: 14px; }
+  .screen--desk .screen__head { position: sticky; top: 0; z-index: 20; margin: calc(-1 * (var(--gutter) + var(--safe-top))) calc(-1 * var(--gutter)) 0; padding: calc(10px + var(--safe-top)) var(--gutter) 10px; background: rgba(10, 8, 24, 0.96); border-bottom: 2px solid var(--line); }
+
+  /* Briefing: the case photo is a full-width header with the title on it. */
+  .screen--desk-folder .briefing { gap: 14px; }
+  .screen--desk-folder .briefing > .case-photo {
+    margin: -16px calc(-1 * var(--gutter)) 0;
+    aspect-ratio: 16 / 10;
+    border: none;
+    box-shadow: none;
+    border-bottom: 3px solid var(--line);
+  }
+  .screen--desk-folder .briefing > .case-photo::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to bottom, transparent 45%, rgba(10, 8, 24, 0.95));
+  }
+  .screen--desk-folder .briefing__title { font-size: 18px; margin-top: -54px; position: relative; text-shadow: 3px 3px 0 #000; }
+
+  /* Journal and encyclopedia: compact tabs in one row that stay at the top while you scroll. */
+  .screen--desk-board .journal__tabs, .screen--desk-archive .tabs {
+    position: sticky;
+    top: 58px;
+    z-index: 15;
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: 0;
+    margin: 0 calc(-1 * var(--gutter));
+    padding: 0 var(--gutter);
+    background: rgba(10, 8, 24, 0.96);
+    border-bottom: 2px solid var(--line);
+    scrollbar-width: none;
+  }
+  .screen--desk-board .journal__tabs::-webkit-scrollbar, .screen--desk-archive .tabs::-webkit-scrollbar { display: none; }
+  .screen--desk-board .journal__tabs .btn, .screen--desk-archive .tabs .btn {
+    flex: 1 0 auto;
+    min-height: 44px;
+    padding: 0 12px;
+    border: none;
+    border-bottom: 3px solid transparent;
+    background: none;
+    box-shadow: none;
+    color: var(--dim);
+    font-size: 9px;
+  }
+  .screen--desk-board .journal__tabs .btn[aria-selected='true'], .screen--desk-archive .tabs .btn[aria-selected='true'] {
+    background: none;
+    color: var(--cyan);
+    border-bottom-color: var(--cyan);
+  }
+  .screen--desk-board .journal > section { border: none; background: none; padding: 0; }
+  .screen--desk-board .journal > section > h3:first-child { display: none; }
+
+  /* Verdict: the result reads top to bottom, the way back stays at the bottom. */
+  .screen--desk-paper .screen__body { justify-content: flex-start; padding-top: 8px; }
+}
