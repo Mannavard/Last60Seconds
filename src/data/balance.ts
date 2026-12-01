@@ -23,6 +23,10 @@ export const BALANCE = {
   rumorTimes: [1.5, 4.5, 7.5] as const,
   uvChargesPerNight: 1,
   suspectCount: 8,
+  /** Evidence against people (Part 30): facts per bundle of papers, facts proving the killer, true-but-useless facts. */
+  evidence: { factsPerCard: 3, killerFacts: 2, redHerrings: 2 },
+  /** Arrest reward by how many of his traits the evidence proves: 0, 1, 2+. */
+  proofReward: [0.3, 0.7, 1] as const,
   rumorsPerNight: 2,
   /** Rumours per night, nights 1..5: the trail goes cold. */
   rumorsByNight: [3, 2, 2, 1, 1] as const,

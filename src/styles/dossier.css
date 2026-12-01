@@ -98,6 +98,9 @@
 .suspect--off .suspect__name { text-decoration: line-through; }
 .suspect__trait.guess-ok { color: var(--warn); }
 .suspect__trait.guess-bad { color: #6a6488; text-decoration: line-through; }
+.suspect__trait.unknown { color: #6a6488; }
+.evidence__facts { margin: 6px 0 0; padding-left: 18px; }
+.evidence__facts li { margin: 2px 0; }
 
 .debrief { text-align: left; width: min(620px, 100%); }
 .debrief ul { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 3px; font-size: 16px; }

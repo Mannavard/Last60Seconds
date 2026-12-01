@@ -124,6 +124,7 @@ describe('flawless case and interrogation', () => {
     const p = defaultProgress();
     p.stars = 1;
     const run = createRun(CASES[0], 's1');
+    run.cs.found = run.cs.deck.map((e) => e.id);
     const v = settleCase(p, run, run.cs.killerIndex);
     expect(v).toMatchObject({ kind: 'solved', flawless: true });
     expect(p.stars).toBe(2);

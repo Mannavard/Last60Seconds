@@ -1,4 +1,5 @@
-import { isKiller } from './caseGen';
+import { isKiller, proofAgainst } from './caseGen';
+import { BALANCE } from '../data/balance';
 import { addFlag, gainShards, gainStar, hasTalent, loseStar, markSolved, offerPerks, type Progress } from './progress';
 import { SHARDS } from '../data/memories';
 import { FINAL_CASE, TRAINING_CASE } from '../data/cases';
@@ -7,11 +8,14 @@ import { CASES, COPYCAT_BASE, DAILY_MIN } from '../data/cases';
 import { GOALS, PACT_REWARD, TROPHIES } from '../data/meta';
 import type { Run } from './run';
 
+/** Open-board cases (the tutorial) count as fully proven. */
+const LAYERS_PROVEN = 4;
+
 export const REWARD = { base: 1000, perSavedNight: 250, wrongArrest: 600, escaped: 300 } as const;
 
 /** Every verdict, good or bad, brings memories back (`memories` = the flashes it unlocked). */
 export type Verdict = (
-  | { kind: 'solved'; caseId: number; suspect: number; reward: number; savedNights: number; flawless: boolean; ending: boolean }
+  | { kind: 'solved'; caseId: number; suspect: number; reward: number; savedNights: number; flawless: boolean; ending: boolean; proof: number }
   | { kind: 'wrong'; caseId: number; suspect: number; penalty: number; gameOver: boolean }
   | { kind: 'escaped'; caseId: number; penalty: number; gameOver: boolean }
 ) & {
@@ -36,7 +40,10 @@ export function settleCase(p: Progress, run: Run, suspect: number | null): Verdi
   if (suspect !== null && isKiller(cs, suspect)) {
     const savedNights = cs.maxNights - cs.night;
     const bonus = hasTalent(p, 'debtor') ? 300 : 0;
-    const reward = bonus + Math.round((REWARD.base + REWARD.perSavedNight * savedNights) * (1 + PACT_REWARD * run.pact.length));
+    // Right man, but how much of it holds up in court? Papers that prove his traits pay.
+    const proof = cs.open ? LAYERS_PROVEN : proofAgainst(cs, suspect);
+    const proofMul = BALANCE.proofReward[Math.min(proof, BALANCE.proofReward.length - 1)];
+    const reward = bonus + Math.round((REWARD.base + REWARD.perSavedNight * savedNights) * (1 + PACT_REWARD * run.pact.length) * proofMul);
     p.budget += reward;
     if (caseId >= DAILY_MIN) {
       const best = p.daily[caseId];
@@ -49,7 +56,8 @@ export function settleCase(p: Progress, run: Run, suspect: number | null): Verdi
     addFlag(p, 'solved');
     if (flawless) addFlag(p, 'flawless');
     for (const l of ['sense', 'phobia', 'pattern', 'tool'] as const) addFlag(p, `killer:${l}:${cs.killer[l]}`);
-    if (flawless) gainStar(p);
+    // No proof — no trust: the bureau doesn't give a star back for a lucky guess.
+    if (flawless && proof > 0) gainStar(p);
     offerPerks(p, new Rng(run.seed).fork('perks'));
     const ending = caseId === FINAL_CASE.id;
     if (ending) p.endingSeen = true;
@@ -64,7 +72,7 @@ export function settleCase(p: Progress, run: Run, suspect: number | null): Verdi
       }
     }
     const goals = checkGoals(p, run, true, ending, memories);
-    return { kind: 'solved', caseId, suspect, reward, savedNights, flawless, ending, memories, trophies, goals };
+    return { kind: 'solved', caseId, suspect, reward, savedNights, flawless, ending, proof, memories, trophies, goals };
   }
   if (suspect !== null) {
     addFlag(p, 'wrong');
@@ -116,7 +124,7 @@ function settleTraining(p: Progress, run: Run, suspect: number | null): Verdict 
   if (suspect !== null && isKiller(run.cs, suspect)) {
     const reward = first ? 500 : 0;
     p.budget += reward;
-    return { kind: 'solved', caseId: run.caseId, suspect, reward, savedNights: 0, flawless: run.deaths === 0, ending: false, memories: [] };
+    return { kind: 'solved', caseId: run.caseId, suspect, reward, savedNights: 0, flawless: run.deaths === 0, ending: false, proof: LAYERS_PROVEN, memories: [] };
   }
   if (suspect !== null) return { kind: 'wrong', caseId: run.caseId, suspect, penalty: 0, gameOver: false, memories: [] };
   return { kind: 'escaped', caseId: run.caseId, penalty: 0, gameOver: false, memories: [] };

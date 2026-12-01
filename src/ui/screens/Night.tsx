@@ -8,6 +8,7 @@ import {
 import { finished, flash, ghost, log, nightClues, nightSeen, playPurge, resetPurge, speed, toggleSpeed } from '../../state/purgePlayer';
 import { run } from '../../state/run';
 import { Button } from '../components/Button';
+import { EvidenceCard } from '../components/EvidenceCard';
 import { HouseMap } from '../components/HouseMap';
 import { Observations } from '../components/Observations';
 import { SoundToggle } from '../components/SoundToggle';
@@ -251,13 +252,15 @@ function NightResult() {
       <p>{detail}</p>
       {seen.length > 0 && <Observations items={seen} />}
       {clues.map((c, i) =>
-        c.kind === 'trait' ? (
+        c.kind === 'evidence' ? (
+          <EvidenceCard key={i} evidence={c.evidence} suspects={run.value?.cs.suspects ?? []} />
+        ) : c.kind === 'trait' ? (
           <div key={i} class="quote">
             <span class="quote__head">✉ Улика из обыска:</span> «{c.trait.clue}»
             <span class="quote__fact">→ {LAYER_NAMES[c.layer]}: <b>{c.trait.name}</b> — {c.trait.desc}</span>
           </div>
         ) : (
-          <p key={i} class="dim">✉ Всё о нём уже известно. Лишняя улика ушла прессе: +$100.</p>
+          <p key={i} class="dim">✉ Бумаги по делу уже собраны. Лишнее ушло прессе: +$100.</p>
         ),
       )}
       {nightMemories.value.map((m) => (

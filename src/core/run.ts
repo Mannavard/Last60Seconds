@@ -61,6 +61,8 @@ export function createRun(info: CaseInfo, seed: string, pool: TraitPool = BASE_P
     fixed,
     revealed: info.hint ? [info.hint.layer] : [],
     pool,
+    // The lesson keeps everyone's traits on the cards: it teaches the night, not the papers.
+    open: info.id === TRAINING_CASE.id,
   });
   if (info.id === FINAL_CASE.id) {
     // The final case: his traits are the agent's own, and the agent is on the board.

@@ -75,6 +75,13 @@ export function Verdict() {
         <div class="panel verdict__reward">
           <p>Награда: <b>${v.reward}</b></p>
           <p class="dim">$1000 + $250 × {v.savedNights} сэкономленных ночей</p>
+          <p class="dim">
+            {v.proof >= 2
+              ? `Улики доказывают ${v.proof} из 4 его примет — суд не сомневается.`
+              : v.proof === 1
+                ? 'Улики доказывают только одну его примету. Адвокат торговался — награду урезали.'
+                : 'Против него ни одной бумаги. Взяли по чутью — Отдел заплатил гроши и косо смотрит.'}
+          </p>
         </div>
         {v.ending && (
           <div class="panel verdict__ending">
@@ -92,7 +99,7 @@ export function Verdict() {
           </div>
         )}
         <Memories list={v.memories} />
-        {v.flawless && <p class="verdict__unlock">Ни одной смерти в трансе — репутация растёт: {starLine}</p>}
+        {v.flawless && v.proof > 0 && <p class="verdict__unlock">Ни одной смерти в трансе — репутация растёт: {starLine}</p>}
         <Debrief r={r} />
         {progress.value.perkOffer.length > 0 && (
           <>

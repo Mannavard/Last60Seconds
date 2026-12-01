@@ -3,13 +3,20 @@ import { defaultProgress } from '../src/core/progress';
 import { createRun } from '../src/core/run';
 import { REWARD, settleCase } from '../src/core/verdict';
 import { CASES } from '../src/data/cases';
+import { BALANCE } from '../src/data/balance';
 
 const fresh = () => createRun(CASES[0], 'verdict');
+/** All the papers found: the arrest is fully proven. */
+const proven = () => {
+  const r = fresh();
+  r.cs.found = r.cs.deck.map((e) => e.id);
+  return r;
+};
 
 describe('settleCase', () => {
   it('right arrest pays a bonus per saved night and unlocks the next case', () => {
     const p = defaultProgress();
-    const run = fresh();
+    const run = proven();
     run.cs.night = 2;
     const v = settleCase(p, run, run.cs.killerIndex);
     expect(v).toMatchObject({ kind: 'solved', savedNights: 3, reward: REWARD.base + 3 * REWARD.perSavedNight });
@@ -29,6 +36,16 @@ describe('settleCase', () => {
     expect(p.stars).toBe(0);
     expect(p.budget).toBe(-3 * REWARD.wrongArrest);
     expect(p.unlockedCase).toBe(1);
+  });
+
+  it('a right arrest without papers pays little and wins no star back', () => {
+    const p = defaultProgress();
+    p.stars = 2;
+    const run = fresh();
+    run.cs.night = 2;
+    const v = settleCase(p, run, run.cs.killerIndex);
+    expect(v).toMatchObject({ kind: 'solved', proof: 0, reward: Math.round((REWARD.base + 3 * REWARD.perSavedNight) * BALANCE.proofReward[0]) });
+    expect(p.stars).toBe(2);
   });
 
   it('letting him go costs a star', () => {

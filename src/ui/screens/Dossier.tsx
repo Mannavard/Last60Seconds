@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'preact/hooks';
 import { coach, coachTry } from '../../state/tutorial';
-import { contradicts, fitsJournal, isLocked, markOf, pickedTrait, type Suspect } from '../../core/caseGen';
+import { contradicts, fitsJournal, isLocked, knownAbout, markOf, pickedTrait, type Suspect } from '../../core/caseGen';
 import { isLastNight } from '../../core/run';
 import { LAYERS, LAYER_NAMES, TRAITS, type LayerId, type TraitDef } from '../../data/traits';
 import { spriteUrl } from '../../render/sprites';
 import { closeCase, interrogateSuspect, nextNight, run, toggleMark, toggleSuspect } from '../../state/run';
 import type { Alibi } from '../../core/run';
 import { Button } from '../components/Button';
+import { EvidenceCard } from '../components/EvidenceCard';
 import { Modal } from '../components/Modal';
 import { Observations } from '../components/Observations';
 import { Screen } from '../components/Screen';
@@ -99,6 +100,11 @@ export function Dossier() {
 
   const fits = cs.suspects.filter((x) => fitsJournal(cs, x) && !cs.struck.includes(x.index) && r.alibis[x.index] !== 'clear').length;
   const cap = (t: string) => t[0].toUpperCase() + t.slice(1);
+  /** Traits the papers prove about a person. */
+  const provenNames = (s: Suspect) => LAYERS.flatMap((l) => {
+    const t = knownAbout(cs, s, l).trait;
+    return t ? [traitDef(l, t).name] : [];
+  });
 
   return (
     <Screen desk="board" title="ЖУРНАЛ" footer={footer} headerRight={<span class="dossier__nights">Ночь {cs.night}/{cs.maxNights}</span>}>
@@ -111,7 +117,13 @@ export function Dossier() {
       <div class={`journal journal--${tab}`}>
         <section class="journal__notes panel">
           <h3>ЗАМЕТКИ</h3>
-          {nightsSeen.length === 0 && r.rumors.length === 0 && <p class="dim">Пока пусто. Переживи ночь — и запиши, что видел.</p>}
+          {nightsSeen.length === 0 && r.rumors.length === 0 && cs.found.length === 0 && <p class="dim">Пока пусто. Переживи ночь — и запиши, что видел.</p>}
+          {cs.found.length > 0 && (
+            <details open>
+              <summary>Улики ({cs.found.length} из {cs.deck.length})</summary>
+              {cs.deck.filter((e) => cs.found.includes(e.id)).map((e) => <EvidenceCard key={e.id} evidence={e} suspects={cs.suspects} />)}
+            </details>
+          )}
           {nightsSeen.map((nightNo, i) => (
             <details key={nightNo} open={i === 0}>
               <summary>Ночь {nightNo}</summary>
@@ -162,7 +174,11 @@ export function Dossier() {
         <section class={`journal__board dossier__board${arresting ? ' dossier__board--arrest' : ''}`}>
           <h3>ПОДОЗРЕВАЕМЫЕ · подходят {fits} из {cs.suspects.length}</h3>
           <p class="dim dossier__help">
-            {arresting ? 'Ошибёшься — газета и минус звезда.' : 'Кто противоречит журналу — погашен сам. Тап — вычеркнуть вручную.'}
+            {arresting
+              ? 'Ошибёшься — газета и минус звезда. Без улик против него даже верный арест почти ничего не принесёт.'
+              : cs.open
+                ? 'Кто противоречит журналу — погашен сам. Тап — вычеркнуть вручную.'
+                : 'Черты людей открывают только улики. Кто противоречит журналу — погашен сам. Тап — вычеркнуть вручную.'}
           </p>
           <div class="suspects">
             {cs.suspects.map((s) => {
@@ -184,10 +200,13 @@ export function Dossier() {
                       <span class={`alibi alibi--${r.alibis[s.index]}`}>{r.alibis[s.index] === 'clear' ? 'алиби подтвердилось' : 'алиби нет'}</span>
                     )}
                     {LAYERS.map((l) => {
+                      const k = knownAbout(cs, s, l);
                       const picked = pickedTrait(cs, l);
                       const bad = contradicts(cs, s, l);
-                      const cls = bad ? (cs.revealed[l] ? 'bad' : 'guess-bad') : picked ? (cs.revealed[l] ? 'ok' : 'guess-ok') : '';
-                      return <span key={l} class={`suspect__trait ${cls}`}>{traitDef(l, s.traits[l]).name}</span>;
+                      const fits = picked !== null && k.trait === picked;
+                      const cls = bad ? (cs.revealed[l] ? 'bad' : 'guess-bad') : fits ? (cs.revealed[l] ? 'ok' : 'guess-ok') : k.trait ? '' : 'unknown';
+                      const text = k.trait ? traitDef(l, k.trait).name : k.not.length ? `не ${k.not.map((t) => traitDef(l, t).name).join(', не ')}` : `${LAYER_NAMES[l]}: ?`;
+                      return <span key={l} class={`suspect__trait ${cls}`}>{text}</span>;
                     })}
                   </span>
                 </button>
@@ -213,7 +232,7 @@ export function Dossier() {
 
       {confirm && (
         <Modal title={`АРЕСТ: ${confirm.name}`} onClose={() => setConfirm(null)}>
-          <p>{confirm.job}. {LAYERS.map((l) => traitDef(l, confirm.traits[l]).name).join(' · ')}</p>
+          <p>{confirm.job}. {provenNames(confirm).join(' · ') || 'Против этого человека нет ни одной бумаги.'}</p>
           <p class="dim">
             {cs.struck.includes(confirm.index) ? 'Ты сам вычеркнул этого человека. ' : ''}
             Неверный арест — утренняя газета, штраф и минус звезда репутации.

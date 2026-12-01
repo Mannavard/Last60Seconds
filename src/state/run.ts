@@ -1,5 +1,5 @@
 import { signal } from '@preact/signals';
-import { cycleMark, revealClues, toggleStruck, type Clue } from '../core/caseGen';
+import { cycleMark, revealClues, takeEvidence, toggleStruck, type Clue } from '../core/caseGen';
 import type { Rumor } from '../core/night';
 import type { Observation } from '../core/observe';
 import { markTraitSeen } from '../core/progress';
@@ -63,12 +63,20 @@ export function toggleMark(layer: LayerId, traitId: string): void {
   run.value = { ...cur, cs };
 }
 
-/** Turn evidence into confirmed traits for this case and the encyclopedia. */
+/**
+ * Found ✉: the next bundle of papers about the people on the board.
+ * The tutorial (everyone's traits are open) still turns it into a fact about the killer.
+ */
 export function awardClues(count: number): Clue[] {
   const cur = run.value;
   if (!cur || count <= 0) return [];
   const cs = structuredClone(cur.cs);
-  const clues = revealClues(nightRng(cur).fork('clues'), cs, count);
+  const clues: Clue[] = cs.open
+    ? revealClues(nightRng(cur).fork('clues'), cs, count)
+    : Array.from({ length: count }, (): Clue => {
+        const evidence = takeEvidence(cs);
+        return evidence ? { kind: 'evidence', evidence } : { kind: 'surplus' };
+      });
   run.value = { ...cur, cs };
   updateProgress((p) => {
     for (const c of clues) if (c.kind === 'trait') markTraitSeen(p, c.layer, cs.killer[c.layer]);
