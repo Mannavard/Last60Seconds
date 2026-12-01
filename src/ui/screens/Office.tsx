@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { useDesktop } from '../useDesktop';
+import { coach, tourNext } from '../../state/tutorial';
 import officeArt from '../../assets/office.webp';
 import officeArtSmall from '../../assets/office-sm.webp';
 import { MAX_STARS } from '../../core/progress';
@@ -58,6 +59,11 @@ const titleOf = (panel: HubPanel) =>
 
 export function Office() {
   const desk = useDesktop();
+  // Right after the training, Dr. Welz shows the office around, one tip at a time.
+  useEffect(() => {
+    const id = window.setTimeout(tourNext, 400);
+    return () => window.clearTimeout(id);
+  }, [coach.value, progress.value.tourPending]);
   const initial = (route.value.params?.panel as HubPanel | undefined) ?? null;
   return desk ? <DeskOffice initial={initial} /> : <PhoneOffice initial={initial} />;
 }
@@ -104,6 +110,7 @@ function DeskOffice({ initial }: { initial: HubPanel | null }) {
               <button
                 key={h.id}
                 type="button"
+                data-spot={h.id}
                 class={`hotspot${panel === h.action ? ' hotspot--on' : ''}${news ? ' hotspot--news' : ''}`}
                 style={{ left: `${x}%`, top: `${y}%`, width: `${w}%`, height: `${hgt}%` }}
                 onMouseEnter={() => setHover(h.id)}
@@ -247,6 +254,7 @@ function PhoneOffice({ initial }: { initial: HubPanel | null }) {
           <button
             key={t.id}
             type="button"
+            data-tab={t.id}
             class={`hub-tab${tab === t.id ? ' hub-tab--on' : ''}`}
             aria-current={tab === t.id}
             onClick={() => {

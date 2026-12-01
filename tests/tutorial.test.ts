@@ -48,3 +48,36 @@ describe('tutorial', () => {
     for (const step of Object.values(COACH)) expect(step.text.length).toBeGreaterThan(20);
   });
 });
+
+describe('training case', () => {
+  it('is the same lesson every time and ends with the office tour, not a solved case', async () => {
+    const { TRAINING_CASE } = await import('../src/data/cases');
+    const { TRAINING_KILLER } = await import('../src/core/run');
+    const a = createRun(TRAINING_CASE, 'training');
+    const b = createRun(TRAINING_CASE, 'training');
+    expect(a.cs.killer).toEqual(TRAINING_KILLER);
+    expect(a.cs).toEqual(b.cs);
+    expect(a.cs.revealed).toEqual({ tool: true });
+    const p = defaultProgress();
+    const v = settleCase(p, { ...a, tutorial: true }, a.cs.killerIndex);
+    expect(v).toMatchObject({ kind: 'solved', reward: 500 });
+    expect(p.solvedCases).toEqual([]);
+    expect(p.trophies).toEqual([]);
+    expect(p.tutorialDone).toBe(true);
+    expect(p.tourPending).toBe(true);
+    expect(needsTutorial(p)).toBe(false);
+    // Replaying it later: no second reward, no second tour.
+    const again = settleCase(p, { ...a, tutorial: true }, a.cs.killerIndex);
+    expect(again).toMatchObject({ kind: 'solved', reward: 0 });
+  });
+
+  it('a wrong arrest in training costs nothing', async () => {
+    const { TRAINING_CASE } = await import('../src/data/cases');
+    const p = defaultProgress();
+    const r = createRun(TRAINING_CASE, 'training');
+    const v = settleCase(p, r, r.cs.killerIndex === 0 ? 1 : 0);
+    expect(v).toMatchObject({ kind: 'wrong', penalty: 0, gameOver: false });
+    expect(p.stars).toBe(3);
+    expect(p.budget).toBe(0);
+  });
+});

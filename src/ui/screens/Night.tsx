@@ -196,6 +196,11 @@ export function Night() {
 
       {ph !== 'purge' && (
         <div class="night__panel">
+          {bubble.value && (
+            <p class="night__rumor" aria-live="polite">
+              «{bubble.value.text}» <span class="dim">{bubble.value.sure ? 'точно' : 'за дверью · может врать'}</span>
+            </p>
+          )}
           {hintLine}
           {actions}
           {tools}

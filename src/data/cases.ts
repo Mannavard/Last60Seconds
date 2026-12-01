@@ -144,6 +144,24 @@ export function dailyCase(id: number = dailyId()): CaseInfo {
   };
 }
 
+/**
+ * The training case: a recorded trance from an old, closed file, run by Dr. Welz.
+ * Nothing in it can go wrong for real; it walks through every part of the game.
+ */
+export const TRAINING_CASE: CaseInfo = {
+  id: 0,
+  title: 'Первый транс',
+  district: 'Отдел 60 · кабинет доктора Вельц',
+  victims: 1,
+  teaser: 'Учебное дело. Доктор Вельц покажет, как всё устроено.',
+  plot: [
+    'Старое закрытое дело — запись чужих последних шестидесяти секунд. Убийца давно пойман, здесь он никому не навредит.',
+    'Доктор Вельц будет рядом весь транс и подскажет каждый шаг. Ошибиться тут нельзя — можно только научиться.',
+  ],
+  hint: { layer: 'tool', trait: 'axe', text: 'В деле записано: он рубил двери топором.' },
+  photo: { x: 62, y: 58, zoom: 2.2 },
+};
+
 /** The last case: opens once every memory is back. His traits are the agent's own. */
 export const FINAL_CASE: CaseInfo = {
   id: 99,
@@ -159,6 +177,7 @@ export const FINAL_CASE: CaseInfo = {
 };
 
 export function caseById(id: number): CaseInfo {
+  if (id === TRAINING_CASE.id) return TRAINING_CASE;
   if (id === FINAL_CASE.id) return FINAL_CASE;
   if (id >= DAILY_MIN) return dailyCase(id);
   if (id > COPYCAT_BASE) return copycatCase(id - COPYCAT_BASE);

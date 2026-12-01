@@ -4,7 +4,7 @@ import type { Observation } from './observe';
 import { ALIBI_HOLDS } from '../data/office';
 import { AGENT } from '../data/memories';
 import type { PactId } from '../data/meta';
-import { FINAL_CASE } from '../data/cases';
+import { FINAL_CASE, TRAINING_CASE } from '../data/cases';
 import { generateCase, type CaseState } from './caseGen';
 import { Rng } from './rng';
 
@@ -51,8 +51,12 @@ export type Alibi = 'clear' | 'none';
  * Start a case. The story's hinted trait is fixed and already confirmed;
  * everything else comes from the seed, so every replay is a new killer.
  */
+/** The killer of the training case: a lame axe-man who listens and starts at the door. */
+export const TRAINING_KILLER = { sense: 'ear', phobia: 'lame', pattern: 'brawler', tool: 'axe' } as const;
+
 export function createRun(info: CaseInfo, seed: string, pool: TraitPool = BASE_POOL, pact: PactId[] = []): Run {
-  const fixed = info.hint ? { [info.hint.layer]: info.hint.trait } : {};
+  // The training killer is fixed whole, so every run of the lesson is the same story.
+  const fixed = info.id === TRAINING_CASE.id ? TRAINING_KILLER : info.hint ? { [info.hint.layer]: info.hint.trait } : {};
   const cs = generateCase(new Rng(seed).fork('case'), {
     fixed,
     revealed: info.hint ? [info.hint.layer] : [],

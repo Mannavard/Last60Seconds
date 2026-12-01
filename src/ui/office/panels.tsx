@@ -3,7 +3,7 @@ import {
   allMemories, buyGadget, carryTrophy, gadgetPrice, markHeard, MAX_STARS, memoriesUnlocked, openSlot, switchSlot, toggleLoadout, togglePact,
 } from '../../core/progress';
 import { CABINET } from '../../data/cabinet';
-import { CASES, FINAL_CASE, copycatCase, dailyCase, dailyId, type CaseInfo } from '../../data/cases';
+import { CASES, FINAL_CASE, TRAINING_CASE, copycatCase, dailyCase, dailyId, type CaseInfo } from '../../data/cases';
 import { PORTRAITS } from '../../data/hub';
 import { MEMORIES } from '../../data/memories';
 import { GOALS, PACT, PACT_REWARD, TROPHIES, type PactId } from '../../data/meta';
@@ -25,6 +25,7 @@ export function CasesPanel() {
   const today = dailyId();
   const best = p.daily[today];
   const extra: { info: CaseInfo; label: string }[] = [];
+  extra.push({ info: TRAINING_CASE, label: p.tutorialDone ? 'УЧЕБНОЕ · пройти ещё раз' : 'УЧЕБНОЕ · начни с него' });
   if (storyDone && allMemories(p)) extra.push({ info: FINAL_CASE, label: p.endingSeen ? 'ЗЕРКАЛО · закрыто' : 'ПОСЛЕДНЕЕ ДЕЛО' });
   if (storyDone) extra.push({ info: copycatCase(p.copycats + 1), label: `ПОДРАЖАТЕЛЬ · пакт: ${p.pact.length}` });
   if (p.solvedCases.length > 0) extra.push({ info: dailyCase(today), label: best ? `ДЕЛО ДНЯ · лучший итог: ${best} ноч.` : 'ДЕЛО ДНЯ · общее для всех' });

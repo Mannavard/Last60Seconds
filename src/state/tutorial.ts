@@ -1,6 +1,7 @@
-import { signal } from '@preact/signals';
+import { effect, signal } from '@preact/signals';
 import { planPurge } from '../core/killer';
-import { COACH } from '../data/tutorial';
+import { COACH, TOUR } from '../data/tutorial';
+import { progress } from './progress';
 import { route } from '../ui/router';
 import { night, pauseNight, resumeNight } from './night';
 import { updateProgress } from './progress';
@@ -11,10 +12,19 @@ export const coach = signal<string | null>(null);
 /** Night 1 of the tutorial: two spots he won't check, lit up for the hide phase. */
 export const safeHint = signal<number[]>([]);
 
-/** Show a tip if this is the tutorial, nothing else is open and it wasn't shown yet. */
+const isTour = (id: string) => (TOUR as readonly string[]).includes(id);
+
+/** Show a tip if it belongs to what's going on (the training case, or the office tour), nothing else is open and it wasn't shown yet. */
 export function coachTry(id: string): boolean {
+  if (coach.value) return false;
+  if (isTour(id)) {
+    const p = progress.value;
+    if (!p.tourPending || p.coachSeen.includes(id)) return false;
+    coach.value = id;
+    return true;
+  }
   const r = run.value;
-  if (!r?.tutorial || coach.value || r.coachSeen?.includes(id)) return false;
+  if (!r?.tutorial || r.coachSeen?.includes(id)) return false;
   coach.value = id;
   if (!COACH[id].passive) pauseNight();
   return true;
@@ -24,8 +34,33 @@ export function coachDone(): void {
   const r = run.value;
   const id = coach.value;
   coach.value = null;
+  if (id && isTour(id)) {
+    updateProgress((p) => {
+      if (!p.coachSeen.includes(id)) p.coachSeen.push(id);
+      if (id === TOUR[TOUR.length - 1]) p.tourPending = false;
+    });
+    return;
+  }
   if (r && id) run.value = { ...r, coachSeen: [...(r.coachSeen ?? []), id] };
   if (route.value.id === 'night') resumeNight();
+}
+
+/** A tip about the case closes by itself once you leave the case's screens (e.g. arrest from the journal). */
+export function initCoach(): void {
+  effect(() => {
+    const id = coach.value;
+    const screen = route.value.id;
+    if (id && !isTour(id) && screen !== 'night' && screen !== 'dossier') coachDone();
+  });
+}
+
+/** The next office-tour tip, if the tour is on. */
+export function tourNext(): void {
+  const p = progress.value;
+  if (!p.tourPending || coach.value) return;
+  const next = TOUR.find((id) => !p.coachSeen.includes(id));
+  if (next) coachTry(next);
+  else updateProgress((x) => (x.tourPending = false));
 }
 
 /** Turn the tutorial off for good (this case keeps its normal rules from now on). */
@@ -34,7 +69,10 @@ export function skipTutorial(): void {
   coach.value = null;
   safeHint.value = [];
   if (r) run.value = { ...r, tutorial: false };
-  updateProgress((p) => (p.tutorialDone = true));
+  updateProgress((p) => {
+    p.tutorialDone = true;
+    p.tourPending = false;
+  });
   if (route.value.id === 'night') resumeNight();
 }
 

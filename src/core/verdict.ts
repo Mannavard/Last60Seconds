@@ -1,7 +1,7 @@
 import { isKiller } from './caseGen';
 import { addFlag, gainShards, gainStar, hasTalent, loseStar, markSolved, offerPerks, type Progress } from './progress';
 import { SHARDS } from '../data/memories';
-import { FINAL_CASE } from '../data/cases';
+import { FINAL_CASE, TRAINING_CASE } from '../data/cases';
 import { Rng } from './rng';
 import { CASES, COPYCAT_BASE, DAILY_MIN } from '../data/cases';
 import { GOALS, PACT_REWARD, TROPHIES } from '../data/meta';
@@ -27,6 +27,7 @@ export type Verdict = (
  */
 export function settleCase(p: Progress, run: Run, suspect: number | null): Verdict {
   const { cs, caseId } = run;
+  if (caseId === TRAINING_CASE.id) return settleTraining(p, run, suspect);
   p.closed += 1;
   // The tutorial forgives mistakes, and once it's closed it's done.
   const forgiving = Boolean(run.tutorial);
@@ -105,4 +106,18 @@ function checkGoals(p: Progress, run: Run, solved: boolean, ending: boolean, mem
     memories.push(...gainShards(p, g.shards));
   }
   return met;
+}
+
+/** The training case: a lesson, not a case. A small budget to start with, then the office tour. */
+function settleTraining(p: Progress, run: Run, suspect: number | null): Verdict {
+  const first = !p.tutorialDone;
+  p.tutorialDone = true;
+  p.tourPending = first;
+  if (suspect !== null && isKiller(run.cs, suspect)) {
+    const reward = first ? 500 : 0;
+    p.budget += reward;
+    return { kind: 'solved', caseId: run.caseId, suspect, reward, savedNights: 0, flawless: run.deaths === 0, ending: false, memories: [] };
+  }
+  if (suspect !== null) return { kind: 'wrong', caseId: run.caseId, suspect, penalty: 0, gameOver: false, memories: [] };
+  return { kind: 'escaped', caseId: run.caseId, penalty: 0, gameOver: false, memories: [] };
 }

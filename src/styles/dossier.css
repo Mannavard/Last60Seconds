@@ -112,3 +112,6 @@
 .verdict__memories, .verdict__ending { text-align: left; width: min(620px, 100%); }
 .verdict__ending { border-color: var(--violet); }
 .verdict__ending h2 { color: var(--violet); }
+
+.training-verdict { display: flex; gap: 14px; align-items: center; text-align: left; width: min(620px, 100%); }
+.training-verdict p { margin: 0; font-size: 17px; }

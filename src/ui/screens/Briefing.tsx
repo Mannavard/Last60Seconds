@@ -1,3 +1,6 @@
+import { needsTutorial } from '../../core/progress';
+import { TRAINING_CASE } from '../../data/cases';
+import { updateProgress } from '../../state/progress';
 import { BALANCE } from '../../data/balance';
 import { caseById, caseLabel } from '../../data/cases';
 import { LAYER_NAMES, TRAITS, type TraitDef } from '../../data/traits';
@@ -8,7 +11,7 @@ import { progress } from '../../state/progress';
 import { Button } from '../components/Button';
 import { CasePhoto } from '../components/CasePhoto';
 import { Screen } from '../components/Screen';
-import { go, route } from '../router';
+import { go, reset, route } from '../router';
 
 export function Briefing() {
   const info = caseById((route.value.params?.caseId as number | undefined) ?? 1);
@@ -16,6 +19,11 @@ export function Briefing() {
     ? (TRAITS[info.hint.layer] as Record<string, TraitDef>)[info.hint.trait]
     : null;
 
+  const training = info.id === TRAINING_CASE.id;
+  const skip = () => {
+    updateProgress((p) => (p.tutorialDone = true));
+    reset('office');
+  };
   const enter = () => {
     startRun(info.id);
     go('night');
@@ -27,7 +35,16 @@ export function Briefing() {
       canGoBack
       backLabel="В ОФИС"
       desk="folder"
-      footer={<Button variant="danger" wide onClick={enter}>ВОЙТИ В ТРАНС ▶</Button>}
+      footer={
+        training && needsTutorial(progress.value) ? (
+          <>
+            <Button variant="ghost" onClick={skip}>ПРОПУСТИТЬ ОБУЧЕНИЕ</Button>
+            <Button variant="danger" onClick={enter}>НАЧАТЬ ОБУЧЕНИЕ ▶</Button>
+          </>
+        ) : (
+          <Button variant="danger" wide onClick={enter}>ВОЙТИ В ТРАНС ▶</Button>
+        )
+      }
     >
       <div class="briefing">
         <CasePhoto info={info} large />

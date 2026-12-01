@@ -3,7 +3,8 @@ import { sfx } from '../../audio/sfx';
 import { memoryMotif } from '../../audio/music';
 import { MAX_STARS } from '../../core/progress';
 import type { Verdict as VerdictResult } from '../../core/verdict';
-import { CASES, caseById, isStoryCase } from '../../data/cases';
+import { CASES, caseById, isStoryCase, TRAINING_CASE } from '../../data/cases';
+import { Portrait } from '../office/panels';
 import { LAYERS, LAYER_NAMES, TRAITS, type TraitDef } from '../../data/traits';
 import type { Run } from '../../core/run';
 import { pickedTrait } from '../../core/caseGen';
@@ -40,6 +41,29 @@ export function Verdict() {
     endRun();
     reset('office');
   };
+
+  // The training case: a lesson, so a word from Dr. Welz instead of rewards or a newspaper.
+  if (v.caseId === TRAINING_CASE.id) {
+    const right = v.kind === 'solved';
+    return (
+      <Screen center desk="paper" footer={<Button variant="danger" onClick={toCases}>В ОФИС ▶</Button>}>
+        <h1>{right ? 'ОБУЧЕНИЕ ПРОЙДЕНО' : 'НЕ ТОТ'}</h1>
+        <div class="panel training-verdict">
+          <Portrait id="doctor" size={72} />
+          <p>
+            {right
+              ? `«Верно: ${killer.name}, ${killer.job}. Вы читали его по следам, а не по подсказкам — так и работаем.»`
+              : v.kind === 'wrong'
+                ? `«Нет, это был не он. Убийца — ${killer.name}, ${killer.job}. В настоящем деле ошибка стоила бы звезды репутации и штрафа.»`
+                : `«Вы его отпустили. Это был ${killer.name}, ${killer.job}. В настоящем деле он уехал бы — и всё началось бы заново.»`}
+          </p>
+        </div>
+        {right && v.reward > 0 && <p class="verdict__unlock">Подъёмные от Отдела: ${v.reward}</p>}
+        <Debrief r={r} />
+        <p class="dim">Учебное дело можно пройти ещё раз — оно всегда лежит первым на столе.</p>
+      </Screen>
+    );
+  }
 
   if (v.kind === 'solved') {
     const next = CASES.find((c) => c.id === v.caseId + 1);

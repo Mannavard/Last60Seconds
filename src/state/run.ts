@@ -2,11 +2,11 @@ import { signal } from '@preact/signals';
 import { cycleMark, revealClues, toggleStruck, type Clue } from '../core/caseGen';
 import type { Rumor } from '../core/night';
 import type { Observation } from '../core/observe';
-import { markTraitSeen, needsTutorial } from '../core/progress';
+import { markTraitSeen } from '../core/progress';
 import { advanceNight, createRun, interrogate, nightRng, type Alibi, type Run } from '../core/run';
 import { settleCase, type Verdict } from '../core/verdict';
-import { caseById, COPYCAT_BASE, DAILY_MIN, isStoryCase } from '../data/cases';
-import { FULL_POOL, LAYERS, poolFor, type LayerId } from '../data/traits';
+import { caseById, COPYCAT_BASE, DAILY_MIN, isStoryCase, TRAINING_CASE } from '../data/cases';
+import { BASE_POOL, FULL_POOL, LAYERS, poolFor, type LayerId } from '../data/traits';
 import { progress } from './progress';
 import { updateProgress } from './progress';
 
@@ -20,8 +20,9 @@ export function startRun(caseId: number): void {
   // Story cases grow their trait pool with every solved case; copycats and the daily use everything.
   const pool = story ? poolFor(p.solvedCases.length) : FULL_POOL;
   const pact = caseId > COPYCAT_BASE && caseId < DAILY_MIN ? [...p.pact] : [];
-  const seed = caseId >= DAILY_MIN ? `daily-${caseId}` : `${caseId}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-  run.value = { ...createRun(info, seed, pool, pact), tutorial: caseId === 1 && needsTutorial(p), coachSeen: [] };
+  const seed = caseId === TRAINING_CASE.id ? 'training' : caseId >= DAILY_MIN ? `daily-${caseId}` : `${caseId}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+  // The training case is the tutorial, every time it's played.
+  run.value = { ...createRun(info, seed, caseId === TRAINING_CASE.id ? BASE_POOL : pool, pact), tutorial: caseId === TRAINING_CASE.id, coachSeen: [] };
   if (info.hint) {
     const { layer, trait } = info.hint;
     updateProgress((p) => markTraitSeen(p, layer, trait));

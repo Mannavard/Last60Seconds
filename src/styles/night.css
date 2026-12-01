@@ -237,3 +237,8 @@
 .night-side__spots .spot__name { font-size: 13px; white-space: normal; line-height: 1.2; }
 .night-side__spots .chips { gap: 2px; }
 .night-side__spots .chip { font-size: 11px; line-height: 15px; padding: 0 3px; }
+
+/* Phones: rumours arrive as a line under the map, the map stays clear. */
+.night__rumor { flex-basis: 100%; margin: 0; padding: 6px 10px; font-size: 15px; color: #e6dcff; background: #1c1640; border-left: 4px solid var(--violet); animation: rumor-in 0.25s ease-out; }
+@keyframes rumor-in { from { opacity: 0; transform: translateY(-4px); } }
+.night:not(.night--desk) .bubble { display: none; }

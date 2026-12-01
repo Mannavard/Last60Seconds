@@ -167,3 +167,11 @@
 /* Night 1 of the tutorial: the two spots he won't check. */
 .spot--hint { border-color: var(--ok) !important; box-shadow: 0 0 0 2px var(--ok), 0 0 16px rgba(168, 214, 124, 0.5); }
 .pin--hint::after { border-color: var(--ok) !important; box-shadow: 0 0 14px var(--ok); }
+
+.coach__head { display: flex; align-items: center; gap: 10px; }
+.coach__head .portrait { border-width: 2px; box-shadow: 2px 2px 0 #000; }
+@media (max-width: 1023px), (max-height: 559px) {
+  .coach { width: calc(100vw - 16px); padding: 10px 12px; font-size: 14px; }
+  .coach p { margin: 4px 0 8px; }
+  .coach__head .portrait { width: 34px !important; height: 34px !important; }
+}

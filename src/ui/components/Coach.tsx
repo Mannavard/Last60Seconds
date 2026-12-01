@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { COACH } from '../../data/tutorial';
 import { coach, coachDone, skipTutorial } from '../../state/tutorial';
+import { Portrait } from '../office/panels';
+import { DESKTOP_QUERY } from '../useDesktop';
 
 /**
  * The tutorial coach: a bubble next to what it talks about, the thing itself outlined.
@@ -18,7 +20,13 @@ export function Coach() {
     let el: Element | null = null;
     let raf = 0;
     const place = () => {
-      const target = step.target ? document.querySelector(step.target) : null;
+      // The first match that is actually on screen (phones hide some desktop-only parts).
+      const target = step.target
+        ? [...document.querySelectorAll(step.target)].find((x) => {
+            const r = x.getBoundingClientRect();
+            return r.width > 0 && r.height > 0;
+          }) ?? null
+        : null;
       if (target !== el) {
         el?.classList.remove('coach-target');
         el = target;
@@ -30,7 +38,14 @@ export function Coach() {
         const bh = b.offsetHeight;
         const vw = window.innerWidth;
         const vh = window.innerHeight;
-        if (!el) {
+        const phone = !window.matchMedia(DESKTOP_QUERY).matches;
+        if (phone) {
+          // Phones: a strip across the screen, on the side away from what it talks about.
+          const r = el?.getBoundingClientRect();
+          const low = r ? r.top + r.height / 2 > vh / 2 : true;
+          const top = low ? 8 : vh - bh - 8;
+          setPos((p) => (Math.abs(p.top - top) > 1 || p.left !== 8 ? { left: 8, top, arrow: 'none' } : p));
+        } else if (!el) {
           setPos({ left: (vw - bw) / 2, top: vh - bh - 90, arrow: 'none' });
         } else {
           const r = el.getBoundingClientRect();
@@ -71,7 +86,10 @@ export function Coach() {
       role="dialog"
       aria-label="Подсказка"
     >
-      <span class="coach__who">ОБУЧЕНИЕ</span>
+      <div class="coach__head">
+        <Portrait id="doctor" size={44} />
+        <span class="coach__who">ДОКТОР ВЕЛЬЦ</span>
+      </div>
       <p>{step.text}</p>
       <div class="coach__actions">
         <button type="button" class="coach__skip" onClick={skipTutorial}>Пропустить обучение</button>
