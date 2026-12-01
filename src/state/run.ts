@@ -7,6 +7,7 @@ import { advanceNight, createRun, nightRng, type Run, type RunContext } from '..
 import { interrogate, searchHome, type DayCosts, type DayResult } from '../core/day';
 import { dayCosts } from '../core/mods';
 import { settleCase, type Verdict } from '../core/verdict';
+import { buildReport } from '../core/report';
 import { caseById, COPYCAT_BASE, DAILY_MIN, FINAL_CASE, isRevengeCase, isStoryCase, isTestCase, REVENGE_BASE, TRAINING_CASE } from '../data/cases';
 import { BALANCE } from '../data/balance';
 import { Rng } from '../core/rng';
@@ -34,7 +35,7 @@ export function startRun(caseId: number): void {
   }
   ctx.inside = hidesInside(info, seed, p.solvedCases.length);
   const token = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-  run.value = { ...createRun(info, seed, caseId === TRAINING_CASE.id ? BASE_POOL : pool, pact, ctx), token, tutorial: caseId === TRAINING_CASE.id, coachSeen: [] };
+  run.value = { ...createRun(info, seed, caseId === TRAINING_CASE.id ? BASE_POOL : pool, pact, ctx), token, tutorial: caseId === TRAINING_CASE.id, coachSeen: [], knew: [...p.seenTraits] };
   if (info.hint) {
     const { layer, trait } = info.hint;
     updateProgress((p) => markTraitSeen(p, layer, trait));
@@ -159,7 +160,9 @@ export function closeCase(suspect: number | null): Verdict | null {
   if (!cur) return null;
   let verdict: Verdict | null = null;
   updateProgress((p) => {
+    const before = { n: p.lastCase?.n ?? 0, stars: p.stars, panic: p.panic, knew: cur.knew ?? [...p.seenTraits] };
     verdict = settleCase(p, cur, suspect);
+    p.lastCase = buildReport(before, p, cur, verdict);
     // The case is over and the killer is known either way: his traits go to the encyclopedia.
     for (const l of LAYERS) markTraitSeen(p, l, cur.cs.killer[l]);
   });

@@ -6,6 +6,7 @@ import { TROPHIES, type PactId } from '../data/meta';
 import { BALANCE } from '../data/balance';
 import type { Killer, LayerId } from '../data/traits';
 import { DIFFICULTIES, type Difficulty, type DifficultyDef } from '../data/difficulty';
+import type { CaseReport } from './report';
 
 /** Saved progress across sessions (localStorage in the app, in-memory in tests). */
 export interface Progress {
@@ -61,6 +62,12 @@ export interface Progress {
   closed: number;
   /** Per person: `closed` when they last said something new. */
   talkedAt: Record<string, number>;
+  /** What the bureau knows about the last closed case — people react to it (docs/PEOPLE_VOICES.md). */
+  lastCase: CaseReport | null;
+  /** Per person: the report number they last reacted to (heard by the player). */
+  reactedTo: Record<string, number>;
+  /** Per person: reaction ids said lately, newest last — not repeated until others are said. */
+  recentLines: Record<string, string[]>;
   /** City panic, 0..5 (Part 33): failures raise it, proven arrests calm it. */
   panic: number;
   /** Killers who got away and will come back. */
@@ -111,7 +118,7 @@ export function defaultProgress(): Progress {
   return {
     version: 1, unlockedCase: 1, solvedCases: [], stars: MAX_STARS, budget: 0, seenTraits: [], introSeen: false, tutorialDone: false, welcomed: false, tourPending: false, coachSeen: [],
     stock: startStock(), loadout: ['uv'], perks: [], perkOffer: [], copycats: 0, pact: [], trophies: [], trophy: null, goals: [], daily: {}, difficulty: 'normal',
-    shards: 0, shardsTotal: 0, endingSeen: false, cabinet: {}, flags: [], heard: {}, closed: 0, talkedAt: {},
+    shards: 0, shardsTotal: 0, endingSeen: false, cabinet: {}, flags: [], heard: {}, closed: 0, talkedAt: {}, lastCase: null, reactedTo: {}, recentLines: {},
     panic: 0, fugitives: [], service: newService(1, 0),
   };
 }
@@ -239,6 +246,19 @@ export function markHeard(p: Progress, person: string, lineId: string): void {
   const list = (p.heard[person] ??= []);
   if (!list.includes(lineId)) list.push(lineId);
   p.talkedAt[person] = p.closed;
+}
+
+/** How many reactions a person keeps in mind so as not to repeat them. */
+export const RECENT_LINES = 8;
+
+/** The player heard a person's reaction to the last case. */
+export function markReacted(p: Progress, person: string, lineId: string | null): void {
+  if (!p.lastCase) return;
+  p.reactedTo[person] = p.lastCase.n;
+  if (!lineId) return;
+  const list = (p.recentLines[person] ?? []).filter((id) => id !== lineId);
+  list.push(lineId);
+  p.recentLines[person] = list.slice(-RECENT_LINES);
 }
 
 export function gainStar(p: Progress): void {

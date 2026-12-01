@@ -60,6 +60,8 @@ export interface Run {
   coachSeen?: string[];
   /** He hides inside the victims' houses before they come home (Part 46). */
   inside?: boolean;
+  /** The encyclopedia when the case began (what's new in it goes to the case report). */
+  knew?: string[];
 }
 
 /** What the run starts with besides the case: trust, panic, a returning killer. */

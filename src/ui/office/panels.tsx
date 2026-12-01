@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import {
-  allMemories, canChooseDifficulty, dueFugitives, buyGadget, carryTrophy, gadgetPrice, markHeard, MAX_STARS, memoriesUnlocked, openSlot, switchSlot, toggleLoadout, togglePact,
+  allMemories, canChooseDifficulty, dueFugitives, buyGadget, carryTrophy, gadgetPrice, markHeard, markReacted, MAX_STARS, memoriesUnlocked, openSlot, switchSlot, toggleLoadout, togglePact,
 } from '../../core/progress';
 import { CABINET } from '../../data/cabinet';
 import { CASES, FINAL_CASE, TEST_CASES, TRAINING_CASE, copycatCase, dailyCase, dailyId, revengeCase, type CaseInfo } from '../../data/cases';
@@ -12,6 +12,8 @@ import { MEMORIES } from '../../data/memories';
 import { GOALS, PACT, PACT_REWARD, TROPHIES, type PactId } from '../../data/meta';
 import { GADGETS, LOADOUT_SIZE, PERKS, type GadgetId } from '../../data/office';
 import { nextLine, PEOPLE, type Person } from '../../data/people';
+import { ambientLine, pickReaction, reactionPending } from '../../data/reactions';
+import { Rng } from '../../core/rng';
 import { progress, updateProgress } from '../../state/progress';
 import officeArt from '../../assets/office.webp';
 import { Button } from '../components/Button';
@@ -291,7 +293,7 @@ export function Portrait({ id, size = 112 }: { id: Person['id']; size?: number }
 
 export function hasNews(id: Person['id']): boolean {
   const person = PEOPLE.find((x) => x.id === id)!;
-  return Boolean(nextLine(person, progress.value).line);
+  return Boolean(nextLine(person, progress.value).line) || reactionPending(id, progress.value);
 }
 
 export function PeoplePanel({ onTalk }: { onTalk: (id: Person['id']) => void }) {
@@ -313,14 +315,29 @@ export function PeoplePanel({ onTalk }: { onTalk: (id: Person['id']) => void }) 
   );
 }
 
-/** A conversation: what they say now (a new line if there is one), and what they said before. */
+/**
+ * A conversation: what they make of the last case, then a new story line if there is one;
+ * with nothing new, everyday words that depend on how things stand. Earlier story lines below.
+ */
 export function TalkPanel({ id }: { id: Person['id'] }) {
   const person = PEOPLE.find((x) => x.id === id)!;
   // What they say is fixed when you walk up; then it counts as heard. (Mount with key={id}.)
-  const [{ line, text }] = useState(() => nextLine(person, progress.value));
+  const [said] = useState(() => {
+    const p = progress.value;
+    const reaction = reactionPending(id, p) ? pickReaction(id, p) : null;
+    const story = nextLine(person, p).line;
+    const usual = !reaction && !story ? ambientLine(id, p, new Rng(Date.now())) : null;
+    return { reaction, story, usual };
+  });
   useEffect(() => {
-    if (line) updateProgress((x) => markHeard(x, person.id, line.id));
+    if (said.reaction || said.story) {
+      updateProgress((x) => {
+        if (said.reaction) markReacted(x, id, said.reaction.id);
+        if (said.story) markHeard(x, id, said.story.id);
+      });
+    }
   }, []);
+  const line = said.story;
   const heard = (progress.value.heard[id] ?? []).filter((lid) => lid !== line?.id);
   const earlier = person.lines.filter((l) => heard.includes(l.id)).reverse();
   return (
@@ -332,7 +349,9 @@ export function TalkPanel({ id }: { id: Person['id'] }) {
           <span class="dim">{person.role}</span>
         </div>
       </div>
-      <p class={`talk__line${line ? ' talk__line--new' : ''}`}>«{text}»</p>
+      {said.reaction && <p class="talk__line talk__line--new">«{said.reaction.text}»</p>}
+      {said.story && <p class="talk__line talk__line--new">«{said.story.text}»</p>}
+      {said.usual && <p class="talk__line">«{said.usual}»</p>}
       {earlier.length > 0 && (
         <details class="talk__earlier">
           <summary>Раньше говорил{person.id === 'doctor' || person.id === 'forensic' ? 'а' : ''} ({earlier.length})</summary>
