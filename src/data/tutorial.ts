@@ -1,5 +1,5 @@
 /**
- * The training case ("Первый транс") and the office tour after it: Dr. Welz explains the game
+ * The training case ("Первое погружение") and the office tour after it: Dr. Welz explains the game
  * one thing at a time. Each step is a bubble with her portrait pointing at a part of the screen;
  * night clocks stop while it's open.
  */

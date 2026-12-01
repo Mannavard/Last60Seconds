@@ -165,18 +165,18 @@ export function dailyCase(id: number = dailyId()): CaseInfo {
 }
 
 /**
- * The training case: a recorded trance from an old, closed file, run by Dr. Welz.
+ * The training case: a recorded dive from an old, closed file, run by Dr. Welz.
  * Nothing in it can go wrong for real; it walks through every part of the game.
  */
 export const TRAINING_CASE: CaseInfo = {
   id: 0,
-  title: 'Первый транс',
+  title: 'Первое погружение',
   district: 'Отдел 60 · кабинет доктора Вельц',
   victims: 1,
   teaser: 'Учебное дело. Доктор Вельц покажет, как всё устроено.',
   plot: [
     'Старое закрытое дело — запись чужих последних шестидесяти секунд. Убийца давно пойман, здесь он никому не навредит.',
-    'Доктор Вельц будет рядом весь транс и подскажет каждый шаг. Ошибиться тут нельзя — можно только научиться.',
+    'Доктор Вельц будет рядом всё погружение и подскажет каждый шаг. Ошибиться тут нельзя — можно только научиться.',
   ],
   hint: { layer: 'tool', trait: 'axe', text: 'В деле записано: он рубил двери топором.' },
   photo: { x: 62, y: 58, zoom: 2.2 },

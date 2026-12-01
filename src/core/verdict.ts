@@ -111,7 +111,7 @@ function settle(p: Progress, run: Run, suspect: number | null): Verdict {
     } else if (caseId > COPYCAT_BASE) {
       p.copycats = Math.max(p.copycats, caseId - COPYCAT_BASE);
     } else markSolved(p, caseId);
-    // Not a single death in the trance: the bureau trusts you again.
+    // Not a single death in the dive: the bureau trusts you again.
     const flawless = run.deaths === 0 || (run.deaths === 1 && hasTalent(p, 'secondChance'));
     addFlag(p, 'solved');
     if (flawless) addFlag(p, 'flawless');

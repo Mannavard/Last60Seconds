@@ -32,7 +32,7 @@ export function MainMenu() {
 
       <div class="art-box menu-ui">
         <div class="menu-head">
-          <h1>ПОСЛЕДНИЕ 60 СЕКУНД</h1>
+          <h1>HIDE &amp; DEDUCE<small>UNSEEN WITNESS</small></h1>
           <span class="tagline">{AGENCY} · {AGENCY_TAGLINE}</span>
         </div>
         <nav class="menu-body">
@@ -46,7 +46,7 @@ export function MainMenu() {
             <Button variant="ghost" onClick={() => setConfirmNew(false)}>ОТМЕНА</Button>
           )}
           <Button onClick={() => go('encyclopedia')}>ЭНЦИКЛОПЕДИЯ</Button>
-          {!saved && <p class="note">Детективный хоррор на 60 секунд за ночь</p>}
+          {!saved && <p class="note">Прячься в доме жертвы. Вычисли убийцу.</p>}
         </nav>
         <div class="menu-version">v0.1 · прототип · <SoundToggle /> <MusicToggle /></div>
       </div>

@@ -145,7 +145,7 @@ function MemoryArchive() {
   const open = memoriesUnlocked(progress.value);
   return (
     <section class="ency-section">
-      <p class="counter">Вспомнено {open} из {MEMORIES.length}. Осколки приходят, когда гибнешь в трансе, ошибаешься, раскрываешь дела — и иногда при обыске.</p>
+      <p class="counter">Вспомнено {open} из {MEMORIES.length}. Осколки приходят, когда гибнешь при погружении, ошибаешься, раскрываешь дела — и иногда при обыске.</p>
       {([1, 2, 3, 4] as const).map((act) => (
         <div key={act} class="memory-act">
           <h3>{open > MEMORIES.findIndex((m) => m.act === act) ? ACTS[act].toUpperCase() : '???'}</h3>

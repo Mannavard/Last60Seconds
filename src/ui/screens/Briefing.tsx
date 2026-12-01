@@ -52,7 +52,7 @@ export function Briefing() {
             <Button variant="danger" onClick={enter}>НАЧАТЬ ОБУЧЕНИЕ ▶</Button>
           </>
         ) : (
-          <Button variant="danger" wide onClick={enter}>ВОЙТИ В ТРАНС ▶</Button>
+          <Button variant="danger" wide onClick={enter}>ПОГРУЗИТЬСЯ ▶</Button>
         )
       }
     >

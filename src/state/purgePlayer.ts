@@ -191,7 +191,7 @@ export async function playPurge(): Promise<void> {
   recordObservations(p.observations);
   if (!p.outcome.survived) {
     recordDeath();
-    // Dying in the trance shakes a memory loose.
+    // Dying in the dive shakes a memory loose.
     updateProgress((x) => {
       nightMemories.value = [...nightMemories.value, ...gainShards(x, SHARDS.death)];
     });

@@ -1,6 +1,6 @@
 {
-  "name": "Последние 60 секунд",
-  "short_name": "60 секунд",
+  "name": "Hide & Deduce: Unseen Witness",
+  "short_name": "Hide & Deduce",
   "description": "Детективный хоррор: прячься в доме жертвы, выживи и вычисли убийцу.",
   "lang": "ru",
   "start_url": "./",

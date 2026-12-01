@@ -92,7 +92,7 @@ export function Verdict() {
         </div>
         {v.ending && (
           <div class="panel verdict__ending">
-            <h2>КОНЕЦ ТРАНСА</h2>
+            <h2>КОНЕЦ ПОГРУЖЕНИЯ</h2>
             <p>Ты защёлкнул наручники на собственных запястьях. Психотерапевт закрыла папку и впервые за четыре года посмотрела тебе в глаза.</p>
             <p>«Счёт сошёлся», — сказала она. В Отделе 60 погас свет над дверью с номером 60.</p>
             <p class="dim">Город не перестанет убивать. Подражатели и дело дня ждут — но теперь ты знаешь, кем был.</p>
@@ -106,7 +106,7 @@ export function Verdict() {
           </div>
         )}
         <Memories list={v.memories} />
-        {v.flawless && v.proof > 0 && <p class="verdict__unlock">Ни одной смерти в трансе — репутация растёт: {starLine}</p>}
+        {v.flawless && v.proof > 0 && <p class="verdict__unlock">Ни одной смерти при погружении — репутация растёт: {starLine}</p>}
         <Aftermath v={v} />
         <Debrief r={r} />
         {progress.value.perkOffer.length > 0 && (

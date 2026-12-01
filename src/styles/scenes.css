@@ -41,6 +41,7 @@
   text-align: center;
 }
 .menu-head h1 { font-size: clamp(12px, 1.55cqw, 30px); color: var(--red); text-shadow: 0.2cqw 0.2cqw 0 var(--red-dark); }
+.menu-head h1 small { display: block; margin-top: 0.5cqw; font-size: 0.6em; color: var(--cyan); text-shadow: none; letter-spacing: 0.1em; }
 .menu-head .tagline { font-size: clamp(11px, 0.9cqw, 18px); color: var(--cyan); }
 .menu-body {
   top: 22.4%;

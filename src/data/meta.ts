@@ -65,7 +65,7 @@ const caught = (c: GoalContext, layer: string, ids: readonly string[]) => ids.ev
 
 export const GOALS: readonly Goal[] = [
   { id: 'first', text: 'Раскрыть первое дело', shards: 2, done: (c) => c.solved },
-  { id: 'flawless', text: 'Раскрыть дело, ни разу не погибнув в трансе', shards: 3, done: (c) => c.solved && c.deaths === 0 },
+  { id: 'flawless', text: 'Раскрыть дело, ни разу не погибнув при погружении', shards: 3, done: (c) => c.solved && c.deaths === 0 },
   { id: 'fast', text: 'Раскрыть дело за 2 ночи', shards: 3, done: (c) => c.solved && c.night <= 2 },
   { id: 'facts', text: 'Знать 3 черты убийцы как факт к аресту', shards: 3, done: (c) => c.solved && c.facts >= 3 },
   { id: 'interrogate', text: 'Раскрыть дело, допросив подозреваемого', shards: 2, done: (c) => c.solved && c.interrogated },
