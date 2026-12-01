@@ -26,11 +26,14 @@ export const BALANCE = {
   /** Papers in the houses (Part 35): alibis for his look-alikes, hints at him and false leads. One per night. */
   evidence: { alibis: 3, trueHints: 1, falseHints: 1 },
   /**
-   * The day (Part 39): an innocent proves where he was in an interrogation with `alibiChance`
-   * (the killer never); a search of his place finds the weapon with `weaponChance` (otherwise
-   * something else that ties him), of someone else's — papers with an alibi with `searchAlibiChance`.
+   * The day (Part 39): what an interrogation turns up. An innocent proves where he was
+   * (a record with a time on it) with `provenChance`, tells a story nobody can check with
+   * `storyChance`, otherwise has no alibi at all. The killer never proves it: he tells a story
+   * with `killerStoryChance`, otherwise has no alibi — so neither "a story" nor "no alibi" is a tell.
+   * A search of an innocent's place backs his story with `storyProofChance` (or, if he told none,
+   * turns up papers with an alibi with `searchAlibiChance`); of the killer's — the weapon with `weaponChance`.
    */
-  day: { alibiChance: 0.7, weaponChance: 0.8, searchAlibiChance: 0.3 },
+  day: { provenChance: 0.4, storyChance: 0.35, killerStoryChance: 0.65, storyProofChance: 0.6, weaponChance: 0.8, searchAlibiChance: 0.3 },
   /** How much each day action alarms him, %: whoever it's about, it reaches him. */
   noise: { ask: 25, search: 60, quietAsk: 15, friendlySearch: 35 },
   /** Alertness, %: words change at the thresholds; past `flee` he's gone at once. Panic and a returning killer start him higher. */

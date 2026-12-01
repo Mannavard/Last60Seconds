@@ -114,12 +114,31 @@
 .spot__flag { position: absolute; top: 2px; right: 4px; color: var(--warn); font-size: 13px; }
 
 .night__actions { display: flex; flex-direction: column; gap: 10px; align-items: stretch; width: 100%; }
-.night__groups { display: flex; gap: 14px; flex-wrap: wrap; }
-.night__group { display: flex; flex-direction: column; gap: 4px; }
-.night__gtitle { font-family: var(--font-head); font-size: 8px; letter-spacing: 1px; color: var(--dim, #8a8aa6); }
+.night__groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+/* Two boxes that read apart at a glance: what you carry (violet) and what you do at a spot (amber). */
+.night__group { display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 2px solid var(--line); background: rgba(0, 0, 0, 0.35); }
+.night__group--items { border-color: #4a3d8a; }
+.night__group--acts { border-color: #6b5420; }
+.night__gtitle { font-family: var(--font-head); font-size: 8px; line-height: 1.6; letter-spacing: 1px; }
+.night__group--items .night__gtitle { color: var(--violet); }
+.night__group--acts .night__gtitle { color: var(--warn); }
+.night__btn-main { font-size: 11px; }
+.night__btn-sub { font-family: var(--font-text); font-size: 13px; letter-spacing: 0; text-transform: none; opacity: 0.85; }
+.night__at { margin: 0; font-size: 15px; color: var(--dim); }
+.night__at b { color: var(--fg); }
+.night__at--none { color: var(--fg); }
 .night__row { display: flex; gap: 8px; flex-wrap: wrap; }
 /* "Search" duplicated on the map, next to the spot you stand at. */
-.pin-act { position: absolute; z-index: 6; transform: translate(-50%, 0); white-space: nowrap; }
+.pin-act { position: absolute; z-index: 6; transform: translate(-50%, 0); white-space: nowrap; background: #000; }
+
+/* The dive screen before each night: the house waits behind it. */
+.dive { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(5, 4, 16, 0.88); animation: coach-shade-in 0.4s ease-out; }
+.dive__card { width: min(460px, 100%); display: flex; flex-direction: column; gap: 12px; border-color: var(--cyan-dark); }
+.dive__kicker { font-family: var(--font-head); font-size: 9px; color: var(--cyan); letter-spacing: 1px; }
+.dive__card h2 { margin: 0; font-family: var(--font-head); font-size: 16px; line-height: 1.5; }
+.dive__card p { margin: 0; font-size: 16px; }
+.dive__phases { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 4px; font-size: 15px; color: var(--dim); }
+.dive__phases b { color: var(--fg); }
 
 /* Purge animation */
 .map__trail, .map__dark { position: absolute; inset: 0; pointer-events: none; }

@@ -45,7 +45,7 @@ describe('tutorial', () => {
   });
 
   it('every tip has text', () => {
-    const ctx = { left: ['Грач', 'Лосев'], cleared: 'Мельник' };
+    const ctx = { left: ['Грач', 'Лосев'], cleared: 'Мельник', story: 'Грач', silent: 'Лосев' };
     for (const step of Object.values(COACH)) {
       const text = typeof step.text === 'string' ? step.text : step.text(ctx);
       expect(text.length).toBeGreaterThan(20);
@@ -76,27 +76,43 @@ describe('training case', () => {
     expect(again).toMatchObject({ kind: 'solved', reward: 0 });
   });
 
-  it('the lesson in three steps: the axe leaves three, the limp two, the alibi one', async () => {
+  it('the lesson ends on three doubles: the axe leaves five, the limp four, the paper three — then the day', async () => {
     const { TRAINING_CASE } = await import('../src/data/cases');
-    const { cycleMark, inPlay, takeEvidence } = await import('../src/core/caseGen');
+    const { cycleMark, inPlay, takeEvidence, weaponAt } = await import('../src/core/caseGen');
+    const { interrogate, searchHome, statementOf } = await import('../src/core/day');
     const { createNight } = await import('../src/core/night');
     const { Rng } = await import('../src/core/rng');
     const r = { ...createRun(TRAINING_CASE, 'training'), tutorial: true };
     const { cs } = r;
     const left = () => cs.suspects.filter((s) => inPlay(cs, s)).map((s) => s.index);
-    // The briefing's axe is a fact: only the three who hold one are left.
-    expect(left()).toHaveLength(3);
+    // The briefing's axe is a fact: only the five who hold one are left.
+    expect(left()).toHaveLength(5);
     expect(left()).toContain(cs.killerIndex);
     // Night 1 at the door: his limp — the lesson makes sure it is heard, and heard right.
     const n = createNight(new Rng('t').fork('n'), cs.killer, { night: 1, signLayers: ['phobia', 'sense'], rumorTruth: 1 });
     expect(n.rumors[0]).toMatchObject({ layer: 'phobia', traitId: 'lame' });
     cycleMark(cs, 'phobia', 'lame');
-    expect(left()).toHaveLength(2);
-    // Night 2: the paper in the house is the double's alibi.
+    expect(left()).toHaveLength(4);
+    // Night 2: the paper in the house is one double's alibi.
     const paper = takeEvidence(cs)!;
     expect(paper.kind).toBe('alibi');
     expect(paper.about).not.toBe(cs.killerIndex);
-    expect(left()).toEqual([cs.killerIndex]);
+    const three = left();
+    expect(three).toHaveLength(3);
+    expect(three).toContain(cs.killerIndex);
+    // Three men nobody can tell apart by the file.
+    for (const i of three) expect(cs.suspects[i].traits).toEqual(cs.killer);
+    // The day: one proves it, one has no alibi, the killer tells a story.
+    for (const i of three) interrogate(r, i);
+    const said = three.map((i) => statementOf(r, i));
+    expect(said.sort()).toEqual(['alibi', 'none', 'story']);
+    expect(statementOf(r, cs.killerIndex)).toBe('story');
+    expect(left()).toHaveLength(2);
+    // The innocent without an alibi: an empty search. His place: the axe.
+    const silent = left().find((i) => i !== cs.killerIndex)!;
+    expect(searchHome(r, silent).ok && weaponAt(cs, silent)).toBe(false);
+    searchHome(r, cs.killerIndex);
+    expect(weaponAt(cs, cs.killerIndex)).toBe(true);
   });
 
   it('in the lesson he never runs, however loud the day', async () => {

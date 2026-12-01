@@ -10,9 +10,11 @@ const STAMP: Partial<Record<Evidence['kind'], { text: string; cls: string }>> = 
 /** A paper about one person: an alibi clears him, a hint points at him, the weapon proves it. */
 export function EvidenceCard({ evidence, suspects }: { evidence: Evidence; suspects: readonly Suspect[] }) {
   const stamp = STAMP[evidence.kind];
+  // Day notes (ids from 1000) are not papers from the house: what he said, what the search turned up.
+  const tag = evidence.id < 1000 ? 'НАЙДЕННАЯ УЛИКА' : evidence.title.startsWith('Допрос') ? 'ПОКАЗАНИЯ' : 'ИТОГ ОБЫСКА';
   return (
     <div class="found">
-      <span class="found__tag"><PaperIcon /> НАЙДЕННАЯ УЛИКА</span>
+      <span class="found__tag"><PaperIcon /> {tag}</span>
       <span class="found__title">{evidence.title}</span>
       <p class={`evidence__text evidence__text--${evidence.kind}`}>
         <b>{suspects[evidence.about]?.name}</b> — {evidence.text}

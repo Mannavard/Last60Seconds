@@ -49,6 +49,8 @@ export const uvCharges = signal(0);
 /** Memories that came back tonight (from dying or an empty search). */
 export const nightMemories = signal<string[]>([]);
 export const purge = signal<PurgeResult | null>(null);
+/** The dive screen before a night: the house is ready, the clock hasn't started. */
+export const diving = signal(false);
 /** Short feedback line, e.g. "too early". */
 export const notice = signal<string | null>(null);
 
@@ -108,12 +110,15 @@ export function beginNight(): void {
   handleTurned = false;
   memoryTonight = false;
   nightMemories.value = [];
-  // The tutorial gives twice the time.
-  if (r.tutorial) {
-    mods.reconSeconds *= TUTORIAL_TIME;
-    mods.hideSeconds *= TUTORIAL_TIME;
-  }
+  // Easier difficulties give more time to look around; the lesson more still.
+  const scale = difficultyOf(progress.value, r.tutorial).timeScale * (r.tutorial ? TUTORIAL_TIME : 1);
+  mods.reconSeconds = Math.round(mods.reconSeconds * scale);
+  mods.hideSeconds = Math.round(mods.hideSeconds * scale);
   startPhase('recon', mods.reconSeconds);
+  // From night 2 on, a night opens on the dive screen and the clock waits for "Погрузиться"
+  // (night 1 has the briefing for that).
+  diving.value = r.cs.night > 1;
+  if (diving.value) stopTimer();
 }
 
 function startPhase(p: Phase, seconds: number): void {
@@ -145,6 +150,11 @@ function tick(): void {
   const dt = (now - lastTickAt) / 1000;
   lastTickAt = now;
   advanceSearch(dt);
+  // The lesson's second night: the recon clock waits until the paper is found.
+  if (clockHeld()) {
+    phaseStart += dt * 1000;
+    return;
+  }
   const elapsed = elapsedBeforePause + (performance.now() - phaseStart) / 1000;
   const left = Math.max(0, phaseTotal.value - elapsed);
   timeLeft.value = left;
@@ -306,8 +316,23 @@ export function pauseNight(): void {
 }
 
 export function resumeNight(): void {
-  if (timer !== undefined || !night.value || phase.value === 'purge') return;
+  if (timer !== undefined || !night.value || phase.value === 'purge' || diving.value) return;
   runTimer();
+}
+
+/** "Погрузиться": leave the dive screen, the night begins. */
+export function startDive(): void {
+  if (!diving.value) return;
+  diving.value = false;
+  sfx.step(0.5);
+  runTimer();
+}
+
+/** The lesson's second night: no hurry in recon until the victim's paper is found. */
+export function clockHeld(): boolean {
+  const r = run.value;
+  const n = night.value;
+  return Boolean(r?.tutorial && r.cs.night === 2 && n && !n.foundEvidence && phase.value === 'recon');
 }
 
 export function clearNight(): void {

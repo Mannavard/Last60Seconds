@@ -44,8 +44,35 @@ export const ALIBI_LINES: readonly string[] = [
   'сидел в отделении: задержан за драку в 22:30, отпущен утром. Протокол с подписью дежурного.',
 ];
 
-/** An interrogation that turns up no alibi (the killer — or an innocent who can't prove it). */
-export const NO_ALIBI = 'где был той ночью, толком не говорит. Путается во времени, злится. Алиби не подтвердилось.';
+/**
+ * A story told at an interrogation that nobody can check right away. The killer tells one too —
+ * it just never holds. An innocent's story sometimes has a trace at home (`proof`) that a search finds.
+ */
+export interface StoryDef {
+  claim: string;
+  /** What a search of his place turns up that backs the story (innocents only). */
+  proof: string;
+}
+
+export const STORIES: readonly StoryDef[] = [
+  { claim: 'говорит, что ездил на дачу последней электричкой и ночевал там. Билет, говорит, выбросил. Проверить нечем.', proof: 'в кармане куртки — мятый билет на последнюю электричку, прокомпостирован в 22:48 той ночи. Он и правда уехал.' },
+  { claim: 'говорит, что всю ночь просидел у приятеля за картами. Приятель сейчас в рейсе, вернётся через месяц.', proof: 'на столе — расчерченный лист преферанса с датой и тремя подписями. Соседи по лестнице подтвердили: шумели до пяти утра.' },
+  { claim: 'говорит, что был у сестры в Твери. Сестра, конечно, подтвердит — но она сестра.', proof: 'в почтовом ящике — квитанция о переводе, отправленном с тверского почтамта в 21:30 той ночи.' },
+  { claim: 'говорит, что до утра чинил машину в гараже. В гаражах ночью никого, свидетелей нет.', proof: 'в гараже — заказ-наряд автомагазина на ночную выдачу запчастей: 23:40, его подпись, печать сторожа.' },
+  { claim: 'говорит, что дежурил на складе один. Журнала там не ведут.', proof: 'в ящике стола — пропуск со штампом проходной: вход 21:00, выход 07:10. Сторож помнит его.' },
+  { claim: 'говорит, что гулял по набережной — не спалось. Кого видел, не помнит.', proof: 'в кармане пальто — чек ночной закусочной на вокзале, 00:35. Буфетчица узнала его по фото.' },
+];
+
+/** Interrogations that turn up no alibi at all. Innocents have those too: slept alone, drank, was where he shouldn't be. */
+export const NO_ALIBI_LINES: readonly string[] = [
+  'где был той ночью, толком не говорит. Путается во времени, злится. Алиби нет.',
+  'говорит, что спал дома один. Никто этого не видел. Алиби нет.',
+  'отказывается говорить, где был, — «это личное». Похоже, у него свои тайны. Алиби нет.',
+  'говорит, что напился и ничего не помнит. Алиби нет.',
+];
+
+/** Old name kept for the encyclopedia and saves: the plain "no alibi" line. */
+export const NO_ALIBI = NO_ALIBI_LINES[0];
 
 /** A search of an innocent's home. */
 export const SEARCH_EMPTY = 'ничего, что связывало бы его с делом.';

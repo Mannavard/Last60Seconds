@@ -3,7 +3,7 @@ import type { ComponentChildren } from 'preact';
 interface Props {
   children: ComponentChildren;
   onClick?: () => void;
-  variant?: 'default' | 'danger' | 'ghost' | 'go';
+  variant?: 'default' | 'danger' | 'ghost' | 'go' | 'item' | 'act';
   small?: boolean;
   wide?: boolean;
   disabled?: boolean;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { isCleared } from '../src/core/caseGen';
-import { actionsLeft, addNoise, alertWord, canAct, fled, interrogate, searchHome } from '../src/core/day';
+import { actionsLeft, addNoise, alertWord, canAct, fled, interrogate, searchHome, statementOf } from '../src/core/day';
 import { createRun, type Run } from '../src/core/run';
 import { BALANCE } from '../src/data/balance';
 import { CASES } from '../src/data/cases';
@@ -23,6 +23,51 @@ describe('the day: interrogation and search (part 39)', () => {
       expect(isCleared(r.cs, r.cs.killerIndex)).toBe(false);
       expect(r.alert).toBe(2 * BALANCE.noise.ask);
     }
+  });
+
+  it('neither "a story" nor "no alibi" gives him away: innocents say both, and so does he', () => {
+    const seen = { killer: new Set<string>(), innocent: new Set<string>() };
+    for (let i = 0; i < 80; i++) {
+      const r = fresh(`said-${i}`);
+      for (const s of r.cs.suspects) {
+        interrogate(r, s.index, { ask: 0, search: 0 });
+        const said = statementOf(r, s.index)!;
+        (s.index === r.cs.killerIndex ? seen.killer : seen.innocent).add(said);
+      }
+      expect(isCleared(r.cs, r.cs.killerIndex)).toBe(false);
+    }
+    expect([...seen.killer].sort()).toEqual(['none', 'story']);
+    expect([...seen.innocent].sort()).toEqual(['alibi', 'none', 'story']);
+  });
+
+  it('asking everyone left does not solve the case: on average fewer than half are cleared', () => {
+    let cleared = 0;
+    let asked = 0;
+    for (let i = 0; i < 100; i++) {
+      const r = fresh(`all-${i}`);
+      for (const s of r.cs.suspects) if (s.index !== r.cs.killerIndex) {
+        asked++;
+        interrogate(r, s.index, { ask: 0, search: 0 });
+        if (isCleared(r.cs, s.index)) cleared++;
+      }
+    }
+    expect(cleared / asked).toBeLessThan(0.5);
+  });
+
+  it("a search backs an innocent's story only when there is something to find", () => {
+    let backed = 0;
+    for (let i = 0; i < 80; i++) {
+      const r = fresh(`story-${i}`);
+      for (const s of r.cs.suspects) {
+        const story = r.cs.stories?.[s.index];
+        if (!story || s.index === r.cs.killerIndex) continue;
+        searchHome(r, s.index, { ask: 0, search: 0 });
+        expect(isCleared(r.cs, s.index)).toBe(Boolean(story.proof));
+        if (story.proof) backed++;
+      }
+      expect(r.cs.stories?.[r.cs.killerIndex]?.proof).toBeUndefined();
+    }
+    expect(backed).toBeGreaterThan(10);
   });
 
   it('nobody is asked twice, no home is searched twice', () => {

@@ -19,6 +19,16 @@
 .btn--danger:hover:not(:disabled) { background: var(--red); color: #000; }
 /* The big neutral "carry on" button: moves the night forward, not a danger. */
 .btn--go { font-size: 13px; min-height: 56px; width: 100%; border-color: var(--fg); letter-spacing: 1px; }
+/* Night: an item you carry (violet, the lamp's light) and an action on the spot you stand at (amber, draws the eye). */
+.btn--item, .btn--act { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; width: 100%; text-align: left; padding: 10px 12px; }
+.btn--item { border-color: var(--violet); color: var(--violet); box-shadow: 4px 4px 0 #2e2460; }
+.btn--item:hover:not(:disabled) { background: var(--violet); color: #000; }
+.btn--act { border-color: var(--warn); color: var(--warn); box-shadow: 4px 4px 0 #5a4210; }
+.btn--act:hover:not(:disabled) { background: var(--warn); color: #000; }
+.btn--act:not(:disabled) { animation: act-glow 1.4s ease-in-out infinite; }
+.btn--act.btn--small { display: inline-block; text-align: center; width: auto; padding: 8px 10px; }
+@keyframes act-glow { 50% { box-shadow: 4px 4px 0 #5a4210, 0 0 14px rgba(240, 192, 80, 0.55); } }
+@media (prefers-reduced-motion: reduce) { .btn--act:not(:disabled) { animation: none; } }
 .btn--ghost { border-color: var(--line); box-shadow: none; }
 .btn--small { font-size: 9px; padding: 8px 10px; min-height: 40px; box-shadow: none; }
 .btn--wide { width: 100%; }

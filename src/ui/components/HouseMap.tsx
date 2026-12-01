@@ -155,7 +155,7 @@ export function HouseMap() {
           return (
             <button
               type="button"
-              class="btn btn--small pin-act"
+              class={`btn btn--small btn--act pin-act${canSearch() ? ' pin-act--ready' : ''}`}
               style={{ left: pct(s.x + s.w / 2, house.w), top: below ? pct(s.y + s.h + 0.3, house.h) : pct(Math.max(0, s.y - 2.2), house.h) }}
               disabled={!canSearch()}
               onClick={startSearch}

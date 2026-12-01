@@ -1,6 +1,6 @@
 import { BALANCE } from '../data/balance';
 import { SUSPECT_NAMES, SUSPECT_TINTS } from '../data/suspects';
-import { ALIBI_LINES, HOUSE_ALIBIS, HOUSE_HINTS, SEARCH_EMPTY, WEAPON_FOUND } from '../data/evidence';
+import { ALIBI_LINES, HOUSE_ALIBIS, HOUSE_HINTS, NO_ALIBI_LINES, SEARCH_EMPTY, STORIES, WEAPON_FOUND, type StoryDef } from '../data/evidence';
 import { BASE_POOL, LAYERS, TRAITS, traitIds, type Killer, type LayerId, type TraitDef, type TraitPool } from '../data/traits';
 import { killerKey, randomKiller } from './killer';
 import type { Rng } from './rng';
@@ -20,6 +20,8 @@ export interface Suspect {
  *  - proof: the weapon found at his place;
  *  - note: nothing either way ("no alibi", "the search found nothing").
  */
+export type Story = { claim: string; proof?: string };
+
 export type EvidenceKind = 'alibi' | 'hint' | 'proof' | 'note';
 
 export interface Evidence {
@@ -53,8 +55,13 @@ export interface CaseState {
   notes: Evidence[];
   /** Suspects with a proven alibi: out of the case, whatever the journal says. */
   cleared: number[];
-  /** What an interrogation turns up, by suspect: an alibi line (innocents only; not everyone has one). */
+  /** What an interrogation proves, by suspect: an alibi line (innocents only; not everyone has one). */
   alibis: Record<number, string>;
+  /**
+   * Stories nobody can check at once, by suspect (the killer's is a lie; an innocent's may have a
+   * `proof` at home). Whoever has neither an alibi nor a story has no alibi at all. Old saves lack it.
+   */
+  stories?: Record<number, Story>;
   /** What a search of the killer's home finds. */
   weapon: string;
 }
@@ -113,16 +120,36 @@ export function generateCase(rng: Rng, opts: CaseOptions = {}): CaseState {
   const deck = buildDeck(rng.fork('deck'), suspects, killerIndex);
   return {
     killer, killerIndex, suspects, revealed, struck: [], marks: {}, night: 0, maxNights: BALANCE.maxNights, deck, found: [], notes: [],
-    cleared: [], alibis: dayAlibis(rng.fork('alibis'), suspects, killerIndex), weapon: WEAPON_FOUND[killer.tool] ?? SEARCH_EMPTY,
+    cleared: [], ...dayStatements(rng.fork('alibis'), suspects, killerIndex), weapon: WEAPON_FOUND[killer.tool] ?? SEARCH_EMPTY,
   };
 }
 
-/** Not every innocent can prove where he was that night; the killer never can. */
-function dayAlibis(rng: Rng, suspects: readonly Suspect[], killerIndex: number): Record<number, string> {
+/**
+ * What each person says at an interrogation (see BALANCE.day): an alibi that clears him, a story
+ * nobody can check yet, or nothing. The killer only ever gets the last two.
+ */
+function dayStatements(rng: Rng, suspects: readonly Suspect[], killerIndex: number): Pick<CaseState, 'alibis' | 'stories'> {
   const lines = rng.shuffle(ALIBI_LINES);
-  const out: Record<number, string> = {};
-  for (const s of suspects) if (s.index !== killerIndex && rng.chance(BALANCE.day.alibiChance)) out[s.index] = lines[s.index % lines.length];
-  return out;
+  const stories = rng.shuffle(STORIES);
+  const d = BALANCE.day;
+  const alibis: Record<number, string> = {};
+  const told: Record<number, Story> = {};
+  for (const s of suspects) {
+    const story: StoryDef = stories[s.index % stories.length];
+    if (s.index === killerIndex) {
+      if (rng.chance(d.killerStoryChance)) told[s.index] = { claim: story.claim };
+      continue;
+    }
+    const roll = rng.next();
+    if (roll < d.provenChance) alibis[s.index] = lines[s.index % lines.length];
+    else if (roll < d.provenChance + d.storyChance) told[s.index] = rng.chance(d.storyProofChance) ? { ...story } : { claim: story.claim };
+  }
+  return { alibis, stories: told };
+}
+
+/** What a person with neither an alibi nor a story says (picked by who he is, so it never changes). */
+export function noAlibiLine(index: number): string {
+  return NO_ALIBI_LINES[index % NO_ALIBI_LINES.length];
 }
 
 /**

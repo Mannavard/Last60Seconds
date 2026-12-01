@@ -2,7 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { coach, coachTry } from '../../state/tutorial';
 import { contradicts, fitsJournal, hintsAt, inPlay, isCleared, isLocked, markOf, pickedTrait, profileMatch, weaponAt, type Suspect } from '../../core/caseGen';
 import { isLastNight } from '../../core/run';
-import { actionsLeft, alertWord, canAct, fled, type DayResult } from '../../core/day';
+import { actionsLeft, alertWord, canAct, fled, statementOf, type DayResult } from '../../core/day';
 import type { Evidence } from '../../core/caseGen';
 import { BALANCE } from '../../data/balance';
 import { LAYERS, LAYER_NAMES, TRAITS, type LayerId, type TraitDef } from '../../data/traits';
@@ -46,24 +46,31 @@ export function Dossier() {
     return () => window.removeEventListener('keydown', onKey);
   }, [fromNight]);
 
-  // Tutorial: the journal after the first night, the paper from the house, the day, the arrest.
+  // Tutorial: the journal after the first night, the paper from the house, then the day — ask everyone, search one, arrest.
   useEffect(() => {
     const rr = run.value;
-    if (!rr?.tutorial || coach.value || fromNight) return;
+    if (!rr?.tutorial || coach.value || fromNight || dayShown) return;
     const c = rr.cs;
-    const left = c.suspects.filter((s) => inPlay(c, s)).length;
+    const inCase = c.suspects.filter((s) => inPlay(c, s));
     if (rr.observations.length > 0 && (coachTry('j-signs') || coachTry('j-board'))) return;
     if (c.night < 2) {
       if (rr.observations.length > 0) coachTry('j-next');
       return;
     }
     if (c.deck.some((e) => e.kind === 'alibi' && c.found.includes(e.id)) && coachTry('j-alibi')) return;
-    if (left <= 1) coachTry('j-arrest');
-  }, [run.value, coach.value]);
+    if (inCase.some((s) => weaponAt(c, s.index)) || inCase.length <= 1) {
+      coachTry('j-arrest');
+      return;
+    }
+    if (coachTry('d-day') || coachTry('d-ask')) return;
+    if (!inCase.every((s) => rr.interrogated.includes(s.index))) return;
+    if (coachTry('d-statements') || coachTry('d-search')) return;
+    if (inCase.some((s) => rr.searched.includes(s.index))) coachTry('d-empty');
+  }, [run.value, coach.value, dayShown]);
   // On phones the journal shows one tab at a time: open the one the tip talks about.
   useEffect(() => {
     if (coach.value === 'j-signs') setTab('signs');
-    else if (coach.value && ['j-board', 'j-arrest', 'j-alibi'].includes(coach.value)) setTab('board');
+    else if (coach.value && ['j-board', 'j-arrest', 'j-alibi', 'd-day', 'd-ask', 'd-statements', 'd-search', 'd-empty'].includes(coach.value)) setTab('board');
   }, [coach.value]);
 
   if (!r) {
@@ -116,7 +123,7 @@ export function Dossier() {
       {isLastNight(r) ? (
         <Button onClick={() => setConfirmEscape(true)}>ДОЖДАТЬСЯ УТРА</Button>
       ) : (
-        <Button onClick={() => { nextNight(); reset('night'); }}>НОЧЬ {cs.night + 1} ▶</Button>
+        <Button onClick={() => { nextNight(); reset('night'); }}>ПОГРУЗИТЬСЯ · НОЧЬ {cs.night + 1} ▶</Button>
       )}
     </>
   );
@@ -232,6 +239,10 @@ export function Dossier() {
                 <Button small disabled={!canAct(r)} onClick={() => act('search')}>ОБЫСК +{costs.search}%</Button>
               </div>
               <p class="dim day__help">
+                Допрос вычеркнет только того, у кого есть бумага: «история» и «алиби нет» бывают и у невиновных, и у него.
+                Обыск у него найдёт орудие, у невиновного — иногда подтверждение его истории.
+              </p>
+              <p class="dim day__help">
                 Каждый допрос и обыск доходит до него. Перевалит за 100% — уедет сразу, и дело провалено.
                 {' '}Ещё выдержит: допросов {left.ask}{left.search ? ` или обысков ${left.search}` : ', обыск — уже нет'}. Ночей это не тратит.
               </p>
@@ -255,7 +266,8 @@ export function Dossier() {
                     <span class="suspect__name">{s.name}</span>
                     <span class="suspect__job">{s.job}</span>
                     {cleared && <span class="alibi alibi--clear">алиби подтверждено</span>}
-                    {!cleared && r.interrogated.includes(s.index) && <span class="alibi alibi--none">допрошен</span>}
+                    {!cleared && statementOf(r, s.index) === 'story' && <span class="alibi alibi--none">допрошен: история, проверить нечем</span>}
+                    {!cleared && statementOf(r, s.index) === 'none' && <span class="alibi alibi--none">допрошен: алиби нет</span>}
                     {!cleared && r.searched.includes(s.index) && <span class="alibi alibi--none">обыскан</span>}
                     {LAYERS.map((l) => {
                       const own = s.traits[l];

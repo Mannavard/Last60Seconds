@@ -7,7 +7,7 @@ import type { PactId } from '../data/meta';
 import { FINAL_CASE, TRAINING_CASE } from '../data/cases';
 import { generateCase, type CaseState } from './caseGen';
 import { Rng } from './rng';
-import { ALIBI_LINES, HOUSE_ALIBI, WEAPON_FOUND } from '../data/evidence';
+import { ALIBI_LINES, HOUSE_ALIBI, STORIES, WEAPON_FOUND } from '../data/evidence';
 
 /** A sign the player heard at the door, kept for the journal. */
 export interface HeardRumor {
@@ -128,22 +128,25 @@ export function createRun(info: CaseInfo, seed: string, pool: TraitPool = BASE_P
 }
 
 /**
- * The lesson's board (Part 41), three steps to one man:
- *  - the briefing's axe leaves three people who hold one;
- *  - at the door you hear him limp — one of the three walks fine and goes out;
- *  - the other one is his double in every habit, and a paper from the house is his alibi.
- * What's left is the man to arrest.
+ * The lesson's board (Part 41): it ends on three men nobody can tell apart.
+ *  - the briefing's axe leaves five people who hold one;
+ *  - at the door you hear him limp — one of the five walks fine and goes out;
+ *  - the night-2 paper from the house is the alibi of one of the four doubles left;
+ *  - the day: of the last three, one proves where he was at the interrogation, one has no alibi
+ *    at all (and is innocent), the killer tells a smooth story nobody can check — and a search of
+ *    his place finds the axe.
  */
 function setUpLesson(cs: CaseState, rng: Rng, pool: TraitPool): void {
   const innocents = rng.shuffle(cs.suspects.filter((s) => s.index !== cs.killerIndex));
-  const [paper, walker, ...rest] = innocents;
-  paper.traits = { ...cs.killer };
+  const [paper, proven, silent, walker, ...rest] = innocents;
+  for (const s of [paper, proven, silent]) s.traits = { ...cs.killer };
   walker.traits = { ...cs.killer, phobia: rng.pick(pool.phobia.filter((p) => p !== cs.killer.phobia)) };
   const otherTools = pool.tool.filter((t) => t !== cs.killer.tool);
   for (const s of rest) if (s.traits.tool === cs.killer.tool) s.traits = { ...s.traits, tool: rng.pick(otherTools) };
   cs.deck = [{ id: 0, ...HOUSE_ALIBI, kind: 'alibi', about: paper.index }];
   const lines = rng.shuffle(ALIBI_LINES);
-  cs.alibis = Object.fromEntries(innocents.map((s, i) => [s.index, lines[i % lines.length]]));
+  cs.alibis = Object.fromEntries(innocents.filter((s) => s !== silent).map((s, i) => [s.index, lines[i % lines.length]]));
+  cs.stories = { [cs.killerIndex]: { claim: STORIES[0].claim } };
   cs.weapon = WEAPON_FOUND[cs.killer.tool];
 }
 

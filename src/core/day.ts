@@ -1,6 +1,6 @@
 import { BALANCE } from '../data/balance';
-import { clearSuspect, isCleared, type Evidence } from './caseGen';
-import { HOUSE_ALIBIS, HOUSE_HINTS, NO_ALIBI, SEARCH_EMPTY } from '../data/evidence';
+import { clearSuspect, isCleared, noAlibiLine, type Evidence } from './caseGen';
+import { HOUSE_ALIBIS, HOUSE_HINTS, SEARCH_EMPTY } from '../data/evidence';
 import { Rng } from './rng';
 import type { Run } from './run';
 
@@ -41,23 +41,39 @@ export function fled(run: Run): boolean {
 }
 
 /**
- * Interrogation: where was he that night? An innocent often has an iron alibi that clears
- * him for good; the killer never does — so "not confirmed" proves nothing by itself.
+ * Interrogation: where was he that night? Three answers (see BALANCE.day):
+ *  - an alibi with a record behind it — he's out of the case for good (innocents only);
+ *  - a story nobody can check yet — the killer lies like this too;
+ *  - no alibi at all — innocents have those too.
+ * So only the first one settles anything; the rest takes a search or the nights.
  */
 export function interrogate(run: Run, index: number, costs: DayCosts = BASE_COSTS): DayResult {
   if (!canAct(run)) return { ok: false, reason: 'Поздно: он уже уехал.' };
   if (isCleared(run.cs, index)) return { ok: false, reason: 'Его алиби уже проверено. Он ни при чём.' };
   if (run.interrogated.includes(index)) return { ok: false, reason: 'Его уже допрашивали. Больше он ничего не скажет.' };
-  const alibi = run.cs.alibis[index];
   run.interrogated.push(index);
-  if (alibi) clearSuspect(run.cs, index);
-  const note = addNote(run, `Допрос: ${run.cs.suspects[index].name}`, alibi ? { kind: 'alibi', about: index, text: alibi } : { kind: 'note', about: index, text: NO_ALIBI });
+  const title = `Допрос: ${run.cs.suspects[index].name}`;
+  const alibi = run.cs.alibis[index];
+  const story = run.cs.stories?.[index];
+  let note: Evidence;
+  if (alibi) {
+    clearSuspect(run.cs, index);
+    note = addNote(run, title, { kind: 'alibi', about: index, text: alibi });
+  } else if (story) note = addNote(run, title, { kind: 'note', about: index, text: story.claim });
+  else note = addNote(run, title, { kind: 'note', about: index, text: noAlibiLine(index) });
   return { ok: true, note, fled: addNoise(run, costs.ask) };
+}
+
+/** What a person told at the interrogation, if he was asked: 'alibi' | 'story' | 'none'. */
+export function statementOf(run: Run, index: number): 'alibi' | 'story' | 'none' | null {
+  if (!run.interrogated.includes(index)) return null;
+  return run.cs.alibis[index] ? 'alibi' : run.cs.stories?.[index] ? 'story' : 'none';
 }
 
 /**
  * Search (very loud): at his place — the weapon, or at least something that ties him to the
- * murders; at someone else's — sometimes papers that prove where he was, mostly nothing.
+ * murders; at someone else's — what backs his story if he told one, sometimes papers that
+ * prove where he was, mostly nothing. In the lesson it's always the weapon, and nothing elsewhere.
  */
 export function searchHome(run: Run, index: number, costs: DayCosts = BASE_COSTS): DayResult {
   if (!canAct(run)) return { ok: false, reason: 'Поздно: он уже уехал.' };
@@ -65,12 +81,16 @@ export function searchHome(run: Run, index: number, costs: DayCosts = BASE_COSTS
   run.searched.push(index);
   const rng = new Rng(run.seed).fork(`search-${index}`);
   const title = `Обыск у: ${run.cs.suspects[index].name}`;
+  const proof = run.cs.stories?.[index]?.proof;
   let note: Evidence;
   if (index === run.cs.killerIndex) {
-    note = rng.chance(BALANCE.day.weaponChance)
+    note = run.tutorial || rng.chance(BALANCE.day.weaponChance)
       ? addNote(run, title, { kind: 'proof', about: index, text: run.cs.weapon })
       : addNote(run, title, { kind: 'hint', about: index, text: rng.pick(SEARCH_HINTS) });
-  } else if (rng.chance(BALANCE.day.searchAlibiChance)) {
+  } else if (proof) {
+    clearSuspect(run.cs, index);
+    note = addNote(run, title, { kind: 'alibi', about: index, text: proof });
+  } else if (!run.tutorial && !run.cs.stories?.[index] && rng.chance(BALANCE.day.searchAlibiChance)) {
     clearSuspect(run.cs, index);
     note = addNote(run, title, { kind: 'alibi', about: index, text: rng.pick(HOUSE_ALIBIS).text });
   } else note = addNote(run, title, { kind: 'note', about: index, text: SEARCH_EMPTY });

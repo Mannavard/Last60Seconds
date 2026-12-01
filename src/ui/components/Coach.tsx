@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { COACH, type CoachCtx } from '../../data/tutorial';
+import { statementOf } from '../../core/day';
 import { inPlay } from '../../core/caseGen';
 import { run } from '../../state/run';
 import { TAG_IDS, type TagId } from '../../data/tags';
@@ -181,10 +182,12 @@ export function Coach() {
 /** Who is still in the case: the names a tip may mention. */
 function coachCtx(): CoachCtx {
   const cs = run.value?.cs;
-  if (!cs) return { left: [], cleared: null };
+  const r = run.value;
+  if (!cs || !r) return { left: [], cleared: null };
   const left = cs.suspects.filter((s) => inPlay(cs, s));
   const last = cs.cleared?.[cs.cleared.length - 1];
-  return { left: left.map((s) => s.name), cleared: last === undefined ? null : cs.suspects[last].name };
+  const said = (kind: 'story' | 'none') => left.find((s) => statementOf(r, s.index) === kind)?.name ?? null;
+  return { left: left.map((s) => s.name), cleared: last === undefined ? null : cs.suspects[last].name, story: said('story'), silent: said('none') };
 }
 
 /** The tip's text with `{wood}`-style words drawn as the same chips the spot cards show. */
