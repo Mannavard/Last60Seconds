@@ -4,7 +4,7 @@ import type { TagId } from '../data/tags';
 import { generateHouse } from './house';
 import { planPurge, type PurgePlan } from './killer';
 import { observe } from './observe';
-import { findPath } from './path';
+import { distanceMap, findPath } from './path';
 import type { Rng } from './rng';
 import type { House, NightSpot, Orientation, Point } from './types';
 
@@ -186,9 +186,23 @@ export function buildPurgeScript(rng: Rng, night: NightState, plan: PurgePlan): 
   plan.targets.forEach((t, k) => {
     const throughWall = t === plan.throughWall;
     if (!throughWall) {
-      const { max, chance, playerBias } = BALANCE.detour;
+      const { max, chance, playerBias, maxExtra } = BALANCE.detour;
       if (detours < max && rng.chance(chance)) {
-        const cand = spots.map((s) => s.index).filter((i) => !plan.targets.includes(i) && !visited.has(i));
+        // Only a spot on his way (or one that's making noise — he heard it) is worth a look;
+        // he never crosses the house just to glance at a spot and walk back.
+        const here = distanceMap(house, pos);
+        const toT = spotDist(here, spots[t]);
+        const cand = spots
+          .map((s) => s.index)
+          .filter((i) => !plan.targets.includes(i) && !visited.has(i))
+          .filter((i) => {
+            const s = spots[i];
+            if (s.tags.has('noise')) return true;
+            const there = findPath(house, pos, s.adj);
+            if (there === null) return false;
+            const end = there.length ? there[there.length - 1] : pos;
+            return there.length + spotDist(distanceMap(house, end), spots[t]) - toT <= maxExtra;
+          });
         if (cand.length) {
           const player = night.playerSpot;
           const d = player !== null && cand.includes(player) && rng.chance(playerBias) ? player : rng.pick(cand);
@@ -206,6 +220,11 @@ export function buildPurgeScript(rng: Rng, night: NightState, plan: PurgePlan): 
   walkTo([house.entry], 'exit');
   steps.push({ kind: 'leave' });
   return steps;
+}
+
+/** Steps from the distance map's origin to the nearest tile next to a spot. */
+function spotDist(dist: number[][], s: NightSpot): number {
+  return Math.min(...s.adj.map((p) => (dist[p.y][p.x] < 0 ? Infinity : dist[p.y][p.x])));
 }
 
 /* ---------- Outcome ---------- */

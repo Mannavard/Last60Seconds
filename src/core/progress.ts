@@ -1,4 +1,4 @@
-import { GADGETS, LOADOUT_SIZE, PERKS, type GadgetId, type PerkId } from '../data/office';
+import { GADGETS, LOADOUT_SIZE, PERKS, START_STOCK, type GadgetId, type PerkId } from '../data/office';
 import type { Rng } from './rng';
 import { MEMORIES } from '../data/memories';
 import { CABINET, type TalentId } from '../data/cabinet';
@@ -15,8 +15,8 @@ export interface Progress {
   /** "layer:traitId" confirmed at least once — unlocks encyclopedia entries. */
   seenTraits: string[];
   introSeen: boolean;
-  /** Gadgets bought in the office (the UV lamp comes free). */
-  gadgets: GadgetId[];
+  /** Gadgets in stock (consumables: one of each to start, more bought in the office). */
+  stock: Record<GadgetId, number>;
   /** Gadgets taken into the next case. */
   loadout: GadgetId[];
   perks: PerkId[];
@@ -61,10 +61,14 @@ export interface KeyValueStore {
 const KEY = 'last60.progress';
 export const MAX_STARS = 3;
 
+function startStock(): Record<GadgetId, number> {
+  return Object.fromEntries((Object.keys(GADGETS) as GadgetId[]).map((id) => [id, START_STOCK])) as Record<GadgetId, number>;
+}
+
 export function defaultProgress(): Progress {
   return {
     version: 1, unlockedCase: 1, solvedCases: [], stars: MAX_STARS, budget: 0, seenTraits: [], introSeen: false,
-    gadgets: ['uv'], loadout: ['uv'], perks: [], perkOffer: [], copycats: 0, pact: [], trophies: [], trophy: null, goals: [], daily: {}, limitedView: false,
+    stock: startStock(), loadout: ['uv'], perks: [], perkOffer: [], copycats: 0, pact: [], trophies: [], trophy: null, goals: [], daily: {}, limitedView: false,
     shards: 0, shardsTotal: 0, endingSeen: false, cabinet: {}, flags: [], heard: {}, closed: 0, talkedAt: {},
   };
 }
@@ -76,7 +80,11 @@ export function loadProgress(store: KeyValueStore | null): Progress {
     if (!raw) return defaultProgress();
     const p = JSON.parse(raw) as Partial<Progress>;
     if (p.version !== 1) return defaultProgress();
-    return { ...defaultProgress(), ...p };
+    const d = defaultProgress();
+    // Saves from before gadgets were consumables: whatever was bought comes with a small supply.
+    const old = (p as { gadgets?: GadgetId[] }).gadgets;
+    const stock = p.stock ?? (old ? { ...d.stock, ...Object.fromEntries(old.map((g) => [g, 2])) } : d.stock);
+    return { ...d, ...p, stock: { ...d.stock, ...stock } };
   } catch {
     return defaultProgress();
   }
@@ -148,7 +156,6 @@ export function gainStar(p: Progress): void {
   p.stars = Math.min(MAX_STARS, p.stars + 1);
 }
 
-/** Buy a gadget. Returns false if already owned or too expensive. */
 /** Active talents: the memory cabinet plus the trophy you carry (they stack). */
 export function talents(p: Progress): TalentId[] {
   const list = Object.entries(p.cabinet).map(([slot, opt]) => CABINET[Number(slot)].options[opt].id);
@@ -189,18 +196,32 @@ export function gadgetPrice(p: Progress, id: GadgetId): number {
   return Math.round(GADGETS[id].price * (hasTalent(p, 'ties') ? 0.7 : 1));
 }
 
+/** Buy one more of a gadget. Returns false if too expensive. */
 export function buyGadget(p: Progress, id: GadgetId): boolean {
   const price = gadgetPrice(p, id);
-  if (p.gadgets.includes(id) || p.budget < price) return false;
+  if (p.budget < price) return false;
   p.budget -= price;
-  p.gadgets.push(id);
-  if (p.loadout.length < LOADOUT_SIZE) p.loadout.push(id);
+  p.stock[id] = (p.stock[id] ?? 0) + 1;
+  if (!p.loadout.includes(id) && p.loadout.length < LOADOUT_SIZE) p.loadout.push(id);
+  return true;
+}
+
+/** Gadgets taken that are still in stock — what actually works tonight. */
+export function gadgetsAtHand(p: Progress): GadgetId[] {
+  return p.loadout.filter((g) => (p.stock[g] ?? 0) > 0);
+}
+
+/** Spend one of a gadget; the last one leaves the loadout. Returns false if none was left. */
+export function spendGadget(p: Progress, id: GadgetId): boolean {
+  if ((p.stock[id] ?? 0) <= 0) return false;
+  p.stock[id] -= 1;
+  if (p.stock[id] === 0) p.loadout = p.loadout.filter((g) => g !== id);
   return true;
 }
 
 /** Take a gadget into cases or leave it in the office (at most LOADOUT_SIZE taken). */
 export function toggleLoadout(p: Progress, id: GadgetId): void {
-  if (!p.gadgets.includes(id)) return;
+  if ((p.stock[id] ?? 0) <= 0 && !p.loadout.includes(id)) return;
   const at = p.loadout.indexOf(id);
   if (at >= 0) p.loadout.splice(at, 1);
   else if (p.loadout.length < LOADOUT_SIZE) p.loadout.push(id);

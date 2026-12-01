@@ -86,7 +86,7 @@ function checkGoals(p: Progress, run: Run, solved: boolean, ending: boolean, mem
     deaths: run.deaths,
     facts: Object.keys(cs.revealed).length,
     interrogated: Object.keys(run.alibis).length > 0,
-    tookUv: p.loadout.includes('uv'),
+    tookUv: !!run.usedUv,
     pact: run.pact.length,
     flags: p.flags,
     copycats: p.copycats,

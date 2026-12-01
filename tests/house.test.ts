@@ -22,6 +22,17 @@ describe.each<Orientation>(['landscape', 'portrait'])('generateHouse (%s)', (ori
     }
   });
 
+  it('puts every chair at a table or a desk, never alone in a corner', () => {
+    type R = { x: number; y: number; w: number; h: number };
+    const touches = (a: R, b: R) =>
+      (a.x + a.w === b.x || b.x + b.w === a.x) ? a.y < b.y + b.h && b.y < a.y + a.h
+        : (a.y + a.h === b.y || b.y + b.h === a.y) ? a.x < b.x + b.w && b.x < a.x + a.w : false;
+    for (const h of houses) {
+      const seats = [...h.decor.filter((d) => d.id === 'table' || d.id === 'desk'), ...h.spots.filter((s) => s.furniture === 'table' || s.furniture === 'desk')];
+      for (const c of h.decor.filter((d) => d.id === 'chair')) expect(seats.some((t) => touches(c, t))).toBe(true);
+    }
+  });
+
   it('puts the entry on the expected outer wall', () => {
     for (const h of houses) {
       expect(h.tiles[h.entry.y][h.entry.x]).toBe(TILE.ENTRY);

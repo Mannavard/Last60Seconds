@@ -39,5 +39,6 @@ export const BALANCE = {
   /** Seconds to search one spot for evidence (the clock keeps running). */
   searchSeconds: 2.5,
 
-  detour: { max: 2, chance: 0.35, playerBias: 0.55 },
+  /** Fake-out stops: only at spots costing at most `maxExtra` extra steps on his way (or noisy ones). */
+  detour: { max: 2, chance: 0.35, playerBias: 0.55, maxExtra: 6 },
 } as const;

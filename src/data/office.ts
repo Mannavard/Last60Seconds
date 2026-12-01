@@ -1,4 +1,7 @@
-/** Gadgets bought in the office and taken into a case (2 at a time). */
+/**
+ * Gadgets are consumables: one of each to start with, then bought in the office.
+ * You take up to 2 kinds into a case; each use (UV) or each night (the others) spends one.
+ */
 export type GadgetId = 'uv' | 'recorder' | 'chalk';
 
 export interface GadgetDef {
@@ -9,12 +12,14 @@ export interface GadgetDef {
 }
 
 export const GADGETS: Record<GadgetId, GadgetDef> = {
-  uv: { id: 'uv', name: 'УФ-фонарь', desc: 'Раз за ночь подсвечивает комнату со следами улики.', price: 0 },
-  recorder: { id: 'recorder', name: 'Диктофон', desc: 'Каждую ночь один слух из-за двери — точно правда.', price: 800 },
-  chalk: { id: 'chalk', name: 'Мел и спички', desc: '+1 действие в разведке за ночь.', price: 500 },
+  uv: { id: 'uv', name: 'УФ-лампа', desc: 'Одна вспышка: до прихода убийцы подсвечивает комнату со следами улики.', price: 600 },
+  recorder: { id: 'recorder', name: 'Кассета для диктофона', desc: 'На одну ночь: один слух из-за двери — точно правда.', price: 300 },
+  chalk: { id: 'chalk', name: 'Мел и спички', desc: 'На одну ночь: +1 действие в разведке.', price: 200 },
 };
 
 export const LOADOUT_SIZE = 2;
+/** How many of each gadget a new game starts with. */
+export const START_STOCK = 1;
 
 /** "Flashes of intuition": one of three after each solved case, kept for good. */
 export type PerkId = 'longRecon' | 'fastSearch' | 'steadyHands' | 'sharpEar' | 'secondLook';

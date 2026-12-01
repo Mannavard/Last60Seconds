@@ -9,9 +9,9 @@ import { BALANCE } from '../data/balance';
 import { nightMods, type NightMods } from '../core/mods';
 import { seenFrom, visibleRooms } from '../core/observe';
 import { progress, updateProgress } from './progress';
-import { gainShards, talents } from '../core/progress';
+import { gadgetsAtHand, gainShards, spendGadget, talents } from '../core/progress';
 import { SHARDS } from '../data/memories';
-import { recordRumor, run } from './run';
+import { markUvUsed, recordRumor, run } from './run';
 
 /**
  * Night controller: phases, timer, rumours, gadget and the hiding choice.
@@ -71,7 +71,12 @@ export function beginNight(): void {
   const r = run.value;
   if (!r) return;
   stopTimer();
-  mods = nightMods(progress.value.perks, progress.value.loadout, talents(progress.value));
+  // Passive gadgets (recorder, chalk) work for one night and are spent when it starts;
+  // the UV lamp is spent only when switched on.
+  const atHand = gadgetsAtHand(progress.value);
+  mods = nightMods(progress.value.perks, atHand, talents(progress.value));
+  const passive = atHand.filter((g) => g !== 'uv');
+  if (passive.length) updateProgress((p) => passive.forEach((g) => spendGadget(p, g)));
   night.value = createNight(nightRng(r), r.cs.killer, {
     orientation: preferredOrientation(),
     night: r.cs.night,
@@ -88,7 +93,7 @@ export function beginNight(): void {
   bubble.value = null;
   uvRoom.value = null;
   searching.value = null;
-  uvCharges.value = r.pact.includes('dark') ? 0 : mods.uvCharges;
+  uvCharges.value = r.pact.includes('dark') ? 0 : Math.min(mods.uvCharges, progress.value.stock.uv ?? 0);
   if (r.pact.includes('rushed')) mods.reconSeconds = Math.max(5, mods.reconSeconds - 3);
   if (r.pact.includes('hasty')) mods.hideSeconds = Math.max(5, mods.hideSeconds - 2);
   actionsLeft.value = mods.actions;
@@ -253,6 +258,8 @@ export function endHide(): void {
   }
   phase.value = 'purge';
   timeLeft.value = 0;
+  // The UV glow fades once he's in the house.
+  uvRoom.value = null;
   const result = runPurge(nightRng(r).fork('purge'), n, r.cs.killer);
   // Experiment: from inside a spot you only see your own room (and next door, from an open spot).
   const view = limitedViewRooms();
@@ -290,9 +297,11 @@ export function useUv(): void {
   const n = night.value;
   if (!n || uvCharges.value <= 0 || phase.value === 'purge') return;
   uvCharges.value -= 1;
+  updateProgress((p) => void spendGadget(p, 'uv'));
+  markUvUsed();
   uvRoom.value = tracesRoom(n);
   sfx.zap();
-  say('Под ультрафиолетом проступили следы — улика где-то в этой комнате.');
+  say('Под ультрафиолетом проступили следы — улика где-то в этой комнате. Свечение продержится до его прихода.');
 }
 
 /** Opening the dossier mid-night freezes the clock. */

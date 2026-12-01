@@ -88,25 +88,22 @@ export function GearPanel() {
   return (
     <div class="hub-panel__body">
       <h3>ГАДЖЕТЫ · с собой {p.loadout.length} из {LOADOUT_SIZE}</h3>
-      <p class="dim">Купленное остаётся навсегда.</p>
+      <p class="dim">Расходники: каждого по одному со старта, дальше — докупать. УФ тратится при включении, остальное — за ночь.</p>
       <div class="office__grid">
         {(Object.keys(GADGETS) as GadgetId[]).map((id) => {
           const g = GADGETS[id];
-          const owned = p.gadgets.includes(id);
+          const left = p.stock[id] ?? 0;
           const taken = p.loadout.includes(id);
           return (
-            <div key={id} class={`office__card${taken ? ' office__card--on' : ''}`}>
-              <b>{g.name}</b>
+            <div key={id} class={`office__card${taken ? ' office__card--on' : ''}${left ? '' : ' office__card--locked'}`}>
+              <b>{g.name} · ×{left}</b>
               <span class="dim">{g.desc}</span>
-              {owned ? (
-                <Button small selected={taken} disabled={!taken && p.loadout.length >= LOADOUT_SIZE} onClick={() => updateProgress((x) => toggleLoadout(x, id))}>
-                  {taken ? 'БЕРУ ✓' : 'ВЗЯТЬ'}
-                </Button>
-              ) : (
-                <Button small disabled={p.budget < gadgetPrice(p, id)} onClick={() => updateProgress((x) => void buyGadget(x, id))}>
-                  КУПИТЬ ${gadgetPrice(p, id)}
-                </Button>
-              )}
+              <Button small selected={taken} disabled={!left || (!taken && p.loadout.length >= LOADOUT_SIZE)} onClick={() => updateProgress((x) => toggleLoadout(x, id))}>
+                {taken ? 'БЕРУ ✓' : left ? 'ВЗЯТЬ' : 'НЕТ'}
+              </Button>
+              <Button small disabled={p.budget < gadgetPrice(p, id)} onClick={() => updateProgress((x) => void buyGadget(x, id))}>
+                КУПИТЬ ${gadgetPrice(p, id)}
+              </Button>
             </div>
           );
         })}

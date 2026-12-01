@@ -276,12 +276,28 @@ function furnish(rng: Rng, g: G, rooms: Room[], roomOf: number[][], entry: Point
             : side === 'W' ? { x: x + w + 1, y: y + Math.floor((h - 2) / 2), w: 1, h: 2 }
               : { x: x - 2, y: y + Math.floor((h - 2) / 2), w: 1, h: 2 };
       cands = [{ r, side }];
+    } else if (parent.def.id === 'desk') {
+      // A chair in front of the desk, facing it (never beside it).
+      const front: Rect[] =
+        side === 'N' ? range(x, w).map((i) => ({ x: i, y: y + h, w: 1, h: 1 }))
+          : side === 'S' ? range(x, w).map((i) => ({ x: i, y: y - 1, w: 1, h: 1 }))
+            : side === 'W' ? range(y, h).map((j) => ({ x: x + w, y: j, w: 1, h: 1 }))
+              : range(y, h).map((j) => ({ x: x - 1, y: j, w: 1, h: 1 }));
+      const back: Side = side === 'N' ? 'S' : side === 'S' ? 'N' : side === 'W' ? 'E' : 'W';
+      cands = rng.shuffle(front).map((r) => ({ r, side: back }));
     } else {
-      // Chairs: round the table, in front of the desk.
+      // Chairs round the table, laid like people would: opposite each other first
+      // (the same column / row on both sides), then the ends, then the leftover places.
       // `side` = where the chair's back is: away from the table.
-      for (let i = x; i < x + w; i++) cands.push({ r: { x: i, y: y - 1, w: 1, h: 1 }, side: 'N' }, { r: { x: i, y: y + h, w: 1, h: 1 }, side: 'S' });
-      for (let j = y; j < y + h; j++) cands.push({ r: { x: x - 1, y: j, w: 1, h: 1 }, side: 'W' }, { r: { x: x + w, y: j, w: 1, h: 1 }, side: 'E' });
-      cands = rng.shuffle(cands);
+      const ns = (i: number): { r: Rect; side: Side }[] => [{ r: { x: i, y: y - 1, w: 1, h: 1 }, side: 'N' }, { r: { x: i, y: y + h, w: 1, h: 1 }, side: 'S' }];
+      const we = (j: number): { r: Rect; side: Side }[] => [{ r: { x: x - 1, y: j, w: 1, h: 1 }, side: 'W' }, { r: { x: x + w, y: j, w: 1, h: 1 }, side: 'E' }];
+      const cols = rng.shuffle(range(x, w));
+      const rows = rng.shuffle(range(y, h));
+      // The long sides seat people first; a square table picks at random.
+      const nsFirst = w > h || (w === h && rng.chance(0.5));
+      const a = nsFirst ? cols.map(ns) : rows.map(we);
+      const b = nsFirst ? rows.map(we) : cols.map(ns);
+      cands = [...a[0], ...b[0], ...a.slice(1).flat(), ...b.slice(1).flat()];
     }
     for (const c of cands) if (free(c.r, room) && commit(def, c.r, c.side, room)) return;
   };
@@ -299,7 +315,7 @@ function furnish(rng: Rng, g: G, rooms: Room[], roomOf: number[][], entry: Point
     const area = room.w * room.h;
     const covered = () => pieces.filter((p) => p.roomId === room.id).reduce((n, p) => n + p.w * p.h, 0);
     // One of each, except things a home really has several of.
-    const many = new Set(['plant', 'chair', 'counter', 'bookshelf', 'boxes']);
+    const many = new Set(['plant', 'counter', 'bookshelf', 'boxes']);
     for (let tries = 0; tries < 12 && covered() < area * FILL_TARGET; tries++) {
       const id = rng.pick(FILLERS[room.type]);
       if (!many.has(id) && pieces.some((p) => p.roomId === room.id && p.def.id === id)) continue;
@@ -375,4 +391,9 @@ function finaliseSpots(g: G, raw: Piece[], entry: Point, W: number, H: number): 
     s.neighbour = best;
   }
   return spots;
+}
+
+/** from, from+1, …, from+count-1 */
+function range(from: number, count: number): number[] {
+  return Array.from({ length: count }, (_, i) => from + i);
 }

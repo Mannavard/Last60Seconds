@@ -76,6 +76,12 @@ export function awardClues(count: number): Clue[] {
   return clues;
 }
 
+/** The UV lamp was used in this case (the "without UV" goal). */
+export function markUvUsed(): void {
+  const cur = run.value;
+  if (cur && !cur.usedUv) run.value = { ...cur, usedUv: true };
+}
+
 /** The player died tonight (a flawless case wins a star back). */
 export function recordDeath(): void {
   const cur = run.value;

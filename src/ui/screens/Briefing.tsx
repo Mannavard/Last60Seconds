@@ -54,7 +54,7 @@ export function Briefing() {
           <p class="briefing__facts">
             <span>Подозреваемых: <b>{BALANCE.suspectCount}</b></span>
             <span>Ночей до отъезда: <b>{BALANCE.maxNights}</b></span>
-            <span>С собой: <b>{[...progress.value.loadout.map((g) => GADGETS[g].name), ...TROPHIES.filter((t) => t.id === progress.value.trophy).map((t) => t.name)].join(', ') || 'ничего'}</b></span>
+            <span>С собой: <b>{[...progress.value.loadout.map((g) => `${GADGETS[g].name} ×${progress.value.stock[g] ?? 0}`), ...TROPHIES.filter((t) => t.id === progress.value.trophy).map((t) => t.name)].join(', ') || 'ничего'}</b></span>
           </p>
         </div>
       </div>

@@ -141,7 +141,7 @@ export const RECIPES: Record<RoomType, readonly RecipeStep[]> = {
 export const FILLERS: Record<RoomType, readonly string[]> = {
   hall: ['plant', 'umbrella', 'shoes', 'mirror', 'radiator', 'armchair', 'bike', 'dresser', 'coats'],
   living: ['armchair', 'plant', 'lamp', 'bookshelf', 'radiator', 'aquarium', 'dresser'],
-  kitchen: ['counter', 'plant', 'bin', 'radiator', 'jars', 'chair'],
+  kitchen: ['counter', 'plant', 'bin', 'radiator', 'jars'],
   bedroom: ['dresser', 'plant', 'armchair', 'lamp', 'radiator', 'bookshelf', 'mirror'],
   kids: ['toys', 'plant', 'bookshelf', 'lamp', 'armchair', 'dresser'],
   study: ['bookshelf', 'plant', 'armchair', 'lamp', 'boxes', 'radiator'],

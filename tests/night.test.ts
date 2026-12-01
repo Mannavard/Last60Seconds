@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { planPurge, randomKiller } from '../src/core/killer';
 import { applyAction, applyDecoy, buildPurgeScript, createNight, hide, makeRumors, resolveNight, runPurge, search, tracesRoom, type PurgeStep } from '../src/core/night';
-import { isWalkable } from '../src/core/path';
+import { distanceMap, isWalkable } from '../src/core/path';
 import { Rng } from '../src/core/rng';
 import { BALANCE } from '../src/data/balance';
 import { LAYERS, TRAITS } from '../src/data/traits';
@@ -120,6 +120,40 @@ describe('buildPurgeScript', () => {
     }
   });
 });
+
+describe('fake-out stops', () => {
+  it('only at spots on his way or making noise — never a trip across the house', () => {
+    let sniffs = 0;
+    for (const { rng, killer, night } of cases) {
+      hide(night, rng.int(0, 9));
+      const plan = planPurge(night.spots, killer, { clearCount: night.clearCount, house: night.house });
+      const script = buildPurgeScript(rng, night, plan);
+      let pos = night.house.entry;
+      for (let i = 0; i < script.length; i++) {
+        const st = script[i];
+        if (st.kind === 'sniff' && !night.spots[st.spot].tags.has('noise')) {
+          sniffs++;
+          // Where he stood before walking to the sniffed spot, and the target he went on to.
+          const walkIn = script[i - 1].kind === 'walk' ? (script[i - 1] as Extract<PurgeStep, { kind: 'walk' }>).path.length : 0;
+          const next = script[i + 1];
+          const walkOn = next.kind === 'walk' ? next.path.length : 0;
+          const origin = walkIn ? prevPos : pos;
+          const target = night.spots[(next.kind === 'walk' ? next.toward : (next as { spot: number }).spot) as number];
+          const dist = distanceMap(night.house, origin);
+          const direct = Math.min(...target.adj.map((p) => (dist[p.y][p.x] < 0 ? Infinity : dist[p.y][p.x])));
+          expect(walkIn + walkOn - direct).toBeLessThanOrEqual(BALANCE.detour.maxExtra);
+        }
+        if (st.kind === 'walk') {
+          prevPos = pos;
+          pos = st.path[st.path.length - 1];
+        }
+      }
+    }
+    expect(sniffs).toBeGreaterThan(10);
+  });
+});
+
+let prevPos = { x: 0, y: 0 };
 
 describe('resolveNight', () => {
   it('dies on a target, survives elsewhere; only the evidence gives a hard fact', () => {

@@ -37,6 +37,8 @@ export interface Run {
   pool: TraitPool;
   /** Pact conditions this case is played under (copycats only). */
   pact: PactId[];
+  /** The UV lamp was switched on at some point in this case. */
+  usedUv?: boolean;
 }
 
 export type Alibi = 'clear' | 'none';

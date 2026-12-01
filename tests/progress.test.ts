@@ -71,20 +71,34 @@ describe('rng', () => {
 });
 
 describe('office', () => {
-  it('buys gadgets once, within budget, and takes at most two', async () => {
-    const { defaultProgress, buyGadget, toggleLoadout } = await import('../src/core/progress');
+  it('gadgets are consumables: one of each to start, bought one at a time, at most two kinds taken', async () => {
+    const { defaultProgress, buyGadget, toggleLoadout, spendGadget, gadgetsAtHand } = await import('../src/core/progress');
     const p = defaultProgress();
-    expect(p.gadgets).toEqual(['uv']);
-    expect(buyGadget(p, 'recorder')).toBe(false);
+    expect(p.stock).toEqual({ uv: 1, recorder: 1, chalk: 1 });
+    expect(p.loadout).toEqual(['uv']);
+    expect(buyGadget(p, 'uv')).toBe(false);
     p.budget = 2000;
-    expect(buyGadget(p, 'recorder')).toBe(true);
-    expect(buyGadget(p, 'recorder')).toBe(false);
-    expect(buyGadget(p, 'chalk')).toBe(true);
-    expect(p.budget).toBe(700);
-    expect(p.loadout).toHaveLength(2);
-    toggleLoadout(p, 'uv');
+    expect(buyGadget(p, 'uv')).toBe(true);
+    expect(buyGadget(p, 'uv')).toBe(true);
+    expect(p.stock.uv).toBe(3);
+    expect(p.budget).toBe(800);
     toggleLoadout(p, 'chalk');
-    expect(p.loadout).toHaveLength(2);
+    toggleLoadout(p, 'recorder');
+    expect(p.loadout).toEqual(['uv', 'chalk']);
+    expect(spendGadget(p, 'chalk')).toBe(true);
+    expect(p.stock.chalk).toBe(0);
+    expect(p.loadout).toEqual(['uv']);
+    expect(spendGadget(p, 'chalk')).toBe(false);
+    toggleLoadout(p, 'chalk');
+    expect(p.loadout).toEqual(['uv']);
+    expect(gadgetsAtHand(p)).toEqual(['uv']);
+  });
+
+  it('old saves with bought gadgets get a small supply', async () => {
+    const { loadProgress } = await import('../src/core/progress');
+    const raw = JSON.stringify({ version: 1, gadgets: ['uv', 'recorder'], loadout: ['uv', 'recorder'] });
+    const p = loadProgress({ getItem: () => raw, setItem() {}, removeItem() {} });
+    expect(p.stock).toEqual({ uv: 2, recorder: 2, chalk: 1 });
   });
 
   it('offers three new perks and keeps the one taken', async () => {
@@ -171,7 +185,7 @@ describe('memory cabinet', () => {
     expect(p.shards).toBe(27);
     openSlot(p, 4);
     switchSlot(p, 4);
-    expect(gadgetPrice(p, 'recorder')).toBe(560);
+    expect(gadgetPrice(p, 'recorder')).toBe(210);
   });
 });
 
