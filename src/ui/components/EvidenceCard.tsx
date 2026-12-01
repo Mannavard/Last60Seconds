@@ -1,4 +1,5 @@
 import type { Evidence, Suspect } from '../../core/caseGen';
+import { PaperIcon } from './PaperIcon';
 
 const STAMP: Partial<Record<Evidence['kind'], { text: string; cls: string }>> = {
   alibi: { text: 'АЛИБИ', cls: '' },
@@ -10,8 +11,9 @@ const STAMP: Partial<Record<Evidence['kind'], { text: string; cls: string }>> = 
 export function EvidenceCard({ evidence, suspects }: { evidence: Evidence; suspects: readonly Suspect[] }) {
   const stamp = STAMP[evidence.kind];
   return (
-    <div class="quote evidence">
-      <span class="quote__head">✉ {evidence.title}</span>
+    <div class="found">
+      <span class="found__tag"><PaperIcon /> НАЙДЕННАЯ УЛИКА</span>
+      <span class="found__title">{evidence.title}</span>
       <p class={`evidence__text evidence__text--${evidence.kind}`}>
         <b>{suspects[evidence.about]?.name}</b> — {evidence.text}
         {stamp && <span class={`evidence__stamp${stamp.cls}`}>{stamp.text}</span>}

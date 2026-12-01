@@ -243,7 +243,7 @@ export function witness(rng: Rng, spots: readonly NightSpot[], killer: Killer, p
 /** The morning inspection: a couple of traces he left (never wrong, never named). */
 export function morningTraces(rng: Rng, killer: Killer): Observation[] {
   const layers = rng.shuffle(['sense', 'phobia', 'pattern', 'tool'] as const).slice(0, BALANCE.morningTraces);
-  return layers.map((l) => ({ kind: 'trace' as const, text: `Утром: ${(TRAITS[l] as Record<string, TraitDef>)[killer[l]].trace}` }));
+  return layers.map((l) => ({ kind: 'trace' as const, text: (TRAITS[l] as Record<string, TraitDef>)[killer[l]].trace }));
 }
 
 /* ---------- Experiment: you only see what is visible from your hiding spot ---------- */

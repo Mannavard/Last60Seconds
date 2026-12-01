@@ -11,6 +11,7 @@ import { Button } from '../components/Button';
 import { EvidenceCard } from '../components/EvidenceCard';
 import { HouseMap } from '../components/HouseMap';
 import { Observations } from '../components/Observations';
+import { PaperIcon } from '../components/PaperIcon';
 import { SoundToggle } from '../components/SoundToggle';
 import { SpotStrip } from '../components/SpotStrip';
 import { go, reset } from '../router';
@@ -145,7 +146,7 @@ export function Night() {
           <div class="night-side__clock">
             <header class="night-side__head">
               <span class="hud__night">НОЧЬ {r.cs.night}/{r.cs.maxNights}</span>
-              <span class="night-side__phase">{ph === 'purge' ? (finished.value ? 'УТРО' : ghost.value ? 'ПРИЗРАК' : 'ОН ВНУТРИ') : PHASE_LABEL[ph]}</span>
+              <span class="night-side__phase">{ph === 'purge' ? (finished.value ? 'ОН УШЁЛ' : ghost.value ? 'ПРИЗРАК' : 'ОН ВНУТРИ') : PHASE_LABEL[ph]}</span>
               <span class="night-side__secs">{ph === 'purge' ? '' : Math.ceil(timeLeft.value)}</span>
             </header>
             {timer}
@@ -187,7 +188,7 @@ export function Night() {
       <Flash />
       <div class={`hud${hot ? ' hud--hot' : ''}`}>
         <span class="hud__night">НОЧЬ {r.cs.night}/{r.cs.maxNights}</span>
-        <span class="hud__phase">{ph === 'purge' ? (finished.value ? 'УТРО' : 'ОН ВНУТРИ') : PHASE_LABEL[ph]}</span>
+        <span class="hud__phase">{ph === 'purge' ? (finished.value ? 'ОН УШЁЛ' : 'ОН ВНУТРИ') : PHASE_LABEL[ph]}</span>
         {timer}
         <span class="hud__secs">{ph === 'purge' ? '' : Math.ceil(timeLeft.value)}</span>
         <SoundToggle />
@@ -251,13 +252,14 @@ function PurgeLog() {
 function NightResult() {
   const o = purge.value!.outcome;
   const clues = nightClues.value;
-  const seen = nightSeen.value;
-  const title = o.survived ? 'УТРО. ТЫ ВЫЖИЛ' : 'СВЯЗЬ ПРЕРВАНА';
+  // Who he went for and what he skipped the player watched on the map himself: only what was left behind is shown.
+  const seen = o.survived ? nightSeen.value.filter((x) => x.kind === 'trace') : nightSeen.value;
+  const title = o.survived ? 'ОН УШЁЛ' : 'СВЯЗЬ ПРЕРВАНА';
   const lost = !o.survived && o.foundEvidence && o.clues === 0;
   const detail = o.caughtInOpen
     ? 'Ты не успел спрятаться — он увидел тебя первым. Ты ничего не разглядел.'
     : o.survived
-      ? 'Он ушёл. Ты выбрался и осмотрел дом. Вот что ты видел:'
+      ? 'Осталось только то, что он оставил после себя:'
       : `Он нашёл тебя ${o.killedAtOrder}-м по счёту. С собой ты унёс только одно:`;
 
   return (
@@ -269,15 +271,16 @@ function NightResult() {
         c.kind === 'evidence' ? (
           <EvidenceCard key={i} evidence={c.evidence} suspects={run.value?.cs.suspects ?? []} />
         ) : c.kind === 'trait' ? (
-          <div key={i} class="quote">
-            <span class="quote__head">✉ Улика из обыска:</span> «{c.trait.clue}»
-            <span class="quote__fact">→ {LAYER_NAMES[c.layer]}: <b>{c.trait.name}</b> — {c.trait.desc}</span>
+          <div key={i} class="found">
+            <span class="found__tag"><PaperIcon /> НАЙДЕННАЯ УЛИКА</span>
+            <p class="found__title">«{c.trait.clue}»</p>
+            <span class="quote__fact" style="padding: 0 10px">→ {LAYER_NAMES[c.layer]}: <b>{c.trait.name}</b> — {c.trait.desc}</span>
           </div>
         ) : (
-          <p key={i} class="dim">✉ Бумаги по делу уже собраны. Лишнее ушло прессе: +$100.</p>
+          <p key={i} class="dim"><PaperIcon size={12} /> Бумаги по делу уже собраны. Лишнее ушло прессе: +$100.</p>
         ),
       )}
-      {lost && <p class="dim">✉ Найденная бумага осталась в доме — с тобой её не унести.</p>}
+      {lost && <p class="dim"><PaperIcon size={12} /> Найденная бумага осталась в доме — с тобой её не унести.</p>}
       {nightMemories.value.map((m) => (
         <div key={m} class="quote quote--memory">
           <span class="quote__head">Осколок памяти:</span> {m}

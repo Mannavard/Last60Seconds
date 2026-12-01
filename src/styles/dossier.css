@@ -99,6 +99,13 @@
 .suspect__trait.guess-ok { color: var(--warn); }
 .suspect__trait.guess-bad { color: #6a6488; text-decoration: line-through; }
 .suspect__trait.unknown { color: #6a6488; }
+.found { border: 2px solid var(--warn); background: rgba(255, 200, 80, .05); padding: 0 0 8px; width: 100%; box-sizing: border-box; }
+.found__tag { display: flex; align-items: center; gap: 6px; padding: 4px 10px; background: var(--warn); color: #0b0a14; font-family: var(--hd); font-size: 10px; letter-spacing: 1px; }
+.found__tag .paper-icon { color: #0b0a14; }
+.found__tag .paper-icon path:nth-child(2) { fill: var(--warn); }
+.found__title { display: block; padding: 6px 10px 0; color: var(--warn); font-size: 1.05em; }
+.found .evidence__text, .found .evidence__note, .found > p { padding: 0 10px; }
+.paper-icon { display: inline-block; vertical-align: -2px; flex: none; }
 .evidence__text { margin: 6px 0 0; }
 .evidence__note { margin: 2px 0 0; font-size: .85em; }
 .evidence__stamp { display: inline-block; margin-left: 8px; padding: 0 5px; border: 2px solid var(--ok); color: var(--ok); font-family: var(--hd); font-size: 10px; letter-spacing: 1px; transform: rotate(-4deg); vertical-align: 1px; }

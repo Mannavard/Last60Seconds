@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { ROOM_NAMES } from '../../data/rooms';
+import { PaperIcon } from './PaperIcon';
 import { renderHouse } from '../../render/mapRenderer';
 import { safeHint } from '../../state/tutorial';
 import { spriteUrl } from '../../render/sprites';
@@ -138,7 +139,7 @@ export function HouseMap() {
                 {s.index + 1}
                 {order >= 0 ? <em>✕</em> : ''}
               </span>
-              {showEvidence && <span class="pin__flag" title="Улика">✉</span>}
+              {showEvidence && <span class="pin__flag" title="Улика"><PaperIcon size={12} /></span>}
               {searching.value?.spot === s.index && (
                 <span class="pin__search" style={{ width: `${Math.round(searching.value.progress * 100)}%` }} />
               )}

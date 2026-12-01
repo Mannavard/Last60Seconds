@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'preact/hooks';
 import { hasSprite, spriteUrl } from '../../render/sprites';
 import { choose, chosen, hovered, night, phase, purge, searchTick, searching, uvRoom } from '../../state/night';
 import { finished, struck } from '../../state/purgePlayer';
+import { PaperIcon } from './PaperIcon';
 import { TagChip } from './TagChip';
 import { coach, safeHint } from '../../state/tutorial';
 import { COACH } from '../../data/tutorial';
@@ -62,7 +63,7 @@ export function SpotStrip() {
                 </span>
               )}
             </span>
-            {showEvidence && <span class="spot__flag">✉</span>}
+            {showEvidence && <span class="spot__flag"><PaperIcon size={13} /></span>}
             {empty && !done && <span class="spot__empty">пусто</span>}
             {progress !== null && <span class="spot__search" style={{ width: `${Math.round(progress * 100)}%` }} />}
           </button>

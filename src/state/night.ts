@@ -198,7 +198,7 @@ function advanceSearch(dt: number): void {
   searchTick.value++;
   if (found) {
     sfx.good();
-    say(`Улика! В №${cur.spot + 1} что-то есть — ✉ твоя.`);
+    say(`Улика! В №${cur.spot + 1} что-то есть — бумага твоя.`);
   } else {
     sfx.blip();
     say(`№${cur.spot + 1} — пусто.`);
