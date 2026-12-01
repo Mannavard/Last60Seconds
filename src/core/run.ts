@@ -9,12 +9,14 @@ import { generateCase, type CaseState } from './caseGen';
 import { Rng } from './rng';
 import { ALIBI_LINES, HOUSE_ALIBI, WEAPON_FOUND } from '../data/evidence';
 
-/** A rumour the player has heard, kept for the dossier. */
+/** A sign the player heard at the door, kept for the journal. */
 export interface HeardRumor {
   night: number;
   layer: LayerId;
   traitId: string;
   text: string;
+  /** What it means for hiding. */
+  hint: string;
   sure: boolean;
 }
 

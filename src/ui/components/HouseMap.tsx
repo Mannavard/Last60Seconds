@@ -59,7 +59,7 @@ export function HouseMap() {
         }
       : { opacity: 0 };
   // Light under the front door in the last seconds before he comes in.
-  const doorLight = phase.value === 'hide' && timeLeft.value <= 3.5;
+  const doorLight = phase.value === 'door' && timeLeft.value <= 3.5;
   // Experiment: hidden and alive, you only see the rooms visible from your spot.
   const view = useMemo(() => (inPurge ? limitedViewRooms() : null), [inPurge, n, n.playerSpot]);
   const blind = Boolean(view && !ghost.value && !done);
@@ -115,7 +115,7 @@ export function HouseMap() {
           const empty = n.searched.includes(s.index) && s.index !== n.evidenceIndex;
           const showEvidence = s.index === n.evidenceIndex && (n.foundEvidence || done);
           if (empty) cls.push('pin--empty');
-          if (safeHint.value.includes(s.index) && phase.value === 'hide') cls.push('pin--hint');
+          if (safeHint.value.includes(s.index) && phase.value === 'door') cls.push('pin--hint');
           if (searching.value?.spot === s.index) cls.push('pin--search');
           if (order >= 0) cls.push('pin--cleared');
           else if (done) cls.push('pin--safe');

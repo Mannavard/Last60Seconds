@@ -16,11 +16,11 @@ export const BALANCE = {
   nearDoorCount: 3,
 
   maxNights: 5,
-  /** Phase lengths, seconds. */
+  /** Phase lengths, seconds: recon (quiet), the door (he comes up — hide). */
   reconSeconds: 12,
   hideSeconds: 10,
-  /** When rumours arrive during recon, seconds. */
-  rumorTimes: [1.5, 4.5, 7.5] as const,
+  /** When signs at the door are heard, seconds into the door phase. */
+  rumorTimes: [0.4, 3, 5.5] as const,
   uvChargesPerNight: 1,
   suspectCount: 8,
   /** Papers in the houses (Part 35): alibis for his look-alikes, hints at him and false leads. One per night. */
@@ -46,11 +46,10 @@ export const BALANCE = {
   service: { cases: 6, completeShards: 3 },
   /** Arrest reward by how many of his traits the evidence proves: 0, 1, 2+. */
   proofReward: [0.3, 0.7, 1] as const,
-  rumorsPerNight: 2,
-  /** Rumours per night, nights 1..5: the trail goes cold. */
-  rumorsByNight: [3, 2, 2, 1, 1] as const,
-  /** Chance a rumour describes the real killer. */
-  rumorTruth: 0.75,
+  /** Signs heard at the door each night (Part 36): part of him, never the whole profile. */
+  doorSigns: 2,
+  /** Chance a sign at the door is heard right. */
+  rumorTruth: 0.85,
   /** Observations after surviving the purge / after being killed in a spot (caught in the open: none). */
   observationsAlive: 5,
   observationsDead: 1,

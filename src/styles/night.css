@@ -242,3 +242,7 @@
 .night__rumor { flex-basis: 100%; margin: 0; padding: 6px 10px; font-size: 15px; color: #e6dcff; background: #1c1640; border-left: 4px solid var(--violet); animation: rumor-in 0.25s ease-out; }
 @keyframes rumor-in { from { opacity: 0; transform: translateY(-4px); } }
 .night:not(.night--desk) .bubble { display: none; }
+
+/* Signs behind the door (Part 36): the sound, then what it means for hiding. */
+.door-sign { margin: 0 0 6px; }
+.door-sign__hint { display: block; color: var(--warn); font-size: .9em; margin-top: 2px; }

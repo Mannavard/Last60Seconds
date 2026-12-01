@@ -45,13 +45,13 @@ export function endRun(): void {
   run.value = null;
 }
 
-/** Remember a rumour the player heard (shown in the dossier). */
+/** Remember a sign the player heard at the door (shown in the journal). */
 export function recordRumor(r: Rumor): void {
   const cur = run.value;
   if (!cur) return;
   run.value = {
     ...cur,
-    rumors: [...cur.rumors, { night: cur.cs.night, layer: r.layer, traitId: r.traitId, text: r.text, sure: r.sure }],
+    rumors: [...cur.rumors, { night: cur.cs.night, layer: r.layer, traitId: r.traitId, text: r.text, hint: r.hint, sure: r.sure }],
   };
 }
 

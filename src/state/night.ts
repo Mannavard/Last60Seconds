@@ -15,10 +15,12 @@ import { SHARDS } from '../data/memories';
 import { markUvUsed, recordRumor, run } from './run';
 
 /**
- * Night controller: phases, timer, rumours, gadget and the hiding choice.
+ * Night controller (Part 36): four phases —
+ *  recon (quiet: search the house, get ready) → door (he comes up: signs behind the door, hide)
+ *  → purge (he's inside: you only watch) → morning (`finished`: what you saw, what you found).
  * UI components only read these signals and call the exported actions.
  */
-export type Phase = 'recon' | 'hide' | 'purge';
+export type Phase = 'recon' | 'door' | 'purge';
 
 export interface PurgeResult {
   plan: PurgePlan;
@@ -83,6 +85,8 @@ export function beginNight(): void {
     night: r.cs.night,
     // A panicking city talks less: one rumour fewer.
     extraRumors: mods.extraRumors - (r.pact.includes('mute') ? 1 : 0) - (!r.tutorial && progress.value.panic >= BALANCE.panic.muteFrom ? 1 : 0),
+    // The lesson's first night: you hear his limp and his listening — what the tips talk about.
+    signLayers: r.tutorial && r.cs.night === 1 ? ['phobia', 'sense'] : undefined,
     sureRumors: mods.sureRumors,
     deadSeen: mods.deadSeen,
     pool: r.pool,
@@ -152,12 +156,12 @@ function tick(): void {
   }
 
   if (phase.value === 'recon') {
+    if (left <= 0) startHide();
+  } else if (phase.value === 'door') {
     const n = night.value!;
     while (rumorsShown < n.rumors.length && elapsed >= BALANCE.rumorTimes[Math.min(rumorsShown, BALANCE.rumorTimes.length - 1)]) {
       showRumor(n.rumors[rumorsShown++]);
     }
-    if (left <= 0) startHide();
-  } else if (phase.value === 'hide') {
     if (!handleTurned && left <= 3) {
       handleTurned = true;
       sfx.handle();
@@ -219,7 +223,7 @@ function showRumor(r: Rumor): void {
   bubble.value = r;
   rumorSound(r.layer, r.traitId);
   window.clearTimeout(bubbleTimer);
-  bubbleTimer = window.setTimeout(() => (bubble.value = null), 3800);
+  bubbleTimer = window.setTimeout(() => (bubble.value = null), 4500);
 }
 
 function say(text: string): void {
@@ -228,15 +232,14 @@ function say(text: string): void {
   noticeTimer = window.setTimeout(() => (notice.value = null), 2500);
 }
 
-/** Recon → hide (also the "skip" button). Unheard rumours are still heard. */
+/** Recon → the door: he's coming up the stairs (also the "next" button). */
 export function startHide(): void {
   const n = night.value;
   if (!n || phase.value !== 'recon') return;
-  while (rumorsShown < n.rumors.length) showRumor(n.rumors[rumorsShown++]);
   sfx.step();
   // You're standing at the spot you were searching — that's where you hide unless you move.
   if (chosen.value !== null) hide(n, chosen.value);
-  startPhase('hide', mods.hideSeconds);
+  startPhase('door', mods.hideSeconds);
 }
 
 /**
@@ -248,7 +251,7 @@ export function choose(index: number): void {
   if (!n || phase.value === 'purge') return;
   if (searching.value && searching.value.spot !== index) searching.value = null;
   chosen.value = index;
-  if (phase.value === 'hide') hide(n, index);
+  if (phase.value === 'door') hide(n, index);
   sfx.blip();
 }
 
@@ -256,8 +259,10 @@ export function choose(index: number): void {
 export function endHide(): void {
   const n = night.value;
   const r = run.value;
-  if (!n || !r || phase.value !== 'hide') return;
+  if (!n || !r || phase.value !== 'door') return;
   stopTimer();
+  // Ready before he finished at the door: what he did there still goes into the journal.
+  while (rumorsShown < n.rumors.length) recordRumor(n.rumors[rumorsShown++]);
   // Still rummaging when he walks in — you're out in the open.
   if (searching.value) {
     n.playerSpot = null;
@@ -274,10 +279,7 @@ export function endHide(): void {
   purge.value = result;
 }
 
-/**
- * Recon action on the spot you're at. Costs recon time, and the noise you make means
- * you miss the next thing said behind the door.
- */
+/** Recon action on the spot you're at. Costs recon time. */
 export function doAction(kind: ReconAction): void {
   const n = night.value;
   const at = chosen.value;
@@ -285,11 +287,9 @@ export function doAction(kind: ReconAction): void {
   applyAction(n, kind, at);
   actionsLeft.value -= 1;
   elapsedBeforePause += BALANCE.actionSeconds;
-  const lost = rumorsShown < n.rumors.length;
-  if (lost) n.rumors.splice(rumorsShown, 1);
   night.value = { ...n };
   sfx.step(0.6);
-  say(`${RECON_ACTIONS[kind].done}${lost ? ' Из-за шума ты что-то пропустил за дверью.' : ''}`);
+  say(RECON_ACTIONS[kind].done);
 }
 
 /** Rooms the hidden player can see, or null when the experiment is off / nobody is hidden. */

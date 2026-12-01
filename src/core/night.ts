@@ -8,10 +8,13 @@ import { distanceMap, findPath } from './path';
 import type { Rng } from './rng';
 import type { House, NightSpot, Orientation, Point } from './types';
 
+/** A sign heard behind the door while he comes up (Part 36). */
 export interface Rumor {
   layer: LayerId;
   traitId: string;
   text: string;
+  /** What it means for where to hide. */
+  hint: string;
   /** Hidden from the player: does it describe the real killer? */
   truthful: boolean;
   /** Shown as certain (e.g. from a perk). Always truthful. */
@@ -32,15 +35,22 @@ export interface NightState {
   clearCount: number;
   /** Observations kept when killed in a spot. */
   deadSeen: number;
+  /** A paper found tonight stays yours even if he gets you (easy / normal). */
+  keepEvidence: boolean;
 }
 
 export interface NightOptions {
   orientation?: Orientation;
   /** 1-based night of the case: later nights are more dangerous. */
   night?: number;
+  /** Signs at the door tonight (default BALANCE.doorSigns). */
   rumorCount?: number;
-  /** Rumours on top of tonight's count (perk). */
+  /** Signs on top of tonight's count (perks). */
   extraRumors?: number;
+  /** Which layers the signs come from, in order (the lesson); random otherwise. */
+  signLayers?: readonly LayerId[];
+  /** Keep a found paper when killed (default true; lost on hard). */
+  keepEvidence?: boolean;
   /** Observations kept when killed in a spot (perk). */
   deadSeen?: number;
   /** Traits a lying rumour may name. */
@@ -64,20 +74,24 @@ export function createNight(rng: Rng, killer: Killer, opts: NightOptions = {}): 
   const evidenceIndex = r.int(0, spots.length - 1);
   const k = Math.min(Math.max((opts.night ?? 2) - 1, 0), BALANCE.clearByNight.length - 1);
   const rumors = makeRumors(
-    r, killer, opts.rumorCount ?? Math.max(0, BALANCE.rumorsByNight[k] + (opts.extraRumors ?? 0)), opts.sureRumors ?? 0,
-    opts.pool ?? BASE_POOL, opts.rumorTruth ?? BALANCE.rumorTruth,
+    r, killer, opts.rumorCount ?? Math.max(0, BALANCE.doorSigns + (opts.extraRumors ?? 0)), opts.sureRumors ?? 0,
+    opts.pool ?? BASE_POOL, opts.rumorTruth ?? BALANCE.rumorTruth, opts.signLayers,
   );
   return {
     house, spots, evidenceIndex, rumors, playerSpot: null, clearCount: BALANCE.clearByNight[k] + (opts.extraChecks ?? 0), searched: [], foundEvidence: false,
-    deadSeen: opts.deadSeen ?? BALANCE.observationsDead,
+    deadSeen: opts.deadSeen ?? BALANCE.observationsDead, keepEvidence: opts.keepEvidence ?? true,
   };
 }
 
-/** Rumours from different layers; each is true with `rumorTruth` chance, "sure" ones always true. */
+/**
+ * Signs at the door from different layers: only part of him, never the whole profile.
+ * Each is heard right with `rumorTruth` chance (a sound can be misheard); "sure" ones always right.
+ */
 export function makeRumors(
-  rng: Rng, killer: Killer, count: number, sure = 0, pool: TraitPool = BASE_POOL, truth: number = BALANCE.rumorTruth,
+  rng: Rng, killer: Killer, count: number, sure = 0, pool: TraitPool = BASE_POOL, truth: number = BALANCE.rumorTruth, order?: readonly LayerId[],
 ): Rumor[] {
-  const layers = rng.shuffle(LAYERS);
+  const shuffled = rng.shuffle(LAYERS);
+  const layers = order ? [...order, ...shuffled.filter((l) => !order.includes(l))] : shuffled;
   const out: Rumor[] = [];
   for (let i = 0; i < Math.min(count + sure, layers.length); i++) {
     const layer = layers[i];
@@ -87,7 +101,7 @@ export function makeRumors(
     const real = killer[layer] as string;
     const traitId = truthful ? real : rng.pick(ids.filter((id) => id !== real));
     const def = (TRAITS[layer] as Record<string, TraitDef>)[traitId];
-    out.push({ layer, traitId, text: rng.pick(def.rumors), truthful, sure: isSure });
+    out.push({ layer, traitId, text: rng.pick(def.rumors), hint: def.doorHint, truthful, sure: isSure });
   }
   return out;
 }
@@ -236,7 +250,7 @@ export interface NightOutcome {
   /** 1-based strike order that killed the player, if any. */
   killedAtOrder: number | null;
   foundEvidence: boolean;
-  /** Confirmed traits earned: only evidence ✉ found in a search gives a hard fact. */
+  /** Papers earned tonight: the ✉ found in a search (lost on death when `keepEvidence` is off). */
   clues: number;
   /** How many observations the player keeps: the whole purge if alive, his first move if killed in a spot. */
   seen: number;
@@ -244,13 +258,14 @@ export interface NightOutcome {
 
 export function resolveNight(night: NightState, plan: PurgePlan): NightOutcome {
   const p = night.playerSpot;
-  // Evidence found during the search is yours even if he gets you afterwards.
+  // A paper found during the search is yours even if he gets you afterwards — except on hard.
   const foundEvidence = night.foundEvidence;
   const clues = foundEvidence ? 1 : 0;
-  if (p === null) return { survived: false, caughtInOpen: true, killedAtOrder: null, foundEvidence, clues, seen: 0 };
+  const deadClues = night.keepEvidence ? clues : 0;
+  if (p === null) return { survived: false, caughtInOpen: true, killedAtOrder: null, foundEvidence, clues: deadClues, seen: 0 };
   const at = plan.targets.indexOf(p);
   if (at >= 0) {
-    return { survived: false, caughtInOpen: false, killedAtOrder: at + 1, foundEvidence, clues, seen: night.deadSeen };
+    return { survived: false, caughtInOpen: false, killedAtOrder: at + 1, foundEvidence, clues: deadClues, seen: night.deadSeen };
   }
   return { survived: true, caughtInOpen: false, killedAtOrder: null, foundEvidence, clues, seen: BALANCE.observationsAlive };
 }

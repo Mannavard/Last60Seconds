@@ -173,7 +173,7 @@ export function Dossier() {
           ))}
           {r.rumors.length > 0 && (
             <details class="dossier__rumors">
-              <summary>Слухи из-за двери ({r.rumors.length}) — могут врать</summary>
+              <summary>За дверью ({r.rumors.length}) — можно ослышаться</summary>
               <ul>
                 {[...r.rumors].reverse().map((x, i) => (
                   <li key={i}><span class="dim">н{x.night}:</span> {x.text}</li>

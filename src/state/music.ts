@@ -24,13 +24,13 @@ export function initMusic(): void {
     let mood: Mood = id === 'menu' || id === 'intro' ? 'menu' : 'office';
     if (id === 'night') {
       const ph = phase.value;
-      mood = ph === 'recon' ? 'recon' : ph === 'hide' ? 'hide' : finished.value ? 'office' : 'purge';
+      mood = ph === 'recon' ? 'recon' : ph === 'door' ? 'hide' : finished.value ? 'office' : 'purge';
     }
     setMood(mood);
   });
 
   effect(() => {
-    if (route.value.id === 'night' && phase.value === 'hide') setUrgency(1 - timeLeft.value / phaseTotal.value);
+    if (route.value.id === 'night' && phase.value === 'door') setUrgency(1 - timeLeft.value / phaseTotal.value);
   });
 
   let heard = 0;

@@ -181,6 +181,9 @@ describe('resolveNight', () => {
     expect(resolveNight(night, plan)).toMatchObject({ survived: false, foundEvidence: true, clues: 1 });
     night.playerSpot = null;
     expect(resolveNight(night, plan)).toMatchObject({ caughtInOpen: true, clues: 1 });
+    // On hard the paper stays in the house when he gets you.
+    night.keepEvidence = false;
+    expect(resolveNight(night, plan)).toMatchObject({ caughtInOpen: true, foundEvidence: true, clues: 0 });
     night.searched = [];
     night.foundEvidence = false;
   });
@@ -200,20 +203,32 @@ describe('resolveNight', () => {
 });
 
 describe('runPurge across a case', () => {
-  it('plays every night of a case: more checks and fewer rumours later on', () => {
+  it('plays every night of a case: more checks later on, a couple of signs at the door each night', () => {
     for (let i = 0; i < 60; i++) {
       const rng = new Rng(4000 + i);
       const killer = randomKiller(rng);
       for (let night = 1; night <= BALANCE.maxNights; night++) {
         const n = createNight(rng.fork(`n${night}`), killer, { night });
         expect(n.clearCount).toBe(BALANCE.clearByNight[night - 1]);
-        expect(n.rumors).toHaveLength(BALANCE.rumorsByNight[night - 1]);
+        expect(n.rumors).toHaveLength(BALANCE.doorSigns);
+        for (const r of n.rumors) expect(r.hint.length).toBeGreaterThan(5);
         hide(n, i % 10);
         const { script, plan } = runPurge(rng.fork(`p${night}`), n, killer);
         expect(script.filter((s) => s.kind === 'strike').map((s) => (s.kind === 'strike' ? s.spot : -1))).toEqual(plan.targets);
         expect(script.at(-1)!.kind).toBe('leave');
       }
     }
+  });
+});
+
+describe('signs at the door (part 36)', () => {
+  it('come from the layers asked for, in order (the lesson), and never name the whole profile', () => {
+    const rng = new Rng(77);
+    const killer = randomKiller(rng);
+    const n = createNight(rng.fork('n'), killer, { night: 1, signLayers: ['phobia', 'sense'], rumorTruth: 1 });
+    expect(n.rumors.map((r) => r.layer)).toEqual(['phobia', 'sense']);
+    expect(n.rumors.map((r) => r.traitId)).toEqual([killer.phobia, killer.sense]);
+    expect(n.rumors.length).toBeLessThan(LAYERS.length);
   });
 });
 

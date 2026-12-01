@@ -33,7 +33,7 @@ export function SpotStrip() {
         const showEvidence = s.index === n.evidenceIndex && (n.foundEvidence || done);
         const progress = searching.value?.spot === s.index ? searching.value.progress : null;
         if (empty) cls.push('spot--empty');
-        if (safeHint.value.includes(s.index) && phase.value === 'hide') cls.push('spot--hint');
+        if (safeHint.value.includes(s.index) && phase.value === 'door') cls.push('spot--hint');
         const order = inPurge ? struck.value.indexOf(s.index) : -1;
         if (order >= 0) cls.push('spot--cleared');
         else if (done) cls.push('spot--safe');

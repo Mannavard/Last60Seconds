@@ -18,7 +18,7 @@ import { useDesktop } from '../useDesktop';
 import { COACH } from '../../data/tutorial';
 import { coach, coachDone, coachTry, computeSafeHint } from '../../state/tutorial';
 
-const PHASE_LABEL = { recon: 'РАЗВЕДКА', hide: 'ПРЯЧЬСЯ', purge: '' } as const;
+const PHASE_LABEL = { recon: 'РАЗВЕДКА', door: 'ОН У ДВЕРИ', purge: '' } as const;
 
 export function Night() {
   const desk = useDesktop();
@@ -44,11 +44,12 @@ export function Night() {
     const ph = phase.value;
     const nn = rr.cs.night;
     if (nn === 1) {
-      if (ph === 'recon') void (coachTry('n1-intro') || coachTry('n1-tags') || coachTry('n1-axe') || (bubble.value && coachTry('n1-rumor')) || coachTry('n1-next'));
-      else if (ph === 'hide') {
+      if (ph === 'recon') void (coachTry('n1-intro') || coachTry('n1-tags') || coachTry('n1-axe') || coachTry('n1-next'));
+      else if (ph === 'door') {
         computeSafeHint();
-        // The sounds tip can miss recon (he came up before it was shown) — then it opens the hiding.
-        void (coachTry('n1-rumor') || coachTry('n1-hide'));
+        // First the sounds behind the door, then where to hide because of them.
+        const heard = rr.coachSeen?.includes('n1-rumor');
+        void ((bubble.value && coachTry('n1-rumor')) || (heard && coachTry('n1-hide')));
       } else if (!finished.value) coachTry('n1-purge');
       else if (purge.value?.observations.length) coachTry('n1-result');
     } else if (nn === 2 && ph === 'recon' && (uvCharges.value > 0 || uvRoom.value !== null)) {
@@ -70,7 +71,7 @@ export function Night() {
       else if (e.key === ' ') {
         e.preventDefault();
         if (phase.value === 'recon') startHide();
-        else if (phase.value === 'hide') endHide();
+        else if (phase.value === 'door') endHide();
       }
     };
     window.addEventListener('keydown', onKey);
@@ -92,11 +93,11 @@ export function Night() {
   let hint: preact.ComponentChildren = null;
   if (notice.value) hint = notice.value;
   else if (ph === 'recon') hint = chosenSpot
-    ? <>У <b>№{chosenSpot.index + 1} «{chosenSpot.template.name}»</b>. Обыскать — или слушать дверь.</>
-    : <>Тап по укрытию — подойти к нему. Слушай, что за дверью.</>;
-  else if (ph === 'hide') hint = chosenSpot
-    ? <>Прячешься: <b>№{chosenSpot.index + 1} «{chosenSpot.template.name}»</b>. Можно перейти.</>
-    : <>Он у двери. <b>Выбери укрытие.</b></>;
+    ? <>У <b>№{chosenSpot.index + 1} «{chosenSpot.template.name}»</b>. Обыскать — пока тихо.</>
+    : <>Пока тихо. Тап по укрытию — подойти к нему, осмотреть дом.</>;
+  else if (ph === 'door') hint = chosenSpot
+    ? <>Прячешься: <b>№{chosenSpot.index + 1} «{chosenSpot.template.name}»</b>. Слушай дверь — можно перейти.</>
+    : <>Он поднимается. Слушай, что за дверью, — и <b>выбери укрытие.</b></>;
 
   const timer = (
     <div class="hud__timer" aria-hidden="true">
@@ -117,7 +118,7 @@ export function Night() {
         {searching.value ? 'ИЩУ…' : chosen.value !== null ? `ОБЫСКАТЬ №${chosen.value + 1}` : 'ОБЫСКАТЬ'}
       </Button>
       {ph === 'recon' && <Button variant="danger" onClick={startHide}>ДАЛЬШЕ ▶</Button>}
-      {ph === 'hide' && <Button variant="danger" disabled={chosen.value === null} onClick={endHide}>Я ГОТОВ ▶</Button>}
+      {ph === 'door' && <Button variant="danger" disabled={chosen.value === null} onClick={endHide}>Я ГОТОВ ▶</Button>}
     </div>
   );
   const tools = ph === 'recon' && (
@@ -142,7 +143,7 @@ export function Night() {
         <aside class="night-side">
           <header class="night-side__head">
             <span class="hud__night">НОЧЬ {r.cs.night}/{r.cs.maxNights}</span>
-            <span class="night-side__phase">{ph === 'purge' ? (ghost.value ? 'ПРИЗРАК' : 'ОН В ДОМЕ') : PHASE_LABEL[ph]}</span>
+            <span class="night-side__phase">{ph === 'purge' ? (finished.value ? 'УТРО' : ghost.value ? 'ПРИЗРАК' : 'ОН ВНУТРИ') : PHASE_LABEL[ph]}</span>
             <span class="night-side__secs">{ph === 'purge' ? '' : Math.ceil(timeLeft.value)}</span>
           </header>
           {timer}
@@ -155,10 +156,10 @@ export function Night() {
           )}
           {ph === 'purge' && !finished.value && <PurgeLog />}
           {ph === 'purge' && finished.value && <NightResult />}
-          {heard.length > 0 && ph !== 'purge' && (
+          {heard.length > 0 && ph === 'door' && (
             <section class="night-side__block night-side__rumors">
               <h3>ЗА ДВЕРЬЮ</h3>
-              {heard.map((x, i) => <p key={i}>«{x.text}» <span class="dim">{x.sure ? '· точно' : '· может врать'}</span></p>)}
+              {heard.map((x, i) => <DoorSign key={i} text={x.text} hint={x.hint} sure={x.sure} />)}
             </section>
           )}
           {showSpots && (
@@ -184,7 +185,7 @@ export function Night() {
       <Flash />
       <div class={`hud${hot ? ' hud--hot' : ''}`}>
         <span class="hud__night">НОЧЬ {r.cs.night}/{r.cs.maxNights}</span>
-        {PHASE_LABEL[ph] && <span class="hud__phase">{PHASE_LABEL[ph]}</span>}
+        <span class="hud__phase">{ph === 'purge' ? (finished.value ? 'УТРО' : 'ОН ВНУТРИ') : PHASE_LABEL[ph]}</span>
         {timer}
         <span class="hud__secs">{ph === 'purge' ? '' : Math.ceil(timeLeft.value)}</span>
         <SoundToggle />
@@ -199,9 +200,9 @@ export function Night() {
       {ph !== 'purge' && (
         <div class="night__panel">
           {bubble.value && (
-            <p class="night__rumor" aria-live="polite">
-              «{bubble.value.text}» <span class="dim">{bubble.value.sure ? 'точно' : 'за дверью · может врать'}</span>
-            </p>
+            <div class="night__rumor" aria-live="polite">
+              <DoorSign text={bubble.value.text} hint={bubble.value.hint} sure={bubble.value.sure} />
+            </div>
           )}
           {hintLine}
           {actions}
@@ -210,6 +211,16 @@ export function Night() {
       )}
       {showSpots && <SpotStrip />}
     </div>
+  );
+}
+
+/** A sign behind the door and what it means for hiding (only part of him — never his whole profile). */
+function DoorSign({ text, hint, sure }: { text: string; hint: string; sure: boolean }) {
+  return (
+    <p class="door-sign">
+      «{text}» <span class="dim">{sure ? '· точно' : '· можно ослышаться'}</span>
+      <span class="door-sign__hint">→ {hint}</span>
+    </p>
   );
 }
 
@@ -240,12 +251,13 @@ function NightResult() {
   const o = purge.value!.outcome;
   const clues = nightClues.value;
   const seen = nightSeen.value;
-  const title = o.survived ? 'ТЫ ВЫЖИЛ' : 'СВЯЗЬ ПРЕРВАНА';
+  const title = o.survived ? 'УТРО. ТЫ ВЫЖИЛ' : 'СВЯЗЬ ПРЕРВАНА';
+  const lost = !o.survived && o.foundEvidence && o.clues === 0;
   const detail = o.caughtInOpen
     ? 'Ты не успел спрятаться — он увидел тебя первым. Ты ничего не разглядел.'
     : o.survived
-      ? 'Он прошёл мимо. Вот что ты успел заметить:'
-      : `Он нашёл тебя ${o.killedAtOrder}-м по счёту. Ты успел заметить только одно:`;
+      ? 'Он ушёл. Ты выбрался и осмотрел дом. Вот что ты видел:'
+      : `Он нашёл тебя ${o.killedAtOrder}-м по счёту. С собой ты унёс только одно:`;
 
   return (
     <div class={`night-result panel${o.survived ? '' : ' night-result--dead'}`}>
@@ -264,6 +276,7 @@ function NightResult() {
           <p key={i} class="dim">✉ Бумаги по делу уже собраны. Лишнее ушло прессе: +$100.</p>
         ),
       )}
+      {lost && <p class="dim">✉ Найденная бумага осталась в доме — с тобой её не унести.</p>}
       {nightMemories.value.map((m) => (
         <div key={m} class="quote quote--memory">
           <span class="quote__head">Осколок памяти:</span> {m}
