@@ -3,7 +3,7 @@ import { BASE_POOL, LAYERS, TRAITS, type Killer, type LayerId, type TraitDef, ty
 import type { TagId } from '../data/tags';
 import { generateHouse } from './house';
 import { planPurge, type PurgePlan } from './killer';
-import { observe } from './observe';
+import { morningTraces, observe, witness } from './observe';
 import { distanceMap, findPath } from './path';
 import type { Rng } from './rng';
 import type { House, NightSpot, Orientation, Point } from './types';
@@ -159,6 +159,7 @@ export function applyAction(night: NightState, kind: ReconAction, spotIndex: num
 export function search(night: NightState, spotIndex: number): boolean {
   if (spotIndex < 0 || spotIndex >= night.spots.length) throw new Error(`search: bad spot ${spotIndex}`);
   if (!night.searched.includes(spotIndex)) night.searched.push(spotIndex);
+  night.spots[spotIndex].touched = true;
   if (spotIndex === night.evidenceIndex) night.foundEvidence = true;
   return spotIndex === night.evidenceIndex;
 }
@@ -270,11 +271,21 @@ export function resolveNight(night: NightState, plan: PurgePlan): NightOutcome {
   return { survived: true, caughtInOpen: false, killedAtOrder: null, foundEvidence, clues, seen: BALANCE.observationsAlive };
 }
 
-/** Convenience: plan + script + outcome + what the player saw, for the current hiding choice. */
+/**
+ * Convenience: plan + script + outcome + what the player saw, for the current hiding choice.
+ * Survivors keep what he did with the spots, what he was seen doing inside and the morning
+ * inspection; the dead keep one thing — the weapon, if it was the last thing they saw.
+ */
 export function runPurge(rng: Rng, night: NightState, killer: Killer) {
   const plan = planPurge(night.spots, killer, { clearCount: night.clearCount, house: night.house });
   const script = buildPurgeScript(rng, night, plan);
   const outcome = resolveNight(night, plan);
-  const observations = observe(rng.fork('observe'), night.spots, killer, plan, outcome.seen);
+  const seen = witness(rng.fork('witness'), night.spots, killer, plan, script, night.playerSpot);
+  let observations = observe(rng.fork('observe'), night.spots, killer, plan, outcome.seen);
+  if (outcome.survived) observations = [...observations, ...seen, ...morningTraces(rng.fork('traces'), killer)];
+  else if (!outcome.caughtInOpen && outcome.seen > 0) {
+    const last = seen.find((o) => o.kind === 'weapon' && o.spot?.num === (night.playerSpot ?? -1) + 1);
+    if (last) observations = [last, ...observations].slice(0, outcome.seen);
+  }
   return { plan, script, outcome, observations };
 }

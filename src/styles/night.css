@@ -246,3 +246,8 @@
 /* Signs behind the door (Part 36): the sound, then what it means for hiding. */
 .door-sign { margin: 0 0 6px; }
 .door-sign__hint { display: block; color: var(--warn); font-size: .9em; margin-top: 2px; }
+
+/* He's inside (Part 37): what you saw him do, the weapon, the morning inspection. */
+.obs__item--behavior { border-left-color: var(--violet); }
+.obs__item--weapon { border-left-color: var(--red); }
+.obs__item--trace { border-left-color: var(--warn); font-style: italic; }

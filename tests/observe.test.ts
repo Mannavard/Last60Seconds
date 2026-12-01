@@ -165,3 +165,59 @@ describe('limited view (experiment)', () => {
     expect(wider).toBeGreaterThan(50);
   });
 });
+
+describe("he's inside: what you see him do (part 37)", () => {
+  const names = LAYERS.flatMap((l) => traitIds(l).map((id) => def(l, id).name.toLowerCase()));
+
+  it('survivors also get behaviour and a morning inspection; nothing names a trait', async () => {
+    const { runPurge, hide } = await import('../src/core/night');
+    for (let i = 0; i < 200; i++) {
+      const rng = new Rng(9100 + i);
+      const killer = randomKiller(rng, FULL_POOL);
+      const night = createNight(rng.fork('n'), killer, { night: 2 });
+      const plan = planPurge(night.spots, killer, { clearCount: night.clearCount, house: night.house });
+      const safe = night.spots.find((s) => !plan.targets.includes(s.index))!;
+      hide(night, safe.index);
+      const { outcome, observations } = runPurge(rng.fork('p'), night, killer);
+      expect(outcome.survived).toBe(true);
+      expect(observations.filter((o) => o.kind === 'trace')).toHaveLength(BALANCE.morningTraces);
+      if (killer.phobia === 'lame' || killer.phobia === 'nycto') expect(observations.some((o) => o.kind === 'behavior')).toBe(true);
+      for (const o of observations) for (const n of names) if (o.kind !== 'untouched') expect(o.text.toLowerCase()).not.toContain(`«${n}»`);
+    }
+  });
+
+  it('the weapon is seen only near your spot and in light (a shocker sparks in the dark)', async () => {
+    const { witness } = await import('../src/core/observe');
+    const { buildPurgeScript, hide } = await import('../src/core/night');
+    let seenOnce = 0;
+    for (let i = 0; i < 300; i++) {
+      const rng = new Rng(9500 + i);
+      const killer = randomKiller(rng, FULL_POOL);
+      const night = createNight(rng.fork('n'), killer, { night: 3 });
+      hide(night, i % night.spots.length);
+      const plan = planPurge(night.spots, killer, { clearCount: night.clearCount, house: night.house });
+      const script = buildPurgeScript(rng.fork('s'), night, plan);
+      const me = night.spots[night.playerSpot!];
+      for (const o of witness(rng, night.spots, killer, plan, script, night.playerSpot)) {
+        if (o.kind !== 'weapon') continue;
+        seenOnce++;
+        const at = night.spots[o.spot!.num - 1];
+        expect(Math.abs(at.x - me.x) + Math.abs(at.y - me.y)).toBeLessThanOrEqual(BALANCE.weaponSight);
+        if (killer.tool !== 'shock') expect(killer.sense).not.toBe('night');
+      }
+      expect(witness(rng, night.spots, killer, plan, script, null).some((o) => o.kind === 'weapon')).toBe(false);
+    }
+    expect(seenOnce).toBeGreaterThan(20);
+  });
+
+  it('a nose goes for what you touched', async () => {
+    const { spotWeight } = await import('../src/core/killer');
+    const { search } = await import('../src/core/night');
+    const rng = new Rng(4242);
+    const killer: Killer = { sense: 'smell', phobia: 'lame', pattern: 'pedant', tool: 'axe' };
+    const night = createNight(rng, killer);
+    const before = spotWeight(night.spots[3], killer);
+    search(night, 3);
+    expect(spotWeight(night.spots[3], killer)).toBe(before + BALANCE.senseBonus);
+  });
+});

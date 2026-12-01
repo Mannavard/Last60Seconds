@@ -92,4 +92,6 @@ export interface NightSpot extends PlacedSpot {
   addedTags: Set<TagId>;
   /** Random weight 0..noiseMax. */
   noise: number;
+  /** The player searched it tonight: a nose finds it (Part 37). */
+  touched?: boolean;
 }

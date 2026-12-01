@@ -55,6 +55,10 @@ export const BALANCE = {
   observationsDead: 1,
   /** Chance a survivor notices his habit tonight. */
   habitObservationChance: 0.6,
+  /** He's inside (Part 37): the weapon is seen only this close to your spot (tiles), and only in light. */
+  weaponSight: 5,
+  /** Traces found on the morning inspection (survivors only). */
+  morningTraces: 2,
   /** Recon actions (radio, light, window, water): how many per night and how much recon time each eats. */
   actionsPerNight: 2,
   actionSeconds: 3,

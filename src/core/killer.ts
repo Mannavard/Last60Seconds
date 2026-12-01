@@ -32,6 +32,8 @@ export function weightBreakdown(spot: NightSpot, killer: Killer): WeightPart[] {
     const value = eff.kind === 'sense' ? BALANCE.senseBonus : eff.kind === 'phobia' ? BALANCE.phobiaPenalty : BALANCE.toolBonus;
     parts.push({ label: def.name, value });
   }
+  // A nose finds what your hands touched tonight.
+  if (killer.sense === 'smell' && spot.touched) parts.push({ label: 'Нюх: ты здесь рылся', value: BALANCE.senseBonus });
   return parts;
 }
 

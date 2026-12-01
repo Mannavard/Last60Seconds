@@ -2,6 +2,7 @@ import { BALANCE } from '../data/balance';
 import { TAG_NAMES, type TagId } from '../data/tags';
 import { TRAITS, type Killer, type PatternId, type TraitDef } from '../data/traits';
 import type { PurgePlan } from './killer';
+import type { PurgeStep } from './night';
 import type { Rng } from './rng';
 import { TILE, type House, type NightSpot } from './types';
 
@@ -23,7 +24,13 @@ export type ObservationKind =
   /** The spots he left alone — what did NOT interest him. */
   | 'untouched'
   /** Hidden too deep to see anything (limited-view experiment). */
-  | 'blind';
+  | 'blind'
+  /** Something he was seen doing inside (Part 37): his sense, his fear. */
+  | 'behavior'
+  /** The weapon in his hand: seen only up close and in light (a shocker sparks in the dark). */
+  | 'weapon'
+  /** What the morning inspection found. */
+  | 'trace';
 
 export interface SeenSpot {
   /** Player-facing number (1-based). */
@@ -42,6 +49,8 @@ export interface Observation {
   tags?: TagId[];
   /** 'pattern': which habit this shows (internal; the UI shows only `text`). */
   pattern?: PatternId;
+  /** Step of the purge script when it became visible (the animation says it then). */
+  moment?: number;
 }
 
 const traitDef = (layer: 'sense' | 'phobia' | 'tool', killer: Killer): TraitDef =>
@@ -161,6 +170,80 @@ export function observe(rng: Rng, spots: readonly NightSpot[], killer: Killer, p
   }
 
   return out.slice(0, count);
+}
+
+/* ---------- He's inside: what you see him do (Part 37) ---------- */
+
+const hasTag = (s: NightSpot, ...tags: TagId[]) => tags.some((t) => s.tags.has(t));
+
+/**
+ * What the player sees him DO while he walks the house — each only when tonight's house
+ * gives him a reason to show it (a dark corner for night vision, a bathroom for fear of water…).
+ * The weapon is seen only near your spot and in light; a shocker sparks in the dark too.
+ */
+export function witness(rng: Rng, spots: readonly NightSpot[], killer: Killer, plan: PurgePlan, script: readonly PurgeStep[], playerSpot: number | null): Observation[] {
+  const out: Observation[] = [];
+  const def = (layer: 'sense' | 'phobia' | 'tool') => traitDef(layer, killer);
+  const strikeAt = (spot: number) => script.findIndex((st) => st.kind === 'strike' && st.spot === spot);
+  const firstStrike = (pred: (s: NightSpot) => boolean) => plan.targets.map((i) => spots[i]).find(pred);
+  const firstWalk = Math.max(0, script.findIndex((st) => st.kind === 'walk'));
+  const add = (kind: ObservationKind, text: string, moment: number, spot?: NightSpot) =>
+    out.push({ kind, text, moment, ...(spot ? { spot: seen(spot) } : {}) });
+
+  // His sense.
+  switch (killer.sense) {
+    case 'ear': {
+      const at = script.findIndex((st) => st.kind === 'sniff');
+      if (at >= 0) {
+        const st = script[at] as Extract<PurgeStep, { kind: 'sniff' }>;
+        const sp = spots[st.spot];
+        add('behavior', `У ${label(sp)} ${def('sense').seen}`, at, sp);
+      }
+      break;
+    }
+    case 'night': {
+      const sp = firstStrike((x) => hasTag(x, 'dark'));
+      if (sp) add('behavior', def('sense').seen, strikeAt(sp.index), sp);
+      break;
+    }
+    case 'sharp': {
+      const sp = firstStrike((x) => hasTag(x, 'light', 'open'));
+      if (sp) add('behavior', def('sense').seen, strikeAt(sp.index), sp);
+      break;
+    }
+    case 'smell': {
+      const sp = firstStrike((x) => Boolean(x.touched) || hasTag(x, 'cloth'));
+      if (sp) add('behavior', `${def('sense').seen} Первым делом — ${label(sp)}.`, strikeAt(sp.index), sp);
+      break;
+    }
+  }
+
+  // His fear.
+  const ph = def('phobia');
+  if (killer.phobia === 'lame') add('behavior', ph.seen, firstWalk);
+  else if (killer.phobia === 'nycto') add('behavior', ph.seen, firstWalk);
+  else {
+    const tag: TagId = killer.phobia === 'claustro' ? 'tight' : 'water';
+    const sp = spots.filter((x) => hasTag(x, tag) && !plan.targets.includes(x.index)).sort((a, b) => a.index - b.index)[0];
+    if (sp) add('behavior', killer.phobia === 'hydro' ? `${ph.seen} Мимо ${label(sp)} — ни шагу.` : `${ph.seen} ${label(sp)} обошёл.`, firstWalk, sp);
+  }
+
+  // The weapon: only close to you, and only in light (he turns it all off with night vision, all on when afraid of the dark).
+  if (playerSpot !== null) {
+    const me = spots[playerSpot];
+    const lit = (x: NightSpot) => killer.tool === 'shock' || (killer.sense !== 'night' && (killer.phobia === 'nycto' || !hasTag(x, 'dark')));
+    const near = (x: NightSpot) => Math.abs(x.x - me.x) + Math.abs(x.y - me.y) <= BALANCE.weaponSight;
+    const sp = plan.targets.map((i) => spots[i]).find((x) => near(x) && lit(x));
+    if (sp) add('weapon', `${def('tool').seen} Это было у ${label(sp)}.`, strikeAt(sp.index), sp);
+  }
+  void rng;
+  return out;
+}
+
+/** The morning inspection: a couple of traces he left (never wrong, never named). */
+export function morningTraces(rng: Rng, killer: Killer): Observation[] {
+  const layers = rng.shuffle(['sense', 'phobia', 'pattern', 'tool'] as const).slice(0, BALANCE.morningTraces);
+  return layers.map((l) => ({ kind: 'trace' as const, text: `Утром: ${(TRAITS[l] as Record<string, TraitDef>)[killer[l]].trace}` }));
 }
 
 /* ---------- Experiment: you only see what is visible from your hiding spot ---------- */

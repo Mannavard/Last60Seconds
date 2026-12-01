@@ -100,8 +100,13 @@ export async function playPurge(): Promise<void> {
 
   let bloody = false;
   let steps = 0;
-  for (const step of p.script) {
+  // What you see him do inside (Part 37) is said the moment it happens.
+  const sights = (k: number) => {
+    for (const o of p.observations) if (o.moment === k && (o.kind === 'behavior' || o.kind === 'weapon')) say(o.text);
+  };
+  for (const [k, step] of p.script.entries()) {
     if (my !== token) return;
+    if (k > 0) sights(k - 1);
     switch (step.kind) {
       case 'enter':
         hunter.value = step.at;
@@ -166,6 +171,7 @@ export async function playPurge(): Promise<void> {
         break;
     }
   }
+  sights(p.script.length - 1);
   beating = false;
   if (!(await wait(700, my))) return;
 
