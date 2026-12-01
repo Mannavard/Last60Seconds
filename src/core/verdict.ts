@@ -2,7 +2,7 @@ import { isKiller, proofAgainst } from './caseGen';
 import { BALANCE } from '../data/balance';
 import { addFlag, addPanic, gainShards, gainStar, hasTalent, loseStar, markSolved, offerPerks, type Progress } from './progress';
 import { SHARDS } from '../data/memories';
-import { caseById, FINAL_CASE, isRevengeCase, REVENGE_BASE, TRAINING_CASE } from '../data/cases';
+import { caseById, FINAL_CASE, isRevengeCase, isTestCase, REVENGE_BASE, TRAINING_CASE } from '../data/cases';
 import { LAYERS } from '../data/traits';
 import { Rng } from './rng';
 import { CASES, COPYCAT_BASE, DAILY_MIN } from '../data/cases';
@@ -91,7 +91,7 @@ function settle(p: Progress, run: Run, suspect: number | null): Verdict {
   p.closed += 1;
   // The tutorial forgives mistakes, and once it's closed it's done.
   // The case of the day is a contest, not a service: it never costs a star.
-  const forgiving = Boolean(run.tutorial) || caseId >= DAILY_MIN;
+  const forgiving = Boolean(run.tutorial) || caseId >= DAILY_MIN || isTestCase(caseId);
   if (run.tutorial) p.tutorialDone = true;
   if (run.deaths > 0) addFlag(p, 'died');
   if (suspect !== null && isKiller(cs, suspect)) {
@@ -106,6 +106,8 @@ function settle(p: Progress, run: Run, suspect: number | null): Verdict {
     if (caseId >= DAILY_MIN) {
       const best = p.daily[caseId];
       p.daily[caseId] = best === undefined ? cs.night : Math.min(best, cs.night);
+    } else if (isTestCase(caseId)) {
+      // A test case: nothing to unlock.
     } else if (isRevengeCase(caseId)) {
       addFlag(p, 'revenge');
     } else if (caseId > COPYCAT_BASE) {

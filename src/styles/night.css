@@ -123,10 +123,6 @@
 .night__group--items .night__gtitle { color: var(--violet); }
 .night__group--acts .night__gtitle { color: var(--warn); }
 .night__btn-main { font-size: 11px; }
-.night__btn-sub { font-family: var(--font-text); font-size: 13px; letter-spacing: 0; text-transform: none; opacity: 0.85; }
-.night__at { margin: 0; font-size: 15px; color: var(--dim); }
-.night__at b { color: var(--fg); }
-.night__at--none { color: var(--fg); }
 .night__row { display: flex; gap: 8px; flex-wrap: wrap; }
 /* "Search" duplicated on the map, next to the spot you stand at. */
 .pin-act { position: absolute; z-index: 6; transform: translate(-50%, 0); white-space: nowrap; background: #000; }
@@ -284,3 +280,27 @@
 .map--blackout { background: #030208; }
 .map--blackout::after { content: 'СВЯЗЬ ПРЕРВАНА'; position: absolute; inset: 0; display: grid; place-items: center; color: #6a6488; font-family: var(--hd); font-size: 14px; letter-spacing: 2px; }
 .difficulty__desc { font-size: 13px; }
+
+/* The arsonist's fire and the intruder's lair (Part 46) */
+.map__fire { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; image-rendering: pixelated; opacity: 0; transition: opacity 0.3s; }
+.map__fire--on { opacity: 1; filter: drop-shadow(0 0 4px rgba(255, 120, 30, 0.7)); }
+.map--blackout .map__fire { visibility: hidden; }
+.runner {
+  position: absolute; z-index: 4; pointer-events: none;
+  transition: left var(--step) linear, top var(--step) linear;
+  font-family: var(--font-head); font-size: clamp(7px, 1vw, 10px); line-height: 1; text-align: center;
+  color: #000; background: var(--ok); border: 2px solid #000; padding: 2px 0;
+  box-shadow: 0 0 8px var(--ok);
+}
+.pin__odd {
+  position: absolute; right: -4px; top: -4px; z-index: 3;
+  font-family: var(--font-head); font-size: clamp(8px, 1vw, 10px); line-height: 1;
+  color: #000; background: var(--warn); padding: 1px 3px; border: 1px solid #000;
+}
+.pin--odd::after { border-color: rgba(255, 196, 64, 0.55); border-style: dashed; }
+.pin--lair::before { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(45deg, rgba(255, 61, 85, 0.5) 0 3px, rgba(0, 0, 0, 0.5) 3px 6px); }
+.pin__lair {
+  position: absolute; left: 50%; top: 100%; transform: translate(-50%, 2px); z-index: 3; white-space: nowrap;
+  font-family: var(--font-head); font-size: clamp(6px, 0.9vw, 8px); color: #fff; background: var(--red-dark); border: 1px solid var(--red); padding: 1px 3px;
+}
+.pin--burnt .pin__num { background: #2a1410; border-color: #a3461c; color: #ffb27a; }

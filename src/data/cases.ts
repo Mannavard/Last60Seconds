@@ -19,6 +19,10 @@ export interface CaseInfo {
   hint?: CaseHint;
   /** Crop of the key art used as the case "photo". */
   photo: { x: number; y: number; zoom: number };
+  /** He hides inside the houses before the victims come home (Part 46). Unset: decided per run. */
+  inside?: boolean;
+  /** Fixes his habit regardless of the hint (test cases). */
+  pattern?: Killer['pattern'];
 }
 
 /**
@@ -196,8 +200,58 @@ export const FINAL_CASE: CaseInfo = {
   photo: { x: 86, y: 40, zoom: 2.6 },
 };
 
+/* ---------- Test cases: one new mechanic each, to try it on its own (dev builds only) ---------- */
+
+export const TEST_BASE = 9_000;
+export const isTestCase = (id: number) => id > TEST_BASE && id < REVENGE_BASE;
+
+export const TEST_CASES: readonly CaseInfo[] = [
+  {
+    id: TEST_BASE + 1,
+    title: 'Поджигатель',
+    district: 'Тест · Слобода у кладбища',
+    victims: 3,
+    teaser: 'Уходя, он поджигает дом. Прячься так, чтобы успеть выбежать.',
+    plot: [
+      'Три сгоревших дома. Пожарные говорят: горело сразу в двух местах, и всегда дальние комнаты.',
+      'Жертв находили не там, где он бил, — а у запертых окон в дальних комнатах. Огонь отрезал им выход.',
+    ],
+    hint: { layer: 'pattern', trait: 'arson', text: 'Два очага в каждом доме, в дальних комнатах. Уходя, он поджигает.' },
+    photo: { x: 52, y: 64, zoom: 2.4 },
+  },
+  {
+    id: TEST_BASE + 2,
+    title: 'Жилец',
+    district: 'Тест · Коттеджи за кольцевой',
+    victims: 2,
+    teaser: 'Он уже в доме, когда жертва возвращается.',
+    plot: [
+      'Двери не взломаны, окна целы. Соседи за неделю до видели свет на чердаке пустого дома.',
+      'В каждом доме нашли лежанку: одеяло, фантики, бутылку. Он жил там, пока хозяева спали.',
+    ],
+    inside: true,
+    photo: { x: 74, y: 38, zoom: 2.3 },
+  },
+  {
+    id: TEST_BASE + 3,
+    title: 'Жилец с канистрой',
+    district: 'Тест · Посёлок у карьера',
+    victims: 4,
+    teaser: 'Он уже в доме. И уходя, он его поджигает.',
+    plot: [
+      'Лежанка на чердаке — и два очага пожара. Он прятался в доме, а уходя, сжёг его.',
+      'Оба новых почерка сразу: угроза изнутри и огонь на выходе.',
+    ],
+    inside: true,
+    pattern: 'arson',
+    photo: { x: 36, y: 52, zoom: 2.6 },
+  },
+];
+
 export function caseById(id: number): CaseInfo {
   if (id === TRAINING_CASE.id) return TRAINING_CASE;
+  const test = TEST_CASES.find((c) => c.id === id);
+  if (test) return test;
   if (id === FINAL_CASE.id) return FINAL_CASE;
   if (id >= DAILY_MIN) return dailyCase(id);
   if (isRevengeCase(id)) return revengeCase(id - REVENGE_BASE);
@@ -212,6 +266,7 @@ export const isStoryCase = (id: number) => id < COPYCAT_BASE;
 /** Short case number for stamps and titles: 3, П-2, ДЕНЬ. */
 export function caseLabel(id: number): string {
   if (id >= DAILY_MIN) return 'ДЕНЬ';
+  if (isTestCase(id)) return `Т-${id - TEST_BASE}`;
   if (isRevengeCase(id)) return `Р-${id - REVENGE_BASE}`;
   if (id > COPYCAT_BASE) return `П-${id - COPYCAT_BASE}`;
   return `№${id}`;

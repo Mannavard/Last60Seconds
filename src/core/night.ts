@@ -3,7 +3,10 @@ import { BASE_POOL, LAYERS, TRAITS, type Killer, type LayerId, type TraitDef, ty
 import type { TagId } from '../data/tags';
 import { generateHouse } from './house';
 import { planPurge, type PurgePlan } from './killer';
-import { morningTraces, observe, witness } from './observe';
+import { morningTraces, observe, witness, type Observation } from './observe';
+import { chooseFires, resolveFire, type FireFate, type FireResult, type Ignition } from './fire';
+import { chooseLair, tellFor } from './intruder';
+import { AMBUSH_SEEN, LAIR_TRACE } from '../data/intruder';
 import { distanceMap, findPath } from './path';
 import type { Rng } from './rng';
 import type { House, NightSpot, Orientation, Point } from './types';
@@ -37,6 +40,14 @@ export interface NightState {
   deadSeen: number;
   /** A paper found tonight stays yours even if he gets you (easy / normal). */
   keepEvidence: boolean;
+  /** He was in the house all along, hiding in this spot (Part 46); null on an ordinary night. */
+  lair: number | null;
+  /** Spots that something odd points at (lair nights): his own, once you searched next to it. */
+  odd: number[];
+  /** The "someone else is in the house" tell was already found tonight. */
+  houseTold: boolean;
+  /** You opened his hiding place. */
+  ambushed: boolean;
 }
 
 export interface NightOptions {
@@ -62,6 +73,8 @@ export interface NightOptions {
   sureRumors?: number;
   /** Layers a gadget shows for sure at the door. */
   sureLayers?: readonly LayerId[];
+  /** He's been hiding inside the house all along (Part 46). */
+  inside?: boolean;
 }
 
 export function createNight(rng: Rng, killer: Killer, opts: NightOptions = {}): NightState {
@@ -77,11 +90,14 @@ export function createNight(rng: Rng, killer: Killer, opts: NightOptions = {}): 
   const k = Math.min(Math.max((opts.night ?? 2) - 1, 0), BALANCE.clearByNight.length - 1);
   const rumors = makeRumors(
     r, killer, opts.rumorCount ?? Math.max(0, BALANCE.doorSigns + (opts.extraRumors ?? 0)), opts.sureRumors ?? 0,
-    opts.pool ?? BASE_POOL, opts.rumorTruth ?? BALANCE.rumorTruth, opts.signLayers, opts.sureLayers,
+    opts.pool ?? BASE_POOL, opts.rumorTruth ?? BALANCE.rumorTruth, opts.signLayers, opts.sureLayers, opts.inside,
   );
+  // A fork of its own, so a lair night's house and signs are the same as an ordinary one's.
+  const lair = opts.inside ? chooseLair(rng.fork('lair'), spots, killer, evidenceIndex) : null;
   return {
     house, spots, evidenceIndex, rumors, playerSpot: null, clearCount: BALANCE.clearByNight[k] + (opts.extraChecks ?? 0), searched: [], foundEvidence: false,
     deadSeen: opts.deadSeen ?? BALANCE.observationsDead, keepEvidence: opts.keepEvidence ?? true,
+    lair, odd: [], houseTold: false, ambushed: false,
   };
 }
 
@@ -91,7 +107,7 @@ export function createNight(rng: Rng, killer: Killer, opts: NightOptions = {}): 
  */
 export function makeRumors(
   rng: Rng, killer: Killer, count: number, sure = 0, pool: TraitPool = BASE_POOL, truth: number = BALANCE.rumorTruth, order?: readonly LayerId[],
-  sureLayers: readonly LayerId[] = [],
+  sureLayers: readonly LayerId[] = [], inside = false,
 ): Rumor[] {
   const shuffled = rng.shuffle(LAYERS);
   const first = [...sureLayers, ...(order ?? []).filter((l) => !sureLayers.includes(l))];
@@ -106,7 +122,7 @@ export function makeRumors(
     const real = killer[layer] as string;
     const traitId = truthful ? real : rng.pick(ids.filter((id) => id !== real));
     const def = (TRAITS[layer] as Record<string, TraitDef>)[traitId];
-    out.push({ layer, traitId, text: gadget ? gadgetSign(layer, traitId, def) : rng.pick(def.rumors), hint: def.doorHint, truthful, sure: isSure });
+    out.push({ layer, traitId, text: inside ? rng.pick(def.inside) : gadget ? gadgetSign(layer, traitId, def) : rng.pick(def.rumors), hint: def.doorHint, truthful, sure: isSure });
   }
   return out;
 }
@@ -129,13 +145,34 @@ export function hide(night: NightState, spotIndex: number): void {
   night.playerSpot = spotIndex;
 }
 
-/** Search a spot for evidence. Returns true if the evidence was there. */
+/**
+ * Search a spot for evidence. Returns true if the evidence was there.
+ * On a lair night, opening his hiding place sets `ambushed` — he was in there.
+ */
 export function search(night: NightState, spotIndex: number): boolean {
   if (spotIndex < 0 || spotIndex >= night.spots.length) throw new Error(`search: bad spot ${spotIndex}`);
+  if (spotIndex === night.lair) {
+    night.ambushed = true;
+    return false;
+  }
   if (!night.searched.includes(spotIndex)) night.searched.push(spotIndex);
   night.spots[spotIndex].touched = true;
   if (spotIndex === night.evidenceIndex) night.foundEvidence = true;
   return spotIndex === night.evidenceIndex;
+}
+
+/**
+ * An empty search on a lair night: something about him (Part 46), or null.
+ * Remembers it, so the map can mark the spot and the house tell is found only once.
+ */
+export function noticeOdd(rng: Rng, night: NightState, spotIndex: number): { text: string; strong: boolean } | null {
+  if (night.lair === null || spotIndex === night.lair) return null;
+  const tell = tellFor(rng, night.spots, night.lair, spotIndex, night.houseTold);
+  if (!tell) return null;
+  if (!tell.strong) night.houseTold = true;
+  // What you noticed is about his spot, not the one you searched: that's the one the map marks.
+  else if (!night.odd.includes(night.lair)) night.odd.push(night.lair);
+  return tell;
 }
 
 /** UV gadget: the room with traces — the evidence is somewhere in it. */
@@ -147,21 +184,35 @@ export function tracesRoom(night: NightState): number {
 
 export type PurgeStep =
   | { kind: 'enter'; at: Point }
+  /** He comes out of his hiding place (a lair night). */
+  | { kind: 'emerge'; spot: number; at: Point }
+  /** The arsonist splashes a spot and sets it alight; `tick` on the fire clock (fire.ts). */
+  | { kind: 'ignite'; spot: number; tick: number }
   | { kind: 'walk'; path: Point[]; toward: number | 'exit' }
   | { kind: 'sniff'; spot: number }
   | { kind: 'strike'; spot: number; order: number; throughWall: boolean }
-  | { kind: 'leave' };
+  /** `tick`: on the fire clock, when there is a fire. */
+  | { kind: 'leave'; tick?: number };
+
+export interface ScriptOptions {
+  /** He sets the house on fire on his way out. */
+  arson?: boolean;
+}
 
 /**
  * Turns a plan into concrete movement: walks between spots, fake-out stops ("sniff")
  * at spots he won't clear (biased toward the player's spot for suspense), strikes, exit.
  */
-export function buildPurgeScript(rng: Rng, night: NightState, plan: PurgePlan): PurgeStep[] {
+export function buildPurgeScript(rng: Rng, night: NightState, plan: PurgePlan, opts: ScriptOptions = {}): PurgeStep[] {
   const { house, spots } = night;
-  const steps: PurgeStep[] = [{ kind: 'enter', at: house.entry }];
-  let pos: Point = house.entry;
-  const visited = new Set<number>();
+  const lair = night.lair;
+  // On a lair night he doesn't come in: he climbs out of his hiding place.
+  let pos: Point = lair !== null ? spots[lair].adj[0] : house.entry;
+  const steps: PurgeStep[] = [lair !== null ? { kind: 'emerge', spot: lair, at: pos } : { kind: 'enter', at: pos }];
+  const visited = new Set<number>(lair !== null ? [lair] : []);
   let detours = 0;
+  // The fire clock starts at the first fire; until then it doesn't run.
+  let clock: number | null = null;
 
   const walkTo = (goals: Point[], toward: number | 'exit') => {
     const path = findPath(house, pos, goals);
@@ -169,6 +220,7 @@ export function buildPurgeScript(rng: Rng, night: NightState, plan: PurgePlan): 
     if (path.length) {
       steps.push({ kind: 'walk', path, toward });
       pos = path[path.length - 1];
+      if (clock !== null) clock += path.length;
     }
   };
 
@@ -206,8 +258,17 @@ export function buildPurgeScript(rng: Rng, night: NightState, plan: PurgePlan): 
     steps.push({ kind: 'strike', spot: t, order: k + 1, throughWall });
   });
 
+  if (opts.arson) {
+    for (const f of chooseFires(house, spots, pos)) {
+      walkTo(spots[f].adj, f);
+      const tick: number = clock ?? 0;
+      steps.push({ kind: 'ignite', spot: f, tick });
+      clock = tick + BALANCE.fire.ignite;
+    }
+  }
+
   walkTo([house.entry], 'exit');
-  steps.push({ kind: 'leave' });
+  steps.push(clock !== null ? { kind: 'leave', tick: clock } : { kind: 'leave' });
   return steps;
 }
 
@@ -229,20 +290,35 @@ export interface NightOutcome {
   clues: number;
   /** How many observations the player keeps: the whole purge if alive, his first move if killed in a spot. */
   seen: number;
+  /** You opened (or hid in) his hiding place on a lair night. */
+  ambushed?: boolean;
+  /** The arsonist's fire: what became of you once he left. */
+  fire?: FireFate;
 }
 
-export function resolveNight(night: NightState, plan: PurgePlan): NightOutcome {
+/** You opened his hiding place, or climbed into it. */
+export function isAmbush(night: NightState): boolean {
+  return night.lair !== null && (night.ambushed || night.playerSpot === night.lair);
+}
+
+export function resolveNight(night: NightState, plan: PurgePlan, fire: FireResult | null = null): NightOutcome {
   const p = night.playerSpot;
   // A paper found during the search is yours even if he gets you afterwards — except on hard.
   const foundEvidence = night.foundEvidence;
   const clues = foundEvidence ? 1 : 0;
   const deadClues = night.keepEvidence ? clues : 0;
+  if (isAmbush(night)) {
+    return { survived: false, caughtInOpen: false, killedAtOrder: 1, foundEvidence, clues: deadClues, seen: night.deadSeen, ambushed: true };
+  }
   if (p === null) return { survived: false, caughtInOpen: true, killedAtOrder: null, foundEvidence, clues: deadClues, seen: 0 };
   const at = plan.targets.indexOf(p);
   if (at >= 0) {
     return { survived: false, caughtInOpen: false, killedAtOrder: at + 1, foundEvidence, clues: deadClues, seen: night.deadSeen };
   }
-  return { survived: true, caughtInOpen: false, killedAtOrder: null, foundEvidence, clues, seen: BALANCE.observationsAlive };
+  if (fire?.fate === 'burned') {
+    return { survived: false, caughtInOpen: false, killedAtOrder: null, foundEvidence, clues: deadClues, seen: night.deadSeen, fire: 'burned' };
+  }
+  return { survived: true, caughtInOpen: false, killedAtOrder: null, foundEvidence, clues, seen: BALANCE.observationsAlive, ...(fire ? { fire: fire.fate } : {}) };
 }
 
 /**
@@ -251,15 +327,57 @@ export function resolveNight(night: NightState, plan: PurgePlan): NightOutcome {
  * inspection; the dead keep one thing — the weapon, if it was the last thing they saw.
  */
 export function runPurge(rng: Rng, night: NightState, killer: Killer) {
-  const plan = planPurge(night.spots, killer, { clearCount: night.clearCount, house: night.house });
-  const script = buildPurgeScript(rng, night, plan);
-  const outcome = resolveNight(night, plan);
+  if (isAmbush(night)) return ambush(night, killer);
+  const lair = night.lair;
+  // From his hiding place, his round starts there — not at the front door.
+  const start = lair !== null ? { ...night.house, entry: night.spots[lair].adj[0] } : night.house;
+  const plan = planPurge(night.spots, killer, { clearCount: night.clearCount, house: start, exclude: lair !== null ? [lair] : [] });
+  const arson = killer.pattern === 'arson';
+  const script = buildPurgeScript(rng, night, plan, { arson });
+  const fire = arson ? fireOf(night, plan, script) : null;
+  const outcome = resolveNight(night, plan, fire);
   const seen = witness(rng.fork('witness'), night.spots, killer, plan, script, night.playerSpot);
   let observations = observe(rng.fork('observe'), night.spots, killer, plan, outcome.seen);
-  if (outcome.survived) observations = [...observations, ...seen, ...morningTraces(rng.fork('traces'), killer)];
+  // Where he slept, on a lair night. A fire leaves less to find.
+  const traces = morningTraces(rng.fork('traces'), killer, fire ? BALANCE.morningTraces - 1 : BALANCE.morningTraces);
+  const den: Observation[] = lair !== null ? [{ kind: 'trace', text: LAIR_TRACE(night.spots[lair].template.name) }] : [];
+  if (outcome.survived) observations = [...observations, ...seen, ...traces, ...den];
   else if (!outcome.caughtInOpen && outcome.seen > 0) {
     const last = seen.find((o) => o.kind === 'weapon' && o.spot?.num === (night.playerSpot ?? -1) + 1);
     if (last) observations = [last, ...observations].slice(0, outcome.seen);
   }
-  return { plan, script, outcome, observations };
+  return { plan, script, outcome, observations, fire };
+}
+
+/** The fire, from where and when the script says he lit it. */
+function fireOf(night: NightState, plan: PurgePlan, script: readonly PurgeStep[]): FireResult {
+  const ignitions: Ignition[] = script.flatMap((st) => (st.kind === 'ignite' ? [{ spot: st.spot, tick: st.tick }] : []));
+  const leave = script[script.length - 1];
+  const leaveTick = leave.kind === 'leave' && leave.tick !== undefined ? leave.tick : 0;
+  const p = night.playerSpot;
+  return resolveFire(night.house, night.spots, ignitions, leaveTick, p, p !== null && plan.targets.includes(p));
+}
+
+/**
+ * You opened his hiding place (or hid in it): he was right there. The one thing you take back
+ * is what was in his hand.
+ */
+function ambush(night: NightState, killer: Killer) {
+  const lair = night.lair!;
+  const s = night.spots[lair];
+  const plan: PurgePlan = { ranking: [], targets: [lair], throughWall: null, nextInLine: null };
+  night.playerSpot = lair;
+  const steps: PurgeStep[] = [
+    { kind: 'emerge', spot: lair, at: s.adj[0] },
+    { kind: 'strike', spot: lair, order: 1, throughWall: false },
+  ];
+  const back = findPath(night.house, s.adj[0], [night.house.entry]);
+  if (back?.length) steps.push({ kind: 'walk', path: back, toward: 'exit' });
+  steps.push({ kind: 'leave' });
+  const outcome = resolveNight(night, plan);
+  const tool = TRAITS.tool[killer.tool];
+  const observations: Observation[] = outcome.seen > 0
+    ? [{ kind: 'weapon', text: `${AMBUSH_SEEN} ${tool.seen}`, moment: 0, spot: { num: lair + 1, name: s.template.name, tags: [...s.tags] } }]
+    : [];
+  return { plan, script: steps, outcome, observations, fire: null as FireResult | null };
 }

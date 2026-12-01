@@ -92,6 +92,10 @@ export const sfx = {
   scrape: () => tone(2200, 0.25, 'sawtooth', 0.02, -600),
   /** Door handle turning: two dry metal clicks. */
   handle: () => { tone(1900, 0.03, 'square', 0.05); later(140, () => tone(1500, 0.04, 'square', 0.05)); later(300, () => noise(0.12, 0.2, 900)); },
+  /** A match, then the splash catching: a soft rising roar. */
+  whoosh: () => { tone(1800, 0.05, 'square', 0.03); later(120, () => noise(0.6, 0.35, 700)); },
+  /** Fire crackling. */
+  crackle: () => noise(0.04 + Math.random() * 0.05, 0.12 + Math.random() * 0.1, 1500 + Math.random() * 1500),
   lameSteps: () => { sfx.step(); later(260, sfx.drag); later(620, () => sfx.step()); later(880, sfx.drag); },
 };
 

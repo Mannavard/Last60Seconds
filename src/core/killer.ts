@@ -68,6 +68,8 @@ export interface PurgeOptions {
   clearCount?: number;
   /** With a house the order is a walk through it, room by room; without — by weight. */
   house?: Grid & { entry: Point };
+  /** Spots he never checks: his own hiding place when he was inside all along. */
+  exclude?: readonly number[];
 }
 
 /** How many spots this killer checks when the night calls for `base`. */
@@ -81,23 +83,25 @@ export function checksFor(killer: Killer, base: number = BALANCE.clearCount, spo
  *  - pedant (organised): one careful round by the numbers, one extra check;
  *  - brawler (blitz attack): everything at the door first, then rushes — one check fewer;
  *  - sadist (plays with the victim): hits through a wall next to his first strike;
- *  - returner: walks his round, leaves — and comes back for one more spot.
+ *  - returner: walks his round, leaves — and comes back for one more spot;
+ *  - arson: a quick round (one check fewer) — then sets the house on fire on his way out (fire.ts).
  * Others walk room by room, never zig-zagging across the house.
  */
 export function planPurge(spots: readonly NightSpot[], killer: Killer, opts: PurgeOptions = {}): PurgePlan {
-  const ranking = rankSpots(spots, killer);
-  const n = checksFor(killer, opts.clearCount ?? BALANCE.clearCount, spots.length);
+  const skip = new Set(opts.exclude ?? []);
+  const ranking = rankSpots(spots.filter((s) => !skip.has(s.index)), killer);
+  const n = checksFor(killer, opts.clearCount ?? BALANCE.clearCount, spots.length - skip.size);
   let targets: number[];
   let throughWall: number | null = null;
 
   if (killer.pattern === 'brawler') {
-    const door = spots.filter((s) => s.nearDoor).map((s) => s.index);
+    const door = spots.filter((s) => s.nearDoor && !skip.has(s.index)).map((s) => s.index);
     const rest = ranking.map((r) => r.index).filter((i) => !door.includes(i));
     targets = [...door, ...rest].slice(0, n);
   } else if (killer.pattern === 'sadist') {
     targets = ranking.slice(0, n - 1).map((r) => r.index);
     let wall = spots[targets[0]].neighbour;
-    if (targets.includes(wall)) wall = ranking.find((r) => !targets.includes(r.index))!.index;
+    if (targets.includes(wall) || skip.has(wall)) wall = ranking.find((r) => !targets.includes(r.index))!.index;
     throughWall = wall;
     targets.push(wall);
   } else {
@@ -150,4 +154,15 @@ function walk(spots: readonly NightSpot[], todo: number[], house?: PurgeOptions[
     pos = spots[next].adj.reduce((best, p) => (dist[p.y][p.x] >= 0 && dist[p.y][p.x] < dist[best.y][best.x] ? p : best), spots[next].adj[0]);
   }
   return out;
+}
+
+/**
+ * A spot he won't check tonight because his fear keeps him away (the lame leg → somewhere high),
+ * least wanted first; null if there's none. The lesson lights it up — it's the one the tip can explain.
+ */
+export function fearedSafeSpot(night: { spots: readonly NightSpot[]; clearCount: number; house: Grid & { entry: Point } }, killer: Killer): number | null {
+  const plan = planPurge(night.spots, killer, { clearCount: night.clearCount, house: night.house });
+  const fear = TRAITS.phobia[killer.phobia].effect?.tags ?? [];
+  const hit = [...plan.ranking].reverse().find((x) => !plan.targets.includes(x.index) && fear.some((t) => night.spots[x.index].tags.has(t)));
+  return hit ? hit.index : null;
 }

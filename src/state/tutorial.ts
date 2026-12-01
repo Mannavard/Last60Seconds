@@ -1,5 +1,5 @@
 import { computed, effect, signal } from '@preact/signals';
-import { planPurge } from '../core/killer';
+import { fearedSafeSpot, planPurge } from '../core/killer';
 import { COACH, TOUR } from '../data/tutorial';
 import { progress } from './progress';
 import { route } from '../ui/router';
@@ -10,7 +10,7 @@ import { run } from './run';
 
 /** The tutorial tip on screen (id in COACH), or null. */
 export const coach = signal<string | null>(null);
-/** Night 1 of the tutorial: two spots he won't check, lit up for the hide phase. */
+/** Night 1 of the tutorial: the one spot he won't check, lit up for the hide phase. */
 const safeHintRaw = signal<number[]>([]);
 /** What the screens may light up: only in the tutorial case, night 1 — never in a real case, whatever was computed before. */
 export const safeHint = computed<number[]>(() => {
@@ -115,7 +115,10 @@ export function skipTutorial(): void {
   if (route.value.id === 'night') resumeNight();
 }
 
-/** The two spots he won't check tonight — he walks a fixed plan, so this is exact. */
+/**
+ * One spot he won't check tonight — he walks a fixed plan, so this is exact. Prefer the one his fear
+ * keeps him from (the lame leg → somewhere high): that's the one the tip can explain.
+ */
 export function computeSafeHint(): void {
   const n = night.value;
   const r = run.value;
@@ -123,6 +126,8 @@ export function computeSafeHint(): void {
     safeHintRaw.value = [];
     return;
   }
+  const feared = fearedSafeSpot(n, r.cs.killer);
   const plan = planPurge(n.spots, r.cs.killer, { clearCount: n.clearCount, house: n.house });
-  safeHintRaw.value = [...plan.ranking].reverse().map((x) => x.index).filter((i) => !plan.targets.includes(i)).slice(0, 2);
+  const fallback = [...plan.ranking].reverse().find((x) => !plan.targets.includes(x.index))?.index;
+  safeHintRaw.value = [feared ?? fallback].filter((i): i is number => i !== undefined);
 }

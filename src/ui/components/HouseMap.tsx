@@ -6,7 +6,7 @@ import { safeHint } from '../../state/tutorial';
 import { spriteUrl } from '../../render/sprites';
 import { run } from '../../state/run';
 import { bubble, canSearch, choose, chosen, startSearch, hovered, limitedViewRooms, night, phase, purge, searchTick, searching, timeLeft, uvRoom } from '../../state/night';
-import { blackout, finished, ghost, hunter, hunterMark, sniffing, speed, struck, targeting, trail } from '../../state/purgePlayer';
+import { blackout, finished, fireTick, ghost, hunter, hunterMark, lairOpen, runner, sniffing, speed, struck, targeting, trail } from '../../state/purgePlayer';
 
 const pct = (v: number, of: number) => `${(v / of) * 100}%`;
 
@@ -15,6 +15,7 @@ export function HouseMap() {
   const n = night.value!;
   const { house } = n;
   const canvas = useRef<HTMLCanvasElement>(null);
+  const fireCanvas = useRef<HTMLCanvasElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const [widthPx, setWidthPx] = useState(0);
   // Which way he faces: from his last tile to this one (his torch points there).
@@ -29,6 +30,32 @@ export function HouseMap() {
     c.height = img.height;
     c.getContext('2d')!.drawImage(img, 0, 0);
   }, [house]);
+
+  // The fire: one pixel per tile, stretched over the map — fresh flames yellow, then orange, red, embers.
+  const times = purge.value?.fire?.times ?? null;
+  const ft = fireTick.value;
+  useEffect(() => {
+    const c = fireCanvas.current;
+    if (!c) return;
+    c.width = house.w;
+    c.height = house.h;
+    const g = c.getContext('2d')!;
+    g.clearRect(0, 0, house.w, house.h);
+    if (!times || ft === null) return;
+    for (let y = 0; y < house.h; y++) {
+      for (let x = 0; x < house.w; x++) {
+        const t = times[y][x];
+        if (t < 0 || t > ft) continue;
+        const age = ft - t;
+        const flick = ((x * 7 + y * 13 + ft) % 5) / 10;
+        g.fillStyle = age < 2 ? `rgba(255,214,80,${0.85 + flick / 5})`
+          : age < 7 ? `rgba(255,${110 + flick * 120},30,${0.8 + flick / 5})`
+          : age < 16 ? `rgba(215,${50 + flick * 60},25,0.78)`
+          : `rgba(70,28,20,${0.75 + flick / 4})`;
+        g.fillRect(x, y, 1, 1);
+      }
+    }
+  }, [house, times, ft]);
 
   useEffect(() => {
     const el = box.current;
@@ -60,8 +87,11 @@ export function HouseMap() {
           opacity: 1,
         }
       : { opacity: 0 };
-  // Light under the front door in the last seconds before he comes in.
-  const doorLight = phase.value === 'door' && timeLeft.value <= 3.5;
+  // Light under the front door in the last seconds before he comes in (not when he's already inside).
+  const doorLight = phase.value === 'door' && timeLeft.value <= 3.5 && n.lair === null;
+  // A lair night: the sounds come from his hiding place, not from behind the front door.
+  const den = n.lair !== null ? n.spots[n.lair] : null;
+  const run1 = runner.value;
   // Experiment: hidden and alive, you only see the rooms visible from your spot.
   const view = useMemo(() => (inPurge ? limitedViewRooms() : null), [inPurge, n, n.playerSpot]);
   const blind = Boolean(view && !ghost.value && !done);
@@ -81,6 +111,7 @@ export function HouseMap() {
         ))}
       </div>
       <div class="map__dark" style={dark} aria-hidden="true" />
+      <canvas ref={fireCanvas} class={`map__fire px${ft !== null ? ' map__fire--on' : ''}`} aria-hidden="true" />
       {blind && house.rooms.filter((rm) => !view!.has(rm.id)).map((rm) => (
         <span key={rm.id} class="fog" style={{ left: pct(rm.x - 0.5, house.w), top: pct(rm.y - 0.5, house.h), width: pct(rm.w + 1, house.w), height: pct(rm.h + 1, house.h) }} aria-hidden="true" />
       ))}
@@ -123,6 +154,11 @@ export function HouseMap() {
           else if (done) cls.push('pin--safe');
           if (sniffing.value === s.index) cls.push('pin--sniff');
           if (targeting.value === s.index) cls.push('pin--target');
+          if (n.odd.includes(s.index)) cls.push('pin--odd');
+          const isDen = s.index === n.lair && (lairOpen.value === s.index || done);
+          if (isDen) cls.push('pin--lair');
+          const burnt = done && purge.value?.fire?.burnedSpots.includes(s.index);
+          if (burnt) cls.push('pin--burnt');
           return (
             <button
               key={s.index}
@@ -140,6 +176,8 @@ export function HouseMap() {
                 {order >= 0 ? <em>✕</em> : ''}
               </span>
               {showEvidence && <span class="pin__flag" title="Улика"><PaperIcon size={12} /></span>}
+              {n.odd.includes(s.index) && !isDen && <span class="pin__odd" title="Здесь что-то не так">?</span>}
+              {isDen && <span class="pin__lair">ЛОГОВО</span>}
               {searching.value?.spot === s.index && (
                 <span class="pin__search" style={{ width: `${Math.round(searching.value.progress * 100)}%` }} />
               )}
@@ -165,6 +203,10 @@ export function HouseMap() {
           );
         })()}
 
+        {inPurge && run1 && (
+          <div class="runner" style={{ left: pct(run1.x - 0.1, house.w), top: pct(run1.y - 0.2, house.h), width: pct(1.2, house.w) }} aria-hidden="true">ТЫ</div>
+        )}
+
         {inPurge && h && hunterSeen && (
           <div
             class={`hunter${hunterMark.value === '!' ? ' hunter--strike' : ''}`}
@@ -179,7 +221,9 @@ export function HouseMap() {
         <div
           class={`bubble bubble--${house.orientation}${rumor && !inPurge ? ' bubble--on' : ''}`}
           style={
-            house.orientation === 'landscape'
+            den
+              ? { left: pct(Math.max(0.5, Math.min(den.x - 3, house.w - 12)), house.w), top: pct(Math.max(0.5, Math.min(den.y - 4, house.h - 6)), house.h) }
+              : house.orientation === 'landscape'
               ? { left: pct(house.entry.x + 1.4, house.w), top: pct(Math.max(0.5, Math.min(house.entry.y - 1.5, house.h - 6)), house.h) }
               : { left: pct(Math.max(0.5, Math.min(house.entry.x - 5, house.w - 12)), house.w), bottom: pct(1.4, house.h) }
           }
@@ -188,7 +232,7 @@ export function HouseMap() {
           {rumor && (
             <>
               {rumor.text}
-              <small>{rumor.sure ? 'точно' : 'за дверью · можно ослышаться'}</small>
+              <small>{rumor.sure ? 'точно' : den ? 'в доме · можно ослышаться' : 'за дверью · можно ослышаться'}</small>
             </>
           )}
         </div>

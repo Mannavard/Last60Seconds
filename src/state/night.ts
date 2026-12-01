@@ -1,8 +1,9 @@
 import { signal } from '@preact/signals';
 import { sfx, rumorSound } from '../audio/sfx';
-import { createNight, hide, runPurge, search, tracesRoom, type NightOutcome, type NightState, type PurgeStep, type Rumor } from '../core/night';
-import type { PurgePlan } from '../core/killer';
+import { createNight, hide, noticeOdd, runPurge, search, tracesRoom, type NightOutcome, type NightState, type PurgeStep, type Rumor } from '../core/night';
+import { fearedSafeSpot, type PurgePlan } from '../core/killer';
 import type { Observation } from '../core/observe';
+import type { FireResult } from '../core/fire';
 import { nightKey, nightRng } from '../core/run';
 import type { Orientation } from '../core/types';
 import { BALANCE } from '../data/balance';
@@ -27,6 +28,8 @@ export interface PurgeResult {
   script: PurgeStep[];
   outcome: NightOutcome;
   observations: Observation[];
+  /** The arsonist's fire (null on other nights). */
+  fire: FireResult | null;
 }
 
 export const night = signal<NightState | null>(null);
@@ -81,7 +84,7 @@ export function beginNight(): void {
   mods = nightMods(progress.value.perks, atHand, talents(progress.value));
   const passive = atHand.filter((g) => g !== 'uv');
   if (passive.length) updateProgress((p) => passive.forEach((g) => spendGadget(p, g)));
-  night.value = createNight(nightRng(r), r.cs.killer, {
+  const opts: Parameters<typeof createNight>[2] = {
     orientation: preferredOrientation(),
     night: r.cs.night,
     // A panicking city talks less: one rumour fewer.
@@ -95,7 +98,14 @@ export function beginNight(): void {
     pool: r.pool,
     rumorTruth: mods.clearSigns || r.tutorial ? 1 : r.pact.includes('liars') ? 0.6 : BALANCE.rumorTruth,
     extraChecks: (r.pact.includes('thorough') ? 1 : 0) + r.extraChecks,
-  });
+    inside: Boolean(r.inside),
+  };
+  let n = createNight(nightRng(r), r.cs.killer, opts);
+  // The lesson's first night must have the place the tip explains: somewhere high he won't climb to.
+  for (let i = 1; r.tutorial && r.cs.night === 1 && i <= 30 && !fearedSafeSpot(n, r.cs.killer); i++) {
+    n = createNight(nightRng(r).fork(`lesson-${i}`), r.cs.killer, opts);
+  }
+  night.value = n;
   nightOf.value = nightKey(r);
   chosen.value = null;
   hovered.value = null;
@@ -115,9 +125,8 @@ export function beginNight(): void {
   mods.reconSeconds = Math.round(mods.reconSeconds * scale);
   mods.hideSeconds = Math.round(mods.hideSeconds * scale);
   startPhase('recon', mods.reconSeconds);
-  // From night 2 on, a night opens on the dive screen and the clock waits for "Погрузиться"
-  // (night 1 has the briefing for that).
-  diving.value = r.cs.night > 1;
+  // Night 1 opens on the card with the three stages; the clock waits for it. Later nights go straight in.
+  diving.value = r.cs.night === 1;
   if (diving.value) stopTimer();
 }
 
@@ -195,6 +204,21 @@ function advanceSearch(dt: number): void {
   }
   searching.value = null;
   const found = search(n, cur.spot);
+  // A lair night: you opened his hiding place — he was in there.
+  if (n.ambushed) {
+    searchTick.value++;
+    ambushNow();
+    return;
+  }
+  // Something about him: in his room, what gives his spot away; elsewhere, that someone is in the house.
+  const odd = found || !run.value ? null : noticeOdd(nightRng(run.value).fork(`odd-${cur.spot}`), n, cur.spot);
+  if (odd) {
+    searchTick.value++;
+    sfx.rumor();
+    const den = n.spots[n.lair!];
+    say(odd.strong ? `№${cur.spot + 1} — пусто. Но рядом, у №${den.index + 1} «${den.template.name}»: ${odd.text}` : `№${cur.spot + 1} — пусто. ${odd.text}`, odd.strong ? 6000 : 4500);
+    return;
+  }
   // Rummaging through someone else's things sometimes brings back something of your own.
   if (!found && !memoryTonight && Math.random() < SHARDS.emptySearchChance) {
     memoryTonight = true;
@@ -236,10 +260,23 @@ function showRumor(r: Rumor): void {
   bubbleTimer = window.setTimeout(() => (bubble.value = null), 4500);
 }
 
-function say(text: string): void {
+function say(text: string, ms = 2500): void {
   notice.value = text;
   window.clearTimeout(noticeTimer);
-  noticeTimer = window.setTimeout(() => (notice.value = null), 2500);
+  noticeTimer = window.setTimeout(() => (notice.value = null), ms);
+}
+
+/** You opened his hiding place mid-search: no door, no hiding — he's already out. */
+function ambushNow(): void {
+  const n = night.value;
+  const r = run.value;
+  if (!n || !r || phase.value === 'purge') return;
+  stopTimer();
+  searching.value = null;
+  phase.value = 'purge';
+  timeLeft.value = 0;
+  uvRoom.value = null;
+  purge.value = runPurge(nightRng(r).fork('purge'), n, r.cs.killer);
 }
 
 /** Recon → the door: he's coming up the stairs (also the "next" button). */

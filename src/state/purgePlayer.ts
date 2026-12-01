@@ -3,6 +3,8 @@ import { sfx } from '../audio/sfx';
 import type { Clue } from '../core/caseGen';
 import type { Observation } from '../core/observe';
 import type { Point } from '../core/types';
+import type { FireResult } from '../core/fire';
+import { BALANCE } from '../data/balance';
 import { limitedViewRooms, night, purge } from './night';
 import { awardClues, recordDeath, recordObservations, run } from './run';
 import { difficultyOf, gainShards } from '../core/progress';
@@ -30,6 +32,12 @@ export const flash = signal(0);
 export const log = signal<string[]>([]);
 export const nightClues = signal<Clue[]>([]);
 export const nightSeen = signal<Observation[]>([]);
+/** The fire clock (fire.ts ticks), or null while nothing burns. */
+export const fireTick = signal<number | null>(null);
+/** You, running out of the burning house. */
+export const runner = signal<Point | null>(null);
+/** His hiding place, once he's climbed out of it (a lair night). */
+export const lairOpen = signal<number | null>(null);
 
 let token = 0;
 
@@ -64,6 +72,9 @@ export function resetPurge(): void {
   log.value = [];
   nightClues.value = [];
   nightSeen.value = [];
+  fireTick.value = null;
+  runner.value = null;
+  lairOpen.value = null;
 }
 
 export function toggleSpeed(): void {
@@ -109,6 +120,32 @@ export async function playPurge(): Promise<void> {
 
   let bloody = false;
   let steps = 0;
+  // The fire clock runs one tick per tile he walks, the same as in core (fire.ts).
+  const fire = p.fire;
+  let clock: number | null = null;
+  let burnt = false;
+  const die = (line: string) => {
+    if (ghost.value) return;
+    ghost.value = true;
+    flash.value++;
+    sfx.stab();
+    vibrate(400);
+    say(line);
+    if (dark) {
+      blackout.value = true;
+      speed.value = 3;
+    }
+  };
+  const tickFire = () => {
+    if (clock === null) return;
+    clock++;
+    fireTick.value = clock;
+    if (clock % 3 === 0) sfx.crackle();
+    if (!burnt && fire?.fate === 'burned' && fire.burnedAt !== null && clock >= fire.burnedAt) {
+      burnt = true;
+      die('Огонь добрался до твоего укрытия.');
+    }
+  };
   // What you see him do inside (Part 37) is said the moment it happens.
   const sights = (k: number) => {
     for (const o of p.observations) if (o.moment === k && (o.kind === 'behavior' || o.kind === 'weapon')) say(o.text);
@@ -123,9 +160,28 @@ export async function playPurge(): Promise<void> {
         say('Дверь открывается…');
         if (!(await wait(1100, my))) return;
         break;
+      case 'emerge':
+        hunter.value = step.at;
+        lairOpen.value = step.spot;
+        sfx.creak();
+        say(step.spot === n.playerSpot ? 'Там кто-то есть…' : `Дверца №${step.spot + 1} открывается изнутри…`);
+        if (!(await wait(1300, my))) return;
+        break;
+      case 'ignite': {
+        clock = step.tick;
+        fireTick.value = clock;
+        sfx.whoosh();
+        say(seen(step.spot) ? `Он плеснул из канистры на №${step.spot + 1} и чиркнул спичкой.` : 'Запахло бензином. Потом — треск огня.');
+        for (let i = 0; i < BALANCE.fire.ignite; i++) {
+          if (!(await wait(110, my))) return;
+          tickFire();
+        }
+        break;
+      }
       case 'walk':
         for (const pt of step.path) {
           hunter.value = pt;
+          tickFire();
           if (bloody && steps % 3 === 0) trail.value = [...trail.value, pt];
           steps++;
           // Footsteps get louder as he comes closer to you.
@@ -180,12 +236,13 @@ export async function playPurge(): Promise<void> {
       case 'leave':
         hunter.value = null;
         sfx.creak();
-        say('Он ушёл.');
+        say(fire?.ignitions.length ? 'Он ушёл. А дом горит.' : 'Он ушёл.');
         break;
     }
   }
   sights(p.script.length - 1);
   beating = false;
+  if (fire?.ignitions.length && !(await playFire(fire, clock ?? fire.leaveTick, tickFire, (t) => (clock = t), die, my))) return;
   if (!(await wait(700, my))) return;
 
   recordObservations(p.observations);
@@ -202,4 +259,37 @@ export async function playPurge(): Promise<void> {
   if (p.outcome.survived) sfx.good();
   else sfx.sting();
   finished.value = true;
+}
+
+/**
+ * After he's gone the fire keeps spreading (same ticks as core): you wait a moment, then run —
+ * for the door, a window, or the corner the fire won't reach. Returns false if interrupted.
+ */
+async function playFire(
+  fire: FireResult, start: number, tick: () => void, set: (t: number) => void, die: (line: string) => void, my: number,
+): Promise<boolean> {
+  set(start);
+  fireTick.value = start;
+  const { climb, wait: pause } = BALANCE.fire;
+  const esc = fire.escape;
+  const end = fire.fate === 'burned'
+    ? Math.max(fire.burnedAt ?? start, start) + 10
+    : esc ? esc.from + esc.path.length + climb + 8 : start + pause + 14;
+  const stop = Math.min(fire.outTick, end);
+  if (fire.fate === 'outside') say('Ты снаружи, на карнизе. В комнатах — дым.');
+  for (let t = start; t < stop; ) {
+    if (!(await wait(110, my))) return false;
+    tick();
+    t++;
+    if (!esc) continue;
+    const i = t - esc.from;
+    if (i === 0) say(esc.via === 'corner' ? 'Выход отрезан. Ты забиваешься в угол, подальше от огня…' : 'Ты выскочил из укрытия — и бежишь.');
+    if (i >= 0 && i < esc.path.length) runner.value = esc.path[i];
+  }
+  if (fire.fate === 'escaped') {
+    say(esc?.via === 'window' ? 'Ты выбрался через окно.' : 'Ты выбежал через дверь.');
+    runner.value = null;
+  } else if (fire.fate === 'saved') say('Сирены. Пожарные успели — до тебя огонь не дошёл.');
+  else if (fire.fate === 'burned') die('Огонь добрался до тебя раньше, чем ты до выхода.');
+  return true;
 }

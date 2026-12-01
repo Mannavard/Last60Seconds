@@ -100,6 +100,7 @@ function patternObs(killer: Killer, plan: PurgePlan, spots: readonly NightSpot[]
     const last = spots[plan.targets[plan.targets.length - 1]];
     return { kind: 'pattern', pattern, text: `Уже уходил — и вернулся. Последним проверил ${label(last)}.` };
   }
+  if (pattern === 'arson') return { kind: 'pattern', pattern, text: 'Уходя, облил мебель из канистры и чиркнул спичкой.' };
   const wall = plan.throughWall !== null ? spots[plan.throughWall] : null;
   return {
     kind: 'pattern',
@@ -241,8 +242,8 @@ export function witness(rng: Rng, spots: readonly NightSpot[], killer: Killer, p
 }
 
 /** The morning inspection: a couple of traces he left (never wrong, never named). */
-export function morningTraces(rng: Rng, killer: Killer): Observation[] {
-  const layers = rng.shuffle(['sense', 'phobia', 'pattern', 'tool'] as const).slice(0, BALANCE.morningTraces);
+export function morningTraces(rng: Rng, killer: Killer, count: number = BALANCE.morningTraces): Observation[] {
+  const layers = rng.shuffle(['sense', 'phobia', 'pattern', 'tool'] as const).slice(0, Math.max(0, count));
   return layers.map((l) => ({ kind: 'trace' as const, text: (TRAITS[l] as Record<string, TraitDef>)[killer[l]].trace }));
 }
 

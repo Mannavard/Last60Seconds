@@ -6,7 +6,7 @@ export const BALANCE = {
   /** Checks per night, nights 1..5: the longer the case drags on, the more thorough he gets. */
   clearByNight: [6, 7, 7, 8, 8] as const,
   /** His habit changes how many spots he checks: the pedant is thorough, the brawler rushes. */
-  habitChecks: { pedant: 1, brawler: -1, sadist: 0, returner: 1 } as const,
+  habitChecks: { pedant: 1, brawler: -1, sadist: 0, returner: 1, arson: -1 } as const,
   /** Random per-spot weight, 0..noiseMax, so the same traits don't give the same order. */
   noiseMax: 25,
   senseBonus: 50,
@@ -63,6 +63,20 @@ export const BALANCE = {
   morningTraces: 2,
   /** Seconds to search one spot for evidence (the clock keeps running). */
   searchSeconds: 2.5,
+
+  /**
+   * The arsonist (fire.ts). Time is counted in ticks: one tick = one tile he walks.
+   * Fire takes `step` ticks to catch the next tile, `door` to get through a doorway (stone walls
+   * don't burn); he spends `ignite` ticks at each fire. You wait `wait` ticks after the door shuts,
+   * then run one tile a tick; climbing out of a window takes `climb`. Firefighters put it out
+   * `firemen` ticks after he leaves: whoever the fire hasn't reached by then lives.
+   */
+  fire: { step: 4, door: 12, ignite: 4, wait: 2, climb: 2, firemen: 30, maxFires: 2 },
+  /**
+   * He was in the house all along (intruder.ts): from `from` solved cases on, a case has this
+   * `chance` to be one. Searching near his hiding place turns up something odd.
+   */
+  inside: { from: 2, chance: 0.3 },
 
   /** Fake-out stops: only at spots costing at most `maxExtra` extra steps on his way (or noisy ones). */
   detour: { max: 2, chance: 0.35, playerBias: 0.55, maxExtra: 6 },

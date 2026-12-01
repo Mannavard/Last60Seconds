@@ -7,7 +7,9 @@ import { advanceNight, createRun, nightRng, type Run, type RunContext } from '..
 import { interrogate, searchHome, type DayCosts, type DayResult } from '../core/day';
 import { dayCosts } from '../core/mods';
 import { settleCase, type Verdict } from '../core/verdict';
-import { caseById, COPYCAT_BASE, DAILY_MIN, isRevengeCase, isStoryCase, REVENGE_BASE, TRAINING_CASE } from '../data/cases';
+import { caseById, COPYCAT_BASE, DAILY_MIN, FINAL_CASE, isRevengeCase, isStoryCase, isTestCase, REVENGE_BASE, TRAINING_CASE } from '../data/cases';
+import { BALANCE } from '../data/balance';
+import { Rng } from '../core/rng';
 import { BASE_POOL, FULL_POOL, LAYERS, poolFor, type LayerId } from '../data/traits';
 import { progress } from './progress';
 import { updateProgress } from './progress';
@@ -21,7 +23,7 @@ export function startRun(caseId: number): void {
   const story = isStoryCase(caseId);
   // Story cases grow their trait pool with every solved case; copycats and the daily use everything.
   const pool = story ? poolFor(p.solvedCases.length) : FULL_POOL;
-  const pact = caseId > COPYCAT_BASE && caseId < DAILY_MIN ? [...p.pact] : [];
+  const pact = caseId > COPYCAT_BASE && caseId < DAILY_MIN && !isTestCase(caseId) ? [...p.pact] : [];
   const seed = caseId === TRAINING_CASE.id ? 'training' : caseId >= DAILY_MIN ? `daily-${caseId}` : `${caseId}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
   // The training case is the tutorial, every time it's played.
   // Trust decides what you may do; the city's panic makes him jumpy; a returning killer brings his old file.
@@ -30,12 +32,24 @@ export function startRun(caseId: number): void {
     const f = p.fugitives.find((x) => x.n === caseId - REVENGE_BASE);
     if (f) ctx.fugitive = { killer: f.killer, revealed: f.revealed, marks: f.marks };
   }
+  ctx.inside = hidesInside(info, seed, p.solvedCases.length);
   const token = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
   run.value = { ...createRun(info, seed, caseId === TRAINING_CASE.id ? BASE_POOL : pool, pact, ctx), token, tutorial: caseId === TRAINING_CASE.id, coachSeen: [] };
   if (info.hint) {
     const { layer, trait } = info.hint;
     updateProgress((p) => markTraitSeen(p, layer, trait));
   }
+}
+
+/**
+ * Does this killer wait inside the houses (Part 46)? A test case says so; the lesson and the last
+ * case never; otherwise, once you've solved a few, some cases are like that — fixed by the seed.
+ */
+function hidesInside(info: { id: number; inside?: boolean }, seed: string, solved: number): boolean {
+  if (info.inside !== undefined) return info.inside;
+  if (info.id === TRAINING_CASE.id || info.id === FINAL_CASE.id || isTestCase(info.id)) return false;
+  if (solved < BALANCE.inside.from) return false;
+  return new Rng(seed).fork('inside').chance(BALANCE.inside.chance);
 }
 
 export function nextNight(): void {

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { LAYER_NAMES } from '../../data/traits';
 import {
   bubble, uvRoom, beginNight, choose, nightMemories, chosen, endHide, night, nightOf, notice, pauseNight, phase, phaseTotal, purge,
-  canSearch, clockHeld, diving, resumeNight, searching, searchTick, startDive, startHide, startSearch, timeLeft, useUv, uvCharges,
+  canSearch, diving, resumeNight, searching, searchTick, startDive, startHide, startSearch, timeLeft, useUv, uvCharges,
 } from '../../state/night';
 import { finished, flash, ghost, log, nightClues, nightSeen, playPurge, resetPurge, speed, toggleSpeed } from '../../state/purgePlayer';
 import { run } from '../../state/run';
@@ -19,7 +19,7 @@ import { useDesktop } from '../useDesktop';
 import { COACH } from '../../data/tutorial';
 import { coach, coachDone, coachTry, computeSafeHint } from '../../state/tutorial';
 
-const PHASE_LABEL = { recon: 'РАЗВЕДКА', door: 'ОН У ДВЕРИ', purge: '' } as const;
+const PHASE_LABEL = { recon: 'ПОДГОТОВКА', door: 'ТРЕВОГА', purge: '' } as const;
 
 export function Night() {
   const desk = useDesktop();
@@ -97,18 +97,17 @@ export function Night() {
 
   const ph = phase.value;
   const hot = ph !== 'recon';
+  // A lair night: he was in the house all along — the sounds come from inside (Part 46).
+  const inside = n.lair !== null;
+  const phaseName = PHASE_LABEL[ph];
   const chosenSpot = chosen.value !== null ? n.spots[chosen.value] : null;
 
   const lessonOne = Boolean(r.tutorial && r.cs.night === 1);
-  // One short line: what's going on right now. Only before he comes in — then there is nothing to decide.
+  // No instructions on screen — the lesson teaches the controls. Only news: events, and a lair night.
   let hint: preact.ComponentChildren = null;
   if (notice.value) hint = notice.value;
-  else if (ph === 'recon') hint = clockHeld()
-    ? <>Пока тихо, и <b>время стоит</b>: он не придёт, пока вы не найдёте бумагу.</>
-    : <>Пока тихо. Осмотритесь, пока он не пришёл.</>;
-  else if (ph === 'door') hint = chosenSpot
-    ? <>Прячешься: <b>№{chosenSpot.index + 1} «{chosenSpot.template.name}»</b>. Слушай дверь — можно перейти.</>
-    : <>Он поднимается. Слушай, что за дверью, — и <b>выбери укрытие</b>: тап по нему на карте или в списке.</>;
+  // A lair night is the one thing the screen can't show by itself: the sounds come from inside.
+  else if (ph === 'door' && inside) hint = <>Он <b>уже в доме</b>.</>;
 
   const timer = (
     <div class="hud__timer" aria-hidden="true">
@@ -124,31 +123,24 @@ export function Night() {
       {tools && (
         <div class="night__groups">
           <section class="night__group night__group--items" aria-label="Предметы">
-            <span class="night__gtitle">ПРЕДМЕТЫ · что принесли с собой</span>
+            <span class="night__gtitle">ПРЕДМЕТЫ</span>
             <Button variant="item" disabled={uvCharges.value <= 0 || uvRoom.value !== null} onClick={useUv}>
               <span class="night__btn-main">УФ-ЛАМПА ×{uvCharges.value}</span>
-              <span class="night__btn-sub">{uvRoom.value !== null ? 'комната со следами светится' : uvCharges.value > 0 ? 'подсветит комнату, где улика' : 'нет заряда'}</span>
             </Button>
           </section>
           <section class="night__group night__group--acts" aria-label="Действия">
-            <span class="night__gtitle">ДЕЙСТВИЯ · с укрытием, где вы стоите</span>
-            {chosenSpot ? (
-              <p class="night__at">Вы у <b>№{chosenSpot.index + 1} «{chosenSpot.template.name}»</b></p>
-            ) : (
-              <p class="night__at night__at--none">① Сначала подойдите к укрытию: <b>тап по нему</b> на карте или в списке.</p>
-            )}
+            <span class="night__gtitle">ДЕЙСТВИЯ</span>
             <Button variant="act" disabled={!searchable} onClick={startSearch}>
-              <span class="night__btn-main">{searching.value ? 'ИЩУ…' : chosenSpot ? `② ОБЫСКАТЬ №${chosenSpot.index + 1}` : '② ОБЫСКАТЬ'}</span>
-              <span class="night__btn-sub">{searchNote(chosenSpot?.index ?? null)}</span>
+              <span class="night__btn-main">{searching.value ? 'ИЩУ…' : chosenSpot ? `ОБЫСКАТЬ №${chosenSpot.index + 1}` : 'ОБЫСКАТЬ'}</span>
             </Button>
           </section>
         </div>
       )}
-      {ph === 'recon' && <Button variant="go" onClick={startHide}>{clockHeld() ? 'ДАЛЬШЕ: ОН ПРИДЁТ ▶' : 'ДАЛЬШЕ ▶'}</Button>}
+      {ph === 'recon' && <Button variant="go" onClick={startHide}>ДАЛЬШЕ ▶</Button>}
       {ph === 'door' && <Button variant="go" disabled={chosen.value === null} onClick={endHide}>Я ГОТОВ ▶</Button>}
     </div>
   );
-  const hintLine = <p class={`night__hint${notice.value ? ' night__hint--notice' : ''}`} aria-live="polite">{hint}</p>;
+  const hintLine = hint && <p class={`night__hint${notice.value ? ' night__hint--notice' : ''}`} aria-live="polite">{hint}</p>;
   const showSpots = ph !== 'purge' || (finished.value && ghost.value);
 
   if (desk) {
@@ -162,7 +154,7 @@ export function Night() {
           <div class="night-side__clock">
             <header class="night-side__head">
               <span class="hud__night">НОЧЬ {r.cs.night}/{r.cs.maxNights}</span>
-              <span class="night-side__phase">{ph === 'purge' ? (finished.value ? 'ОН УШЁЛ' : ghost.value ? 'ПРИЗРАК' : 'ОН ВНУТРИ') : PHASE_LABEL[ph]}</span>
+              <span class="night-side__phase">{ph === 'purge' ? (finished.value ? 'ОН УШЁЛ' : ghost.value ? 'ПРИЗРАК' : 'ОХОТА') : phaseName}</span>
               <span class="night-side__secs">{ph === 'purge' ? '' : Math.ceil(timeLeft.value)}</span>
             </header>
             {timer}
@@ -177,7 +169,7 @@ export function Night() {
           {ph === 'purge' && finished.value && <NightResult />}
           {heard.length > 0 && ph === 'door' && (
             <section class="night-side__block night-side__rumors">
-              <h3>ЗА ДВЕРЬЮ</h3>
+              <h3>{inside ? 'В ДОМЕ' : 'ЗА ДВЕРЬЮ'}</h3>
               {heard.map((x, i) => <DoorSign key={i} text={x.text} hint={x.hint} sure={x.sure} />)}
             </section>
           )}
@@ -205,7 +197,7 @@ export function Night() {
       {diving.value && <Dive />}
       <div class={`hud${hot ? ' hud--hot' : ''}`}>
         <span class="hud__night">НОЧЬ {r.cs.night}/{r.cs.maxNights}</span>
-        <span class="hud__phase">{ph === 'purge' ? (finished.value ? 'ОН УШЁЛ' : 'ОН ВНУТРИ') : PHASE_LABEL[ph]}</span>
+        <span class="hud__phase">{ph === 'purge' ? (finished.value ? 'ОН УШЁЛ' : 'ОХОТА') : phaseName}</span>
         {timer}
         <span class="hud__secs">{ph === 'purge' ? '' : Math.ceil(timeLeft.value)}</span>
         <SoundToggle />
@@ -233,44 +225,31 @@ export function Night() {
   );
 }
 
-/** Why "search" can't be pressed right now — or what it costs. */
-function searchNote(at: number | null): string {
-  const n = night.value;
-  void searchTick.value;
-  if (!n) return '';
-  if (n.foundEvidence) return 'бумага уже найдена — больше здесь нечего искать';
-  if (searching.value) return 'не уходите, пока не закончите';
-  if (at === null) return 'станет доступно, когда подойдёте к укрытию';
-  if (n.searched.includes(at)) return 'здесь уже искали — подойдите к другому';
-  return 'пару секунд, а часы идут';
-}
+/** How you got out of the fire, said before the morning traces. */
+const FIRE_LINE: Record<string, string> = {
+  escaped: 'Дом горел — ты выбрался, пока огонь не отрезал путь. Часть следов сгорела. ',
+  outside: 'Дом горел — ты переждал снаружи, на карнизе. Часть следов сгорела. ',
+  saved: 'Огонь отрезал выход, но до тебя не дошёл: пожарные успели. Часть следов сгорела. ',
+};
 
 /**
- * Between the journal and the night: the next dive. The house is ready behind it, the clock waits.
- * Night one tells what a night is; later ones only what changes.
+ * Before the first night of a case: how a night goes. The house is ready behind it, the clock waits.
+ * Stage names stay true whether he comes in from outside or was in the house all along.
  */
 function Dive() {
   const r = run.value!;
-  const nn = r.cs.night;
-  const first = nn === 1;
-  const lamp = uvCharges.value;
   return (
     <div class="dive" role="dialog" aria-modal="true" aria-labelledby="dive-title">
       <div class="dive__card panel">
-        <span class="dive__kicker">ПОГРУЖЕНИЕ {nn} ИЗ {r.cs.maxNights}</span>
-        <h2 id="dive-title">{first ? 'ЧУЖАЯ ПАМЯТЬ' : 'СЛЕДУЮЩАЯ ПАМЯТЬ'}</h2>
-        <p>
-          {first
-            ? 'Дом жертвы за минуту до того, как он пришёл. Вы — в её памяти.'
-            : 'Другая жертва, другой дом. Тот же человек — он придёт и сюда. Всё, что вы узнали, осталось в журнале.'}
-        </p>
+        <span class="dive__kicker">ПОГРУЖЕНИЕ 1 ИЗ {r.cs.maxNights}</span>
+        <h2 id="dive-title">ЧУЖАЯ ПАМЯТЬ</h2>
+        <p>Дом жертвы в ночь убийства. Каждая ночь идёт в три стадии:</p>
         <ol class="dive__phases">
-          <li><b>Разведка.</b> Тихо. Осмотритесь{r.tutorial && nn === 1 ? '' : ', ищите бумаги жертвы'}.</li>
-          <li><b>Он у двери.</b> Слушайте — и выберите, где спрятаться.</li>
-          <li><b>Он внутри.</b> Не дышите и смотрите, что он делает.</li>
+          <li><b>Подготовка.</b> Время подготовиться к его приходу: осмотрите дом и укрытия — где они и какие они.</li>
+          <li><b>Тревога.</b> Убийца рядом. Изучите его возможные повадки, найдите подходящее укрытие и спрячьтесь.</li>
+          <li><b>Охота.</b> Он ищет. Внимательно наблюдайте за его повадками.</li>
         </ol>
-        {!(r.tutorial && nn === 1) && <p class="dim">С собой: УФ-лампа ×{lamp}{lamp ? '' : ' — купить можно в офисе'}.</p>}
-        <Button variant="go" onClick={startDive}>ПОГРУЗИТЬСЯ ▶</Button>
+        <Button variant="go" onClick={startDive}>НАЧАТЬ ▶</Button>
       </div>
     </div>
   );
@@ -316,11 +295,17 @@ function NightResult() {
   const seen = o.survived ? nightSeen.value.filter((x) => x.kind === 'trace') : nightSeen.value;
   const title = o.survived ? 'ОН УШЁЛ' : 'СВЯЗЬ ПРЕРВАНА';
   const lost = !o.survived && o.foundEvidence && o.clues === 0;
-  const detail = o.caughtInOpen
-    ? 'Ты не успел спрятаться — он увидел тебя первым. Ты ничего не разглядел.'
-    : o.survived
-      ? 'Осталось только то, что он оставил после себя:'
-      : `Он нашёл тебя ${o.killedAtOrder}-м по счёту. С собой ты унёс только одно:`;
+  const den = night.value?.lair ?? null;
+  const denName = den !== null ? night.value!.spots[den].template.name : '';
+  const detail = o.ambushed
+    ? `Ты открыл №${(den ?? 0) + 1} «${denName}» — а там был он. С собой ты унёс только одно:`
+    : o.caughtInOpen
+      ? 'Ты не успел спрятаться — он увидел тебя первым. Ты ничего не разглядел.'
+      : o.fire === 'burned'
+        ? 'Тебя он не нашёл. Но огонь добрался до тебя раньше, чем ты до выхода. С собой ты унёс только одно:'
+        : o.survived
+          ? `${FIRE_LINE[o.fire ?? ''] ?? ''}Осталось только то, что он оставил после себя:`
+          : `Он нашёл тебя ${o.killedAtOrder}-м по счёту. С собой ты унёс только одно:`;
 
   return (
     <div class={`night-result panel${o.survived ? '' : ' night-result--dead'}`}>

@@ -174,6 +174,8 @@ describe("he's inside: what you see him do (part 37)", () => {
     for (let i = 0; i < 200; i++) {
       const rng = new Rng(9100 + i);
       const killer = randomKiller(rng, FULL_POOL);
+      // The arsonist's fire can get you in a spot he never checked (fire.test.ts).
+      if (killer.pattern === 'arson') continue;
       const night = createNight(rng.fork('n'), killer, { night: 2 });
       const plan = planPurge(night.spots, killer, { clearCount: night.clearCount, house: night.house });
       const safe = night.spots.find((s) => !plan.targets.includes(s.index))!;

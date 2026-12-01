@@ -58,6 +58,8 @@ export interface Run {
   tutorial?: boolean;
   /** Tutorial tips already shown. */
   coachSeen?: string[];
+  /** He hides inside the victims' houses before they come home (Part 46). */
+  inside?: boolean;
 }
 
 /** What the run starts with besides the case: trust, panic, a returning killer. */
@@ -66,6 +68,8 @@ export interface RunContext {
   panic?: number;
   /** A returning killer: his traits, and the journal from last time. */
   fugitive?: { killer: Killer; revealed: LayerId[]; marks: Record<string, 'yes' | 'no'> };
+  /** He hides inside the houses (Part 46). */
+  inside?: boolean;
 }
 
 /** What the bureau lets you do with this many stars. */
@@ -88,7 +92,7 @@ export function createRun(info: CaseInfo, seed: string, pool: TraitPool = BASE_P
   const base = (cs: CaseState): Run => ({
     caseId: info.id, seed, cs, rumors: [], observations: [], deaths: 0, pool, pact,
     interrogated: [], searched: [], alert: Math.min(BALANCE.alert.flee - 1, panic * BALANCE.alert.perPanic),
-    extraChecks: 0, stars,
+    extraChecks: 0, stars, ...(ctx.inside ? { inside: true } : {}),
   });
   if (info.id === FINAL_CASE.id) {
     // The final case: his traits are the agent's own, and the agent is on the board.
@@ -115,7 +119,9 @@ export function createRun(info: CaseInfo, seed: string, pool: TraitPool = BASE_P
     return r;
   }
   // The training killer is fixed whole, so every run of the lesson is the same story.
-  const fixed = info.id === TRAINING_CASE.id ? TRAINING_KILLER : info.hint ? { [info.hint.layer]: info.hint.trait } : {};
+  const fixed = info.id === TRAINING_CASE.id
+    ? TRAINING_KILLER
+    : { ...(info.hint ? { [info.hint.layer]: info.hint.trait } : {}), ...(info.pattern ? { pattern: info.pattern } : {}) };
   const cs = generateCase(new Rng(seed).fork('case'), {
     fixed,
     revealed: info.hint ? [info.hint.layer] : [],

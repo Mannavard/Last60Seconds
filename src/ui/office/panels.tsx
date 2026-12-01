@@ -3,7 +3,7 @@ import {
   allMemories, canChooseDifficulty, dueFugitives, buyGadget, carryTrophy, gadgetPrice, markHeard, MAX_STARS, memoriesUnlocked, openSlot, switchSlot, toggleLoadout, togglePact,
 } from '../../core/progress';
 import { CABINET } from '../../data/cabinet';
-import { CASES, FINAL_CASE, TRAINING_CASE, copycatCase, dailyCase, dailyId, revengeCase, type CaseInfo } from '../../data/cases';
+import { CASES, FINAL_CASE, TEST_CASES, TRAINING_CASE, copycatCase, dailyCase, dailyId, revengeCase, type CaseInfo } from '../../data/cases';
 import { BALANCE } from '../../data/balance';
 import { DIFFICULTIES, DIFFICULTY_ORDER } from '../../data/difficulty';
 import { authority } from '../../core/run';
@@ -34,6 +34,8 @@ export function CasesPanel() {
   if (storyDone && allMemories(p)) extra.push({ info: FINAL_CASE, label: p.endingSeen ? 'ЗЕРКАЛО · закрыто' : 'ПОСЛЕДНЕЕ ДЕЛО' });
   if (storyDone) extra.push({ info: copycatCase(p.copycats + 1), label: `ПОДРАЖАТЕЛЬ · пакт: ${p.pact.length}` });
   if (p.solvedCases.length > 0) extra.push({ info: dailyCase(today), label: best ? `ДЕЛО ДНЯ · лучший итог: ${best} ноч.` : 'ДЕЛО ДНЯ · общее для всех' });
+  // Dev builds: one case per new mechanic, to try it on its own. Never counts towards the story.
+  if (import.meta.env.DEV) for (const c of TEST_CASES) extra.push({ info: c, label: 'ТЕСТ · новая механика' });
 
   return (
     <div class="hub-panel__body">
