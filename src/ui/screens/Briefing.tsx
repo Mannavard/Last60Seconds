@@ -6,6 +6,8 @@ import { caseById, caseLabel, DAILY_MIN, isRevengeCase, REVENGE_BASE, revengeCas
 import { authority } from '../../core/run';
 import { LAYER_NAMES, TRAITS, type TraitDef } from '../../data/traits';
 import { startRun } from '../../state/run';
+import { clearNight } from '../../state/night';
+import { resetPurge } from '../../state/purgePlayer';
 import { GADGETS } from '../../data/office';
 import { TROPHIES } from '../../data/meta';
 import { progress } from '../../state/progress';
@@ -30,6 +32,9 @@ export function Briefing() {
     reset('office');
   };
   const enter = () => {
+    // A fresh attempt starts from a clean night: nothing of the last house, purge or morning stays.
+    clearNight();
+    resetPurge();
     startRun(info.id);
     go('night');
   };

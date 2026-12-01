@@ -13,6 +13,8 @@ import { progress, updateProgress } from '../../state/progress';
 import { takePerk } from '../../core/progress';
 import { PERKS } from '../../data/office';
 import { endRun, run } from '../../state/run';
+import { clearNight } from '../../state/night';
+import { resetPurge } from '../../state/purgePlayer';
 import { Button } from '../components/Button';
 import { Screen } from '../components/Screen';
 import { reset, route } from '../router';
@@ -40,6 +42,8 @@ export function Verdict() {
   const starLine = '★'.repeat(stars) + '☆'.repeat(MAX_STARS - stars);
   const toCases = () => {
     endRun();
+    clearNight();
+    resetPurge();
     // A service that just ended: the next one starts when you walk back into the office.
     updateProgress(beginService);
     reset('office');
