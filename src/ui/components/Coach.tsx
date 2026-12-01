@@ -153,14 +153,14 @@ export function Coach() {
         {step.choice === 'welcome' ? (
           <div class="coach__actions">
             <button type="button" class="coach__skip" onClick={() => answerWelcome(false)}>Пропустить</button>
-            <button type="button" class="btn btn--small btn--danger" onClick={() => answerWelcome(true)}>ПРОЙТИ ОБУЧЕНИЕ ▶</button>
+            <button type="button" class="btn btn--small" onClick={() => answerWelcome(true)}>ПРОЙТИ ОБУЧЕНИЕ ▶</button>
           </div>
         ) : step.choice === 'trial' ? (
           <div class="coach__actions">
             <button type="button" class="coach__skip" onClick={coachDone}>Позже</button>
             <button
               type="button"
-              class="btn btn--small btn--danger"
+              class="btn btn--small"
               onClick={() => {
                 coachDone();
                 go('briefing', { caseId: TRAINING_CASE.id });
