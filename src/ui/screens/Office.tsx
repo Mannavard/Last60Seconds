@@ -1,165 +1,276 @@
-import { buyGadget, gadgetPrice, MAX_STARS, openSlot, switchSlot, toggleLoadout } from '../../core/progress';
-import { CABINET } from '../../data/cabinet';
-import { nextLine, PEOPLE } from '../../data/people';
-import { carryTrophy, markHeard } from '../../core/progress';
-import { GOALS, TROPHIES } from '../../data/meta';
-import { useEffect, useState } from 'preact/hooks';
-import { GADGETS, LOADOUT_SIZE, PERKS, type GadgetId } from '../../data/office';
-import { progress, updateProgress } from '../../state/progress';
-import { Button } from '../components/Button';
-import { MusicToggle } from '../components/MusicToggle';
-import { Screen } from '../components/Screen';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import officeArt from '../../assets/office.webp';
+import officeArtSmall from '../../assets/office-sm.webp';
+import { MAX_STARS } from '../../core/progress';
+import { HOTSPOTS, type HubAction, type HubPanel } from '../../data/hub';
+import { PEOPLE, type Person } from '../../data/people';
+import { progress } from '../../state/progress';
+import { CabinetPanel, CasesPanel, GearPanel, GoalsPanel, hasNews, PeoplePanel, SettingsPanel, TalkPanel } from '../office/panels';
+import { go, reset, route } from '../router';
 
-/** Between cases: spend the budget on gadgets, pick what to take, see your perks. */
-export function Office() {
-  const p = progress.value;
-  // What everyone says this visit is fixed when you walk in; new lines count as heard.
-  const [talk] = useState(() => PEOPLE.map((person) => ({ person, ...nextLine(person, progress.value) })));
+/**
+ * The office of Department 60 — the game's main screen between cases.
+ * Two different interfaces, not one stretched layout:
+ *  - desktop: the office fills the screen, objects light up under the mouse with a label and
+ *    a hotkey, panels slide in from the right while the office stays in view;
+ *  - phone: a strip of the office to swipe through on top, an app-style tab bar at the bottom,
+ *    sections open as full pages in between.
+ * The main menu is a dead end: you only get there through the exit door.
+ */
+const TITLES: Record<string, string> = {
+  cases: 'ДЕЛА',
+  gear: 'СНАРЯЖЕНИЕ',
+  cabinet: 'КАБИНЕТ ПАМЯТИ',
+  goals: 'ДЕЛО ВСЕЙ ЖИЗНИ',
+  settings: 'РАДИО · НАСТРОЙКИ',
+  people: 'ЛЮДИ ОТДЕЛА',
+};
+
+function useDesktop(): boolean {
+  const query = '(min-width: 1024px) and (min-height: 560px)';
+  const [desk, setDesk] = useState(() => window.matchMedia(query).matches);
   useEffect(() => {
-    updateProgress((x) => talk.forEach(({ person, line }) => line && markHeard(x, person.id, line.id)));
+    const m = window.matchMedia(query);
+    const on = () => setDesk(m.matches);
+    m.addEventListener('change', on);
+    return () => m.removeEventListener('change', on);
   }, []);
-  const stats = (
-    <span class="case-stats">
-      <span class="stars">{'★'.repeat(p.stars)}{'☆'.repeat(MAX_STARS - p.stars)}</span> ${p.budget}
+  return desk;
+}
+
+function Status() {
+  const p = progress.value;
+  return (
+    <span class="hub-status__stats">
+      <span class="stars-inline" title="Репутация">{'★'.repeat(p.stars)}{'☆'.repeat(MAX_STARS - p.stars)}</span>
+      <span title="Бюджет">${p.budget}</span>
+      <span title="Осколки памяти" class="hub-status__shards">◆ {p.shards}</span>
     </span>
   );
+}
+
+function PanelContent({ panel, onTalk }: { panel: HubPanel; onTalk: (id: Person['id']) => void }) {
+  if (panel.startsWith('talk:')) {
+    const id = panel.slice(5) as Person['id'];
+    return <TalkPanel key={id} id={id} />;
+  }
+  switch (panel) {
+    case 'cases': return <CasesPanel />;
+    case 'gear': return <GearPanel />;
+    case 'cabinet': return <CabinetPanel />;
+    case 'goals': return <GoalsPanel />;
+    case 'settings': return <SettingsPanel />;
+    default: return <PeoplePanel onTalk={onTalk} />;
+  }
+}
+
+const titleOf = (panel: HubPanel) =>
+  panel.startsWith('talk:') ? PEOPLE.find((x) => `talk:${x.id}` === panel)!.name.toUpperCase() : TITLES[panel];
+
+export function Office() {
+  const desk = useDesktop();
+  const initial = (route.value.params?.panel as HubPanel | undefined) ?? null;
+  return desk ? <DeskOffice initial={initial} /> : <PhoneOffice initial={initial} />;
+}
+
+/* ---------- Desktop ---------- */
+
+function DeskOffice({ initial }: { initial: HubPanel | null }) {
+  const [panel, setPanel] = useState<HubPanel | null>(initial);
+  const [hover, setHover] = useState<string | null>(null);
+
+  const act = (a: HubAction) => {
+    (document.activeElement as HTMLElement | null)?.blur();
+    if (a === 'exit') reset('menu');
+    else if (a === 'encyclopedia') go('encyclopedia');
+    else setPanel((cur) => (cur === a ? null : a));
+  };
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setPanel(null);
+        return;
+      }
+      if (e.ctrlKey || e.metaKey || e.altKey || (e.target as HTMLElement)?.tagName === 'INPUT') return;
+      const spot = HOTSPOTS.find((h) => h.key && e.code === `Digit${h.key}`);
+      if (spot) act(spot.action);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  const current = HOTSPOTS.find((h) => h.id === hover);
+
   return (
-    <Screen title="ОФИС" canGoBack headerRight={stats}>
-      <section class="panel office__section">
-        <h3>ОТДЕЛ 60</h3>
-        <div class="people">
-          {talk.map(({ person, line, text }) => (
-            <div key={person.id} class={`person${line ? ' person--new' : ''}`}>
-              <span class="person__name">{person.name} <span class="dim">· {person.role}</span>{line && <span class="person__new">новое</span>}</span>
-              <span class="person__text">«{text}»</span>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      <section class="panel office__section">
-        <h3>СНАРЯЖЕНИЕ · с собой {p.loadout.length} из {LOADOUT_SIZE}</h3>
-        <p class="dim">Купленное остаётся навсегда. В дело берёшь не больше {LOADOUT_SIZE}.</p>
-        <div class="office__grid">
-          {(Object.keys(GADGETS) as GadgetId[]).map((id) => {
-            const g = GADGETS[id];
-            const owned = p.gadgets.includes(id);
-            const taken = p.loadout.includes(id);
+    <div class={`hub hub--desk${panel ? ' hub--open' : ''}`}>
+      <div class="hub-stage">
+        <div class="hub-art">
+          <img src={officeArt} alt="" draggable={false} />
+          {HOTSPOTS.map((h) => {
+            const person = h.action.startsWith('talk:') ? (h.action.slice(5) as Person['id']) : null;
+            const news = person ? hasNews(person) : false;
+            const [x, y, w, hgt] = h.rect;
             return (
-              <div key={id} class={`office__card${taken ? ' office__card--on' : ''}`}>
-                <b>{g.name}</b>
-                <span class="dim">{g.desc}</span>
-                {owned ? (
-                  <Button small selected={taken} disabled={!taken && p.loadout.length >= LOADOUT_SIZE} onClick={() => updateProgress((x) => toggleLoadout(x, id))}>
-                    {taken ? 'БЕРУ ✓' : 'ВЗЯТЬ'}
-                  </Button>
-                ) : (
-                  <Button small disabled={p.budget < gadgetPrice(p, id)} onClick={() => updateProgress((x) => void buyGadget(x, id))}>
-                    КУПИТЬ ${gadgetPrice(p, id)}
-                  </Button>
-                )}
-              </div>
+              <button
+                key={h.id}
+                type="button"
+                class={`hotspot${panel === h.action ? ' hotspot--on' : ''}${news ? ' hotspot--news' : ''}`}
+                style={{ left: `${x}%`, top: `${y}%`, width: `${w}%`, height: `${hgt}%` }}
+                onMouseEnter={() => setHover(h.id)}
+                onMouseLeave={() => setHover(null)}
+                onFocus={() => setHover(h.id)}
+                onBlur={() => setHover(null)}
+                onClick={() => act(h.action)}
+                aria-label={`${h.label} — ${h.hint}`}
+              >
+                {news && <span class="hotspot__news">!</span>}
+                <span class="hotspot__tag">
+                  <b>{h.label}</b>
+                  <span>{h.hint}{h.key ? ` · [${h.key}]` : ''}</span>
+                </span>
+              </button>
             );
           })}
         </div>
-      </section>
+      </div>
 
-      <section class="panel office__section">
-        <h3>КАБИНЕТ ПАМЯТИ · осколков: {p.shards}</h3>
-        <p class="dim">Осколки остаются, даже когда всё идёт не так. Открытую ячейку можно переключать бесплатно.</p>
-        <div class="cabinet">
-          {CABINET.map((slot, i) => {
-            const chosen = p.cabinet[i];
-            if (chosen === undefined) {
-              return (
-                <div key={i} class="cabinet__slot cabinet__slot--locked">
-                  <span class="dim">{slot.options[0].name} / {slot.options[1].name}</span>
-                  <Button small disabled={p.shards < slot.cost} onClick={() => updateProgress((x) => void openSlot(x, i))}>
-                    ОТКРЫТЬ · {slot.cost} осколк.
-                  </Button>
-                </div>
-              );
-            }
+      <header class="hub-status">
+        <span class="hub-status__title">ОТДЕЛ 60</span>
+        <Status />
+        <span class="hub-status__hint">
+          {current ? `${current.label} — ${current.hint}` : 'Наведи на предмет или человека. Клавиши 1–9, 0 · Esc — закрыть'}
+        </span>
+      </header>
+
+      {panel && (
+        <aside class="hub-drawer" aria-label={titleOf(panel)}>
+          <header class="hub-drawer__head">
+            <h2>{titleOf(panel)}</h2>
+            <button type="button" class="hub-drawer__close" onClick={() => setPanel(null)} aria-label="Закрыть">ESC ✕</button>
+          </header>
+          <div class="hub-drawer__scroll">
+            <PanelContent panel={panel} onTalk={(id) => setPanel(`talk:${id}`)} />
+          </div>
+        </aside>
+      )}
+    </div>
+  );
+}
+
+/* ---------- Phone ---------- */
+
+type Tab = 'cases' | 'people' | 'gear' | 'cabinet' | 'more';
+const TABS: { id: Tab; label: string; icon: string }[] = [
+  { id: 'cases', label: 'Дела', icon: '▤' },
+  { id: 'people', label: 'Люди', icon: '☻' },
+  { id: 'gear', label: 'Снаряж.', icon: '⚒' },
+  { id: 'cabinet', label: 'Память', icon: '◆' },
+  { id: 'more', label: 'Ещё', icon: '≡' },
+];
+
+function tabOf(panel: HubPanel | null): { tab: Tab; talk: Person['id'] | null } {
+  if (!panel) return { tab: 'cases', talk: null };
+  if (panel.startsWith('talk:')) return { tab: 'people', talk: panel.slice(5) as Person['id'] };
+  if (panel === 'goals' || panel === 'settings') return { tab: 'more', talk: null };
+  return { tab: panel as Tab, talk: null };
+}
+
+function PhoneOffice({ initial }: { initial: HubPanel | null }) {
+  const start = tabOf(initial);
+  const [tab, setTab] = useState<Tab>(start.tab);
+  const [talk, setTalk] = useState<Person['id'] | null>(start.talk);
+  const strip = useRef<HTMLDivElement>(null);
+
+  // Start the swipeable strip on the desk.
+  useEffect(() => {
+    const el = strip.current;
+    if (el) el.scrollLeft = el.scrollWidth * 0.2;
+  }, []);
+
+  const act = (a: HubAction) => {
+    if (a === 'exit') reset('menu');
+    else if (a === 'encyclopedia') go('encyclopedia');
+    else {
+      const t = tabOf(a);
+      setTab(t.tab);
+      setTalk(t.talk);
+    }
+  };
+  const news = PEOPLE.filter((x) => hasNews(x.id)).length;
+
+  return (
+    <div class="hub hub--phone">
+      <div class="hub-strip" ref={strip}>
+        <div class="hub-art">
+          <img src={officeArtSmall} alt="" draggable={false} />
+          {HOTSPOTS.map((h) => {
+            const person = h.action.startsWith('talk:') ? (h.action.slice(5) as Person['id']) : null;
+            const [x, y, w, hgt] = h.rect;
             return (
-              <div key={i} class="cabinet__slot">
-                {slot.options.map((t, k) => (
-                  <button
-                    key={t.id}
-                    type="button"
-                    class={`cabinet__opt${chosen === k ? ' cabinet__opt--on' : ''}`}
-                    onClick={() => chosen !== k && updateProgress((x) => switchSlot(x, i))}
-                  >
-                    <b>{t.name}</b>
-                    <span>{t.desc}</span>
-                  </button>
-                ))}
-              </div>
+              <button
+                key={h.id}
+                type="button"
+                class={`hotspot${person && hasNews(person) ? ' hotspot--news' : ''}`}
+                style={{ left: `${x}%`, top: `${y}%`, width: `${w}%`, height: `${hgt}%` }}
+                onClick={() => act(h.action)}
+                aria-label={`${h.label} — ${h.hint}`}
+              >
+                {person && hasNews(person) && <span class="hotspot__news">!</span>}
+              </button>
             );
           })}
         </div>
-      </section>
+      </div>
 
-      <section class="panel office__section">
-        <h3>ТРОФЕИ · {p.trophies.length} из {TROPHIES.length}</h3>
-        <p class="dim">С каждого пойманного — его оружие или вещь, выдающая привычку. В дело берёшь один.</p>
-        <div class="office__grid">
-          {TROPHIES.map((t) => {
-            const owned = p.trophies.includes(t.id);
-            const on = p.trophy === t.id;
-            return (
-              <div key={t.id} class={`office__card${on ? ' office__card--on' : ''}${owned ? '' : ' office__card--locked'}`}>
-                <b>{owned ? t.name : '???'}</b>
-                <span class="dim">{owned ? t.desc : 'Поймай убийцу с этой чертой.'}</span>
-                {owned && (
-                  <Button small selected={on} onClick={() => updateProgress((x) => carryTrophy(x, t.id))}>{on ? 'БЕРУ ✓' : 'ВЗЯТЬ'}</Button>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      </section>
+      <div class="hub-phone__bar">
+        <span class="hub-status__title">ОТДЕЛ 60</span>
+        <Status />
+      </div>
 
-      <section class="panel office__section">
-        <h3>ДЕЛО ВСЕЙ ЖИЗНИ · {p.goals.length} из {GOALS.length}</h3>
-        <ul class="goals">
-          {GOALS.map((g) => (
-            <li key={g.id} class={p.goals.includes(g.id) ? 'goal--done' : ''}>
-              <span class="goal__box">{p.goals.includes(g.id) ? '✓' : ''}</span>
-              {g.text} <span class="dim">· {g.shards} оск.</span>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <section class="panel office__section">
-        <h3>ВСПЫШКИ ИНТУИЦИИ</h3>
-        {p.perks.length ? (
-          <ul class="office__perks">
-            {p.perks.map((id) => (
-              <li key={id}><b>{PERKS[id].name}</b> <span class="dim">— {PERKS[id].desc}</span></li>
-            ))}
-          </ul>
+      <main class="hub-phone__page">
+        {tab === 'cases' && <CasesPanel />}
+        {tab === 'people' && (talk ? (
+          <>
+            <button type="button" class="hub-phone__back" onClick={() => setTalk(null)}>◀ Все люди</button>
+            <TalkPanel key={talk} id={talk} />
+          </>
         ) : (
-          <p class="dim">Пока нет. Раскрой дело — и выбери одну из трёх.</p>
+          <PeoplePanel onTalk={setTalk} />
+        ))}
+        {tab === 'gear' && <GearPanel />}
+        {tab === 'cabinet' && <CabinetPanel />}
+        {tab === 'more' && (
+          <>
+            <div class="hub-panel__body">
+              <button type="button" class="hub-more__item" onClick={() => go('encyclopedia')}>▦ Энциклопедия <span class="dim">как играть, укрытия, убийцы, память</span></button>
+            </div>
+            <h2 class="hub-phone__h">ДЕЛО ВСЕЙ ЖИЗНИ</h2>
+            <GoalsPanel />
+            <h2 class="hub-phone__h">НАСТРОЙКИ</h2>
+            <SettingsPanel />
+          </>
         )}
-      </section>
+      </main>
 
-      <section class="panel office__section">
-        <h3>НАСТРОЙКИ</h3>
-        <div class="threat__opts"><MusicToggle /></div>
-        <h3>ЭКСПЕРИМЕНТ: ОБЗОР ИЗ УКРЫТИЯ</h3>
-        <p class="dim">
-          Из укрытия видно только свою комнату (из открытого — ещё соседние). Остальное — темнота и звук. Наблюдения — только о том, что видел.
-        </p>
-        <Button small selected={p.limitedView} onClick={() => updateProgress((x) => (x.limitedView = !x.limitedView))}>
-          {p.limitedView ? 'ВКЛЮЧЁН ✓' : 'ВЫКЛЮЧЕН'}
-        </Button>
-      </section>
-
-      <section class="panel office__section">
-        <h3>РЕПУТАЦИЯ</h3>
-        <p class="dim">Ошибся с арестом или упустил убийцу — минус звезда. Раскрыл дело и ни разу не погиб в трансе — звезда возвращается.</p>
-      </section>
-    </Screen>
+      <nav class="hub-tabs" aria-label="Разделы офиса">
+        {TABS.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            class={`hub-tab${tab === t.id ? ' hub-tab--on' : ''}`}
+            aria-current={tab === t.id}
+            onClick={() => {
+              setTab(t.id);
+              if (t.id !== 'people') setTalk(null);
+            }}
+          >
+            <span class="hub-tab__icon">{t.icon}</span>
+            {t.label}
+            {t.id === 'people' && news > 0 && <span class="hub-tab__badge">{news}</span>}
+          </button>
+        ))}
+      </nav>
+    </div>
   );
 }

@@ -19,7 +19,7 @@ export function Intro() {
     updateProgress((p) => {
       p.introSeen = true;
     });
-    reset('caseSelect');
+    reset('office');
   };
 
   const advance = () => {
@@ -77,7 +77,7 @@ export function Intro() {
       <div class="intro__hint">
         {typed && last ? (
           <span onClick={(e) => e.stopPropagation()}>
-            <Button variant="danger" onClick={finish}>К ДЕЛАМ ▶</Button>
+            <Button variant="danger" onClick={finish}>В ОФИС ▶</Button>
           </span>
         ) : (
           <span class="tap">{typed ? 'ТАПНИ, ЧТОБЫ ПРОДОЛЖИТЬ' : ''}</span>

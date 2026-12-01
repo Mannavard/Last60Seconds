@@ -30,7 +30,7 @@ export function Dossier() {
   const [alibiShown, setAlibiShown] = useState<{ name: string; alibi: Alibi } | null>(null);
 
   if (!r) {
-    queueMicrotask(() => reset('caseSelect'));
+    queueMicrotask(() => reset('office'));
     return null;
   }
   // Opened mid-night: read-only peek, return to the map.

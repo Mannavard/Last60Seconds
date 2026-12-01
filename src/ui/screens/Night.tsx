@@ -48,7 +48,7 @@ export function Night() {
   }, []);
 
   if (!r) {
-    queueMicrotask(() => reset('caseSelect'));
+    queueMicrotask(() => reset('office'));
     return null;
   }
   const n = night.value;

@@ -1,0 +1,300 @@
+import { useEffect, useState } from 'preact/hooks';
+import {
+  allMemories, buyGadget, carryTrophy, gadgetPrice, markHeard, MAX_STARS, memoriesUnlocked, openSlot, switchSlot, toggleLoadout, togglePact,
+} from '../../core/progress';
+import { CABINET } from '../../data/cabinet';
+import { CASES, FINAL_CASE, copycatCase, dailyCase, dailyId, type CaseInfo } from '../../data/cases';
+import { PORTRAITS } from '../../data/hub';
+import { MEMORIES } from '../../data/memories';
+import { GOALS, PACT, PACT_REWARD, TROPHIES, type PactId } from '../../data/meta';
+import { GADGETS, LOADOUT_SIZE, PERKS, type GadgetId } from '../../data/office';
+import { nextLine, PEOPLE, type Person } from '../../data/people';
+import { progress, updateProgress } from '../../state/progress';
+import officeArt from '../../assets/office.webp';
+import { Button } from '../components/Button';
+import { CasePhoto } from '../components/CasePhoto';
+import { MusicToggle } from '../components/MusicToggle';
+import { SoundToggle } from '../components/SoundToggle';
+import { go, reset } from '../router';
+
+/* ---------- Cases ---------- */
+
+export function CasesPanel() {
+  const p = progress.value;
+  const storyDone = CASES.every((c) => p.solvedCases.includes(c.id));
+  const today = dailyId();
+  const best = p.daily[today];
+  const extra: { info: CaseInfo; label: string }[] = [];
+  if (storyDone && allMemories(p)) extra.push({ info: FINAL_CASE, label: p.endingSeen ? 'ЗЕРКАЛО · закрыто' : 'ПОСЛЕДНЕЕ ДЕЛО' });
+  if (storyDone) extra.push({ info: copycatCase(p.copycats + 1), label: `ПОДРАЖАТЕЛЬ · пакт: ${p.pact.length}` });
+  if (p.solvedCases.length > 0) extra.push({ info: dailyCase(today), label: best ? `ДЕЛО ДНЯ · лучший итог: ${best} ноч.` : 'ДЕЛО ДНЯ · общее для всех' });
+
+  return (
+    <div class="hub-panel__body">
+      <p class="dim">Раскрой дело, чтобы открыть следующее.</p>
+      {storyDone && (
+        <div class="threat">
+          <h3>ПАКТ УГРОЗЫ · награда ×{(1 + PACT_REWARD * p.pact.length).toFixed(1)}</h3>
+          <div class="threat__opts">
+            {(Object.keys(PACT) as PactId[]).map((id) => (
+              <Button key={id} small selected={p.pact.includes(id)} onClick={() => updateProgress((x) => togglePact(x, id))}>
+                {p.pact.includes(id) ? '✓ ' : ''}{PACT[id].name}
+              </Button>
+            ))}
+          </div>
+          <p class="dim">{p.pact.length ? p.pact.map((id) => PACT[id].desc).join(' ') : 'Условия для подражателей: каждое делает его опаснее и дороже.'}</p>
+        </div>
+      )}
+      <div class="hub-cases">
+        {extra.map(({ info, label }) => (
+          <button type="button" key={info.id} class="case-card case-card--extra" onClick={() => go('briefing', { caseId: info.id })}>
+            <CasePhoto info={info} />
+            <span class="case-card__info">
+              <span class="case-card__num">{label}</span>
+              <span class="case-card__title">{info.title}</span>
+              <span class="case-card__teaser">{info.teaser}</span>
+            </span>
+          </button>
+        ))}
+        {CASES.map((c) => {
+          const open = c.id <= p.unlockedCase;
+          const solved = p.solvedCases.includes(c.id);
+          return (
+            <button
+              type="button"
+              key={c.id}
+              class={`case-card${solved ? ' case-card--solved' : ''}`}
+              disabled={!open}
+              onClick={() => go('briefing', { caseId: c.id })}
+            >
+              <CasePhoto info={c} locked={!open} />
+              <span class="case-card__info">
+                <span class="case-card__num">ДЕЛО №{c.id} · {solved ? 'РАСКРЫТО' : open ? 'ОТКРЫТО' : 'ЗАКРЫТО'}</span>
+                <span class="case-card__title">{open ? c.title : '???'}</span>
+                <span class="case-card__teaser">{open ? c.teaser : 'Подробности засекречены.'}</span>
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/* ---------- Gear: gadgets, trophies, perks ---------- */
+
+export function GearPanel() {
+  const p = progress.value;
+  return (
+    <div class="hub-panel__body">
+      <h3>ГАДЖЕТЫ · с собой {p.loadout.length} из {LOADOUT_SIZE}</h3>
+      <p class="dim">Купленное остаётся навсегда.</p>
+      <div class="office__grid">
+        {(Object.keys(GADGETS) as GadgetId[]).map((id) => {
+          const g = GADGETS[id];
+          const owned = p.gadgets.includes(id);
+          const taken = p.loadout.includes(id);
+          return (
+            <div key={id} class={`office__card${taken ? ' office__card--on' : ''}`}>
+              <b>{g.name}</b>
+              <span class="dim">{g.desc}</span>
+              {owned ? (
+                <Button small selected={taken} disabled={!taken && p.loadout.length >= LOADOUT_SIZE} onClick={() => updateProgress((x) => toggleLoadout(x, id))}>
+                  {taken ? 'БЕРУ ✓' : 'ВЗЯТЬ'}
+                </Button>
+              ) : (
+                <Button small disabled={p.budget < gadgetPrice(p, id)} onClick={() => updateProgress((x) => void buyGadget(x, id))}>
+                  КУПИТЬ ${gadgetPrice(p, id)}
+                </Button>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      <h3>ТРОФЕИ · {p.trophies.length} из {TROPHIES.length}</h3>
+      <p class="dim">С каждого пойманного — вещь. В дело берёшь одну.</p>
+      <div class="office__grid">
+        {TROPHIES.map((t) => {
+          const owned = p.trophies.includes(t.id);
+          const on = p.trophy === t.id;
+          return (
+            <div key={t.id} class={`office__card${on ? ' office__card--on' : ''}${owned ? '' : ' office__card--locked'}`}>
+              <b>{owned ? t.name : '???'}</b>
+              <span class="dim">{owned ? t.desc : 'Поймай убийцу с этой чертой.'}</span>
+              {owned && <Button small selected={on} onClick={() => updateProgress((x) => carryTrophy(x, t.id))}>{on ? 'БЕРУ ✓' : 'ВЗЯТЬ'}</Button>}
+            </div>
+          );
+        })}
+      </div>
+
+      <h3>ВСПЫШКИ ИНТУИЦИИ</h3>
+      {p.perks.length ? (
+        <ul class="office__perks">
+          {p.perks.map((id) => <li key={id}><b>{PERKS[id].name}</b> <span class="dim">— {PERKS[id].desc}</span></li>)}
+        </ul>
+      ) : (
+        <p class="dim">Пока нет. Раскрой дело — и выбери одну из трёх.</p>
+      )}
+    </div>
+  );
+}
+
+/* ---------- Memory cabinet ---------- */
+
+export function CabinetPanel() {
+  const p = progress.value;
+  return (
+    <div class="hub-panel__body">
+      <p class="dim">
+        Осколков: <b>{p.shards}</b> · вспомнено {memoriesUnlocked(p)} из {MEMORIES.length}. Осколки остаются, даже когда всё идёт не так. Открытую ячейку можно переключать бесплатно.
+      </p>
+      <div class="cabinet">
+        {CABINET.map((slot, i) => {
+          const chosen = p.cabinet[i];
+          if (chosen === undefined) {
+            return (
+              <div key={i} class="cabinet__slot cabinet__slot--locked">
+                <span class="dim">{slot.options[0].name} / {slot.options[1].name}</span>
+                <Button small disabled={p.shards < slot.cost} onClick={() => updateProgress((x) => void openSlot(x, i))}>
+                  ОТКРЫТЬ · {slot.cost}
+                </Button>
+              </div>
+            );
+          }
+          return (
+            <div key={i} class="cabinet__slot">
+              {slot.options.map((t, k) => (
+                <button key={t.id} type="button" class={`cabinet__opt${chosen === k ? ' cabinet__opt--on' : ''}`} onClick={() => chosen !== k && updateProgress((x) => switchSlot(x, i))}>
+                  <b>{t.name}</b>
+                  <span>{t.desc}</span>
+                </button>
+              ))}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/* ---------- Goals ---------- */
+
+export function GoalsPanel() {
+  const p = progress.value;
+  return (
+    <div class="hub-panel__body">
+      <p class="dim">Выполнено {p.goals.length} из {GOALS.length}. Каждая цель платит осколками памяти.</p>
+      <ul class="goals">
+        {GOALS.map((g) => (
+          <li key={g.id} class={p.goals.includes(g.id) ? 'goal--done' : ''}>
+            <span class="goal__box">{p.goals.includes(g.id) ? '✓' : ''}</span>
+            {g.text} <span class="dim">· {g.shards} оск.</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/* ---------- Settings (the radio) ---------- */
+
+export function SettingsPanel() {
+  const p = progress.value;
+  return (
+    <div class="hub-panel__body">
+      <h3>ЗВУК</h3>
+      <div class="threat__opts"><SoundToggle /> <MusicToggle /></div>
+      <h3>ЭКСПЕРИМЕНТ: ОБЗОР ИЗ УКРЫТИЯ</h3>
+      <p class="dim">Из укрытия видно только свою комнату (из открытого — ещё соседние). Остальное — темнота и звук.</p>
+      <Button small selected={p.limitedView} onClick={() => updateProgress((x) => (x.limitedView = !x.limitedView))}>
+        {p.limitedView ? 'ВКЛЮЧЁН ✓' : 'ВЫКЛЮЧЕН'}
+      </Button>
+      <h3>РЕПУТАЦИЯ</h3>
+      <p class="dim">
+        <span class="stars-inline">{'★'.repeat(p.stars)}{'☆'.repeat(MAX_STARS - p.stars)}</span> Ошибся с арестом или упустил убийцу — минус звезда. Раскрыл дело и ни разу не погиб в трансе — звезда возвращается.
+      </p>
+      <h3>ВЫХОД</h3>
+      <Button variant="ghost" onClick={() => reset('menu')}>ВЫЙТИ В ГЛАВНОЕ МЕНЮ</Button>
+    </div>
+  );
+}
+
+/* ---------- People ---------- */
+
+/** Portrait: a crop of the office art around the person. */
+export function Portrait({ id, size = 112 }: { id: Person['id']; size?: number }) {
+  const at = PORTRAITS[id];
+  // Put the face in the middle: background-position p% aligns the image's p% with the box's p%.
+  const ratio = 2752 / 1536;
+  const imgW = at.zoom; // in box widths
+  const imgH = at.zoom / ratio; // in box heights
+  const pos = (f: number, span: number) => (span <= 1 ? 50 : Math.max(0, Math.min(100, ((f / 100) * span - 0.5) / (span - 1) * 100)));
+  return (
+    <span
+      class="portrait"
+      style={{
+        width: `${size}px`,
+        height: `${size}px`,
+        backgroundImage: `url(${officeArt})`,
+        backgroundSize: `${at.zoom * 100}% auto`,
+        backgroundPosition: `${pos(at.x, imgW)}% ${pos(at.y, imgH)}%`,
+      }}
+      aria-hidden="true"
+    />
+  );
+}
+
+export function hasNews(id: Person['id']): boolean {
+  const person = PEOPLE.find((x) => x.id === id)!;
+  return Boolean(nextLine(person, progress.value).line);
+}
+
+export function PeoplePanel({ onTalk }: { onTalk: (id: Person['id']) => void }) {
+  return (
+    <div class="hub-panel__body">
+      <div class="hub-people">
+        {PEOPLE.map((person) => (
+          <button key={person.id} type="button" class="hub-person" onClick={() => onTalk(person.id)}>
+            <Portrait id={person.id} size={64} />
+            <span>
+              <b>{person.name}</b>
+              <span class="dim"> · {person.role}</span>
+              {hasNews(person.id) && <span class="person__new">новое</span>}
+            </span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** A conversation: what they say now (a new line if there is one), and what they said before. */
+export function TalkPanel({ id }: { id: Person['id'] }) {
+  const person = PEOPLE.find((x) => x.id === id)!;
+  // What they say is fixed when you walk up; then it counts as heard. (Mount with key={id}.)
+  const [{ line, text }] = useState(() => nextLine(person, progress.value));
+  useEffect(() => {
+    if (line) updateProgress((x) => markHeard(x, person.id, line.id));
+  }, []);
+  const heard = (progress.value.heard[id] ?? []).filter((lid) => lid !== line?.id);
+  const earlier = person.lines.filter((l) => heard.includes(l.id)).reverse();
+  return (
+    <div class="hub-panel__body talk">
+      <div class="talk__head">
+        <Portrait id={id} />
+        <div>
+          <b class="talk__name">{person.name}</b>
+          <span class="dim">{person.role}</span>
+        </div>
+      </div>
+      <p class={`talk__line${line ? ' talk__line--new' : ''}`}>«{text}»</p>
+      {earlier.length > 0 && (
+        <details class="talk__earlier">
+          <summary>Раньше говорил{person.id === 'doctor' || person.id === 'forensic' ? 'а' : ''} ({earlier.length})</summary>
+          {earlier.map((l) => <p key={l.id} class="dim">«{l.text}»</p>)}
+        </details>
+      )}
+    </div>
+  );
+}

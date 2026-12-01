@@ -8,7 +8,7 @@ import { Button } from '../components/Button';
 import { SoundToggle } from '../components/SoundToggle';
 import { MusicToggle } from '../components/MusicToggle';
 import { Rain } from '../components/Rain';
-import { go } from '../router';
+import { go, reset } from '../router';
 
 export function MainMenu() {
   const saved = hasSave(progress.value);
@@ -37,7 +37,7 @@ export function MainMenu() {
         </div>
         <nav class="menu-body">
           {saved && (
-            <Button variant="danger" onClick={() => go('caseSelect')}>ПРОДОЛЖИТЬ</Button>
+            <Button variant="danger" onClick={() => reset('office')}>ПРОДОЛЖИТЬ</Button>
           )}
           <Button variant={saved ? 'default' : 'danger'} onClick={newGame}>
             {confirmNew ? 'ТОЧНО? ПРОГРЕСС СОТРЁТСЯ' : 'НОВАЯ ИГРА'}

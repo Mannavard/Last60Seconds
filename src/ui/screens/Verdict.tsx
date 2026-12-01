@@ -28,7 +28,7 @@ export function Verdict() {
   }, []);
 
   if (!v || !r) {
-    queueMicrotask(() => reset('caseSelect'));
+    queueMicrotask(() => reset('office'));
     return null;
   }
 
@@ -38,13 +38,13 @@ export function Verdict() {
   const starLine = '★'.repeat(stars) + '☆'.repeat(MAX_STARS - stars);
   const toCases = () => {
     endRun();
-    reset('caseSelect');
+    reset('office');
   };
 
   if (v.kind === 'solved') {
     const next = CASES.find((c) => c.id === v.caseId + 1);
     return (
-      <Screen center footer={<Button variant="danger" onClick={toCases}>К ДЕЛАМ ▶</Button>}>
+      <Screen center footer={<Button variant="danger" onClick={toCases}>В ОФИС ▶</Button>}>
         <h1>ДЕЛО ЗАКРЫТО</h1>
         <p class="verdict__big">«{info.title}» пойман.</p>
         <p>{killer.name}, {killer.job}. При обыске найден {TRAITS.tool[r.cs.killer.tool].name.toLowerCase()}.</p>
@@ -103,7 +103,7 @@ export function Verdict() {
         v.gameOver ? (
           <Button variant="danger" onClick={() => { endRun(); resetProgress(); reset('menu'); }}>НАЧАТЬ ЗАНОВО</Button>
         ) : (
-          <Button onClick={toCases}>К ДЕЛАМ ▶</Button>
+          <Button onClick={toCases}>В ОФИС ▶</Button>
         )
       }
     >
