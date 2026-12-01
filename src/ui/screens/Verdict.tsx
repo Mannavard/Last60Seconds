@@ -44,7 +44,7 @@ export function Verdict() {
   if (v.kind === 'solved') {
     const next = CASES.find((c) => c.id === v.caseId + 1);
     return (
-      <Screen center footer={<Button variant="danger" onClick={toCases}>В ОФИС ▶</Button>}>
+      <Screen center desk="paper" footer={<Button variant="danger" onClick={toCases}>В ОФИС ▶</Button>}>
         <h1>ДЕЛО ЗАКРЫТО</h1>
         <p class="verdict__big">«{info.title}» пойман.</p>
         <p>{killer.name}, {killer.job}. При обыске найден {TRAITS.tool[r.cs.killer.tool].name.toLowerCase()}.</p>
@@ -99,6 +99,7 @@ export function Verdict() {
   return (
     <Screen
       center
+      desk="paper"
       footer={
         v.gameOver ? (
           <Button variant="danger" onClick={() => { endRun(); resetProgress(); reset('menu'); }}>НАЧАТЬ ЗАНОВО</Button>

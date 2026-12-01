@@ -234,3 +234,61 @@
   color: #000;
   background: var(--warn);
 }
+/* ---------- Desktop look of the in-between screens (phones keep the plain layout) ---------- */
+@media (min-width: 1024px) and (min-height: 560px) {
+  .screen--desk { position: relative; isolation: isolate; padding: 28px 40px; max-width: none; }
+  /* The office stays behind, blurred and dark: you never left Department 60. */
+  .screen--desk::before {
+    content: '';
+    position: fixed;
+    inset: -20px;
+    z-index: -1;
+    background: url('../assets/office.webp') center / cover no-repeat;
+    filter: blur(7px) brightness(0.28) saturate(0.8);
+  }
+  .screen--desk .screen__head, .screen--desk .screen__body, .screen--desk .screen__foot { width: 100%; max-width: 1180px; margin: 0 auto; }
+  .screen--desk .screen__head h2 { font-size: 16px; }
+
+  /* Briefing: a case folder on the desk. */
+  .screen--desk-folder .screen__body {
+    flex: none;
+    padding: 30px 32px;
+    background: linear-gradient(#1b1636, #14112b);
+    border: 3px solid #4a4072;
+    box-shadow: 12px 12px 0 rgba(0, 0, 0, 0.7);
+    position: relative;
+  }
+  .screen--desk-folder .screen__body::before {
+    content: 'СЕКРЕТНО · ОТДЕЛ 60';
+    position: absolute;
+    top: -14px;
+    left: 24px;
+    padding: 3px 10px;
+    font-family: var(--font-head);
+    font-size: 9px;
+    color: #000;
+    background: var(--red);
+  }
+  .screen--desk-folder .briefing { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 32px; }
+  .screen--desk-folder .briefing__title { font-size: 22px; }
+  .screen--desk-folder .screen__foot { justify-content: flex-end; }
+  .screen--desk-folder .btn--wide { width: auto; min-width: 360px; }
+
+  /* Journal: an evidence board, all three parts at once. */
+  .screen--desk-board .screen__head, .screen--desk-board .screen__body, .screen--desk-board .screen__foot { max-width: 1500px; }
+  .screen--desk-board .journal { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1fr) minmax(0, 1.3fr); align-items: start; }
+  .screen--desk-board .journal__board { grid-column: auto; }
+  .screen--desk-board .journal > section { max-height: calc(100vh - 190px); overflow-y: auto; }
+  .screen--desk-board .journal__board { padding: 12px; background: var(--panel); border: 2px solid var(--line); }
+  .screen--desk-board .suspects { grid-template-columns: 1fr 1fr; }
+
+  /* Encyclopedia: an archive with a drawer index on the left. */
+  .screen--desk-archive .screen__body { display: grid; grid-template-columns: 220px minmax(0, 1fr); align-items: start; gap: 24px; }
+  .screen--desk-archive .tabs { flex-direction: column; position: sticky; top: 20px; }
+  .screen--desk-archive .tabs .btn { width: 100%; justify-content: flex-start; text-align: left; }
+  .screen--desk-archive .ency-section { background: rgba(20, 17, 43, 0.92); padding: 18px 20px; border: 2px solid var(--line); }
+  .screen--desk-archive .ency-section .ency-section { background: none; border: none; padding: 0; }
+
+  /* Verdict: the morning paper or the closed file, centred on the desk. */
+  .screen--desk-paper .screen__body { max-width: 780px; }
+}

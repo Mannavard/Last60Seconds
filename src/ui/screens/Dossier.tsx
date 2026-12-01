@@ -77,7 +77,7 @@ export function Dossier() {
   const cap = (t: string) => t[0].toUpperCase() + t.slice(1);
 
   return (
-    <Screen title="ЖУРНАЛ" footer={footer} headerRight={<span class="dossier__nights">Ночь {cs.night}/{cs.maxNights}</span>}>
+    <Screen desk="board" title="ЖУРНАЛ" footer={footer} headerRight={<span class="dossier__nights">Ночь {cs.night}/{cs.maxNights}</span>}>
       <div class="tabs journal__tabs" role="tablist">
         {JTABS.map((t) => (
           <Button key={t.id} small selected={tab === t.id} onClick={() => setTab(t.id)}>{t.label}</Button>

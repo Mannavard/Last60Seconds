@@ -13,10 +13,12 @@ import { Observations } from '../components/Observations';
 import { SoundToggle } from '../components/SoundToggle';
 import { SpotStrip } from '../components/SpotStrip';
 import { go, reset } from '../router';
+import { useDesktop } from '../useDesktop';
 
 const PHASE_LABEL = { recon: 'РАЗВЕДКА', hide: 'ПРЯЧЬСЯ', purge: '' } as const;
 
 export function Night() {
+  const desk = useDesktop();
   const r = run.value;
 
   // New night → new house; coming back from the dossier → resume the clock.
@@ -68,18 +70,97 @@ export function Night() {
     ? <>Прячешься: <b>№{chosenSpot.index + 1} «{chosenSpot.template.name}»</b>. Можно перейти.</>
     : <>Он у двери. <b>Выбери укрытие.</b></>;
 
+  const timer = (
+    <div class="hud__timer" aria-hidden="true">
+      <div style={{ width: `${ph === 'purge' ? 0 : (timeLeft.value / phaseTotal.value) * 100}%` }} />
+    </div>
+  );
+  const journal = <Button small disabled={ph === 'purge'} onClick={() => go('dossier', { fromNight: true })}>ЖУРНАЛ</Button>;
+  const actions = (
+    <div class="night__actions">
+      <Button small disabled={uvCharges.value <= 0} onClick={useUv}>
+        УФ ×{uvCharges.value}
+      </Button>
+      <Button
+        small
+        disabled={chosen.value === null || searching.value !== null || n.foundEvidence || n.searched.includes(chosen.value)}
+        onClick={startSearch}
+      >
+        {searching.value ? 'ИЩУ…' : chosen.value !== null ? `ОБЫСКАТЬ №${chosen.value + 1}` : 'ОБЫСКАТЬ'}
+      </Button>
+      {ph === 'recon' && <Button variant="danger" onClick={startHide}>ДАЛЬШЕ ▶</Button>}
+      {ph === 'hide' && <Button variant="danger" disabled={chosen.value === null} onClick={endHide}>Я ГОТОВ ▶</Button>}
+    </div>
+  );
+  const tools = ph === 'recon' && (
+    <div class="night__tools" role="group" aria-label="Действия с укрытием">
+      <span class="dim">С укрытием ×{actionsLeft.value}:</span>
+      {(Object.keys(RECON_ACTIONS) as ReconAction[]).map((k) => (
+        <Button key={k} small disabled={chosen.value === null || actionsLeft.value <= 0 || searching.value !== null} onClick={() => doAction(k)}>
+          {RECON_ACTIONS[k].label}
+        </Button>
+      ))}
+    </div>
+  );
+  const hintLine = <p class={`night__hint${notice.value ? ' night__hint--notice' : ''}`} aria-live="polite">{hint}</p>;
+  const showSpots = ph !== 'purge' || (finished.value && ghost.value);
+
+  if (desk) {
+    // Desktop: one control column on the left, the map takes everything else.
+    const heard = r.rumors.filter((x) => x.night === r.cs.night);
+    return (
+      <div class={`night night--desk${hot ? ' night--hot' : ''}${ph === 'purge' && ghost.value ? ' night--ghost' : ''}`}>
+        <Flash />
+        <aside class="night-side">
+          <header class="night-side__head">
+            <span class="hud__night">НОЧЬ {r.cs.night}/{r.cs.maxNights}</span>
+            <span class="night-side__phase">{ph === 'purge' ? (ghost.value ? 'ПРИЗРАК' : 'ОН В ДОМЕ') : PHASE_LABEL[ph]}</span>
+            <span class="night-side__secs">{ph === 'purge' ? '' : Math.ceil(timeLeft.value)}</span>
+          </header>
+          {timer}
+          {ph !== 'purge' && (
+            <section class="night-side__block">
+              {hintLine}
+              {actions}
+              {tools}
+            </section>
+          )}
+          {ph === 'purge' && !finished.value && <PurgeLog />}
+          {ph === 'purge' && finished.value && <NightResult />}
+          {heard.length > 0 && ph !== 'purge' && (
+            <section class="night-side__block night-side__rumors">
+              <h3>ЗА ДВЕРЬЮ</h3>
+              {heard.map((x, i) => <p key={i}>«{x.text}» <span class="dim">{x.sure ? '· точно' : '· может врать'}</span></p>)}
+            </section>
+          )}
+          {showSpots && (
+            <section class="night-side__spots">
+              <h3>УКРЫТИЯ <span class="dim">· клавиши 1–0</span></h3>
+              <SpotStrip />
+            </section>
+          )}
+          <footer class="night-side__foot">
+            {journal}
+            <SoundToggle />
+          </footer>
+        </aside>
+        <main class="night-mapcol">
+          <HouseMap />
+        </main>
+      </div>
+    );
+  }
+
   return (
     <div class={`screen night${ph === 'purge' && ghost.value ? ' night--ghost' : ''}`}>
       <Flash />
       <div class={`hud${hot ? ' hud--hot' : ''}`}>
         <span class="hud__night">НОЧЬ {r.cs.night}/{r.cs.maxNights}</span>
         {PHASE_LABEL[ph] && <span class="hud__phase">{PHASE_LABEL[ph]}</span>}
-        <div class="hud__timer" aria-hidden="true">
-          <div style={{ width: `${ph === 'purge' ? 0 : (timeLeft.value / phaseTotal.value) * 100}%` }} />
-        </div>
+        {timer}
         <span class="hud__secs">{ph === 'purge' ? '' : Math.ceil(timeLeft.value)}</span>
         <SoundToggle />
-        <Button small disabled={ph === 'purge'} onClick={() => go('dossier', { fromNight: true })}>ЖУРНАЛ</Button>
+        {journal}
       </div>
 
       <HouseMap />
@@ -89,34 +170,12 @@ export function Night() {
 
       {ph !== 'purge' && (
         <div class="night__panel">
-          <p class={`night__hint${notice.value ? ' night__hint--notice' : ''}`} aria-live="polite">{hint}</p>
-          <div class="night__actions">
-            <Button small disabled={uvCharges.value <= 0} onClick={useUv}>
-              УФ ×{uvCharges.value}
-            </Button>
-            <Button
-              small
-              disabled={chosen.value === null || searching.value !== null || n.foundEvidence || n.searched.includes(chosen.value)}
-              onClick={startSearch}
-            >
-              {searching.value ? 'ИЩУ…' : chosen.value !== null ? `ОБЫСКАТЬ №${chosen.value + 1}` : 'ОБЫСКАТЬ'}
-            </Button>
-            {ph === 'recon' && <Button variant="danger" onClick={startHide}>ДАЛЬШЕ ▶</Button>}
-            {ph === 'hide' && <Button variant="danger" disabled={chosen.value === null} onClick={endHide}>Я ГОТОВ ▶</Button>}
-          </div>
-          {ph === 'recon' && (
-            <div class="night__tools" role="group" aria-label="Действия с укрытием">
-              <span class="dim">С укрытием ×{actionsLeft.value}:</span>
-              {(Object.keys(RECON_ACTIONS) as ReconAction[]).map((k) => (
-                <Button key={k} small disabled={chosen.value === null || actionsLeft.value <= 0 || searching.value !== null} onClick={() => doAction(k)}>
-                  {RECON_ACTIONS[k].label}
-                </Button>
-              ))}
-            </div>
-          )}
+          {hintLine}
+          {actions}
+          {tools}
         </div>
       )}
-      {(ph !== 'purge' || (finished.value && ghost.value)) && <SpotStrip />}
+      {showSpots && <SpotStrip />}
     </div>
   );
 }

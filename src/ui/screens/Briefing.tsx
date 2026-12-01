@@ -25,6 +25,8 @@ export function Briefing() {
     <Screen
       title={`ДЕЛО ${caseLabel(info.id)}`}
       canGoBack
+      backLabel="В ОФИС"
+      desk="folder"
       footer={<Button variant="danger" wide onClick={enter}>ВОЙТИ В ТРАНС ▶</Button>}
     >
       <div class="briefing">

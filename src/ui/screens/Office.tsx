@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { useDesktop } from '../useDesktop';
 import officeArt from '../../assets/office.webp';
 import officeArtSmall from '../../assets/office-sm.webp';
 import { MAX_STARS } from '../../core/progress';
@@ -25,18 +26,6 @@ const TITLES: Record<string, string> = {
   settings: 'РАДИО · НАСТРОЙКИ',
   people: 'ЛЮДИ ОТДЕЛА',
 };
-
-function useDesktop(): boolean {
-  const query = '(min-width: 1024px) and (min-height: 560px)';
-  const [desk, setDesk] = useState(() => window.matchMedia(query).matches);
-  useEffect(() => {
-    const m = window.matchMedia(query);
-    const on = () => setDesk(m.matches);
-    m.addEventListener('change', on);
-    return () => m.removeEventListener('change', on);
-  }, []);
-  return desk;
-}
 
 function Status() {
   const p = progress.value;

@@ -193,3 +193,47 @@
 .night__tools { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 14px; }
 .fog { position: absolute; z-index: 5; background: #030210; pointer-events: none; }
 .pin--unseen { visibility: hidden; }
+
+/* ---------- Night, desktop: a control column, the map takes the rest ---------- */
+.night--desk {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template-columns: 360px minmax(0, 1fr);
+  max-width: none;
+  gap: 18px;
+  padding: 16px 18px 16px 16px;
+  background: var(--bg);
+}
+.night-side { display: flex; flex-direction: column; gap: 12px; min-height: 0; overflow-y: auto; padding-right: 4px; }
+.night-side__head { display: flex; align-items: baseline; gap: 12px; font-family: var(--font-head); }
+.night-side__head .hud__night { font-size: 10px; color: var(--dim); }
+.night-side__phase { font-size: 14px; color: var(--cyan); }
+.night--hot .night-side__phase { color: var(--red); }
+.night--ghost .night-side__phase { color: #9ad; }
+.night-side__secs { margin-left: auto; font-size: 22px; color: var(--fg); }
+.night--desk .hud__timer { flex: none; height: 10px; }
+.night--hot .hud__timer > div { background: var(--red); }
+.night-side__block { display: flex; flex-direction: column; gap: 10px; padding: 12px; background: var(--panel); border: 2px solid var(--line); }
+.night-side__block .night__hint { flex: none; }
+.night--desk .night__actions { flex-wrap: wrap; }
+.night--desk .night__tools { flex-basis: auto; }
+.night-side__rumors p { margin: 0; font-size: 15px; color: #cfc4f5; }
+.night-side__spots { display: flex; flex-direction: column; gap: 6px; min-height: 0; }
+.night-side__spots .spots { display: flex; flex-direction: column; gap: 4px; overflow: visible; padding: 0; }
+.night-side__spots .spot { flex: none; width: 100%; min-height: 0; padding: 4px 8px; }
+.night-side__spots .spot__img { width: 28px; height: 28px; }
+.night-side__spots .spot__name { font-size: 14px; }
+.night-side__foot { display: flex; gap: 8px; margin-top: auto; padding-top: 6px; }
+.night--desk .purge-log { flex-direction: column; align-items: stretch; }
+.night--desk .night-result { max-height: none; }
+.night-mapcol { display: flex; align-items: center; justify-content: center; min-width: 0; min-height: 0; }
+.night--desk .map { width: min(100%, calc((100vh - 32px) * var(--ratio))); max-height: calc(100vh - 32px); }
+.night-side > * { flex-shrink: 0; }
+.night-side__spots .spots { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.night-side__spots .spot { flex-direction: column; align-items: flex-start; gap: 2px; padding: 5px 6px 5px 26px; position: relative; }
+.night-side__spots .spot__num { position: absolute; left: 6px; top: 6px; font-size: 11px; }
+.night-side__spots .spot__img { display: none; }
+.night-side__spots .spot__name { font-size: 13px; white-space: normal; line-height: 1.2; }
+.night-side__spots .chips { gap: 2px; }
+.night-side__spots .chip { font-size: 11px; line-height: 15px; padding: 0 3px; }

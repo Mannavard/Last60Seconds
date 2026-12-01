@@ -22,7 +22,7 @@ const TABS: { id: Tab; label: string }[] = [
 export function Encyclopedia() {
   const [tab, setTab] = useState<Tab>('how');
   return (
-    <Screen title="ЭНЦИКЛОПЕДИЯ" canGoBack>
+    <Screen title="ЭНЦИКЛОПЕДИЯ" canGoBack desk="archive">
       <div class="tabs" role="tablist">
         {TABS.map((t) => (
           <Button key={t.id} small selected={t.id === tab} onClick={() => setTab(t.id)}>
