@@ -126,16 +126,19 @@ export function createRun(info: CaseInfo, seed: string, pool: TraitPool = BASE_P
 }
 
 /**
- * The lesson's board: two innocents look exactly like him, so the profile alone can't tell
- * the three apart — a paper from the house clears one, an interrogation the other, and a search
- * of the last one finds the axe. Nobody else on the board has his weapon.
+ * The lesson's board (Part 41), three steps to one man:
+ *  - the briefing's axe leaves three people who hold one;
+ *  - at the door you hear him limp — one of the three walks fine and goes out;
+ *  - the other one is his double in every habit, and a paper from the house is his alibi.
+ * What's left is the man to arrest.
  */
 function setUpLesson(cs: CaseState, rng: Rng, pool: TraitPool): void {
   const innocents = rng.shuffle(cs.suspects.filter((s) => s.index !== cs.killerIndex));
-  const [paper, talk] = innocents;
-  for (const s of [paper, talk]) s.traits = { ...cs.killer };
+  const [paper, walker, ...rest] = innocents;
+  paper.traits = { ...cs.killer };
+  walker.traits = { ...cs.killer, phobia: rng.pick(pool.phobia.filter((p) => p !== cs.killer.phobia)) };
   const otherTools = pool.tool.filter((t) => t !== cs.killer.tool);
-  for (const s of innocents.slice(2)) if (s.traits.tool === cs.killer.tool) s.traits = { ...s.traits, tool: rng.pick(otherTools) };
+  for (const s of rest) if (s.traits.tool === cs.killer.tool) s.traits = { ...s.traits, tool: rng.pick(otherTools) };
   cs.deck = [{ id: 0, ...HOUSE_ALIBI, kind: 'alibi', about: paper.index }];
   const lines = rng.shuffle(ALIBI_LINES);
   cs.alibis = Object.fromEntries(innocents.map((s, i) => [s.index, lines[i % lines.length]]));

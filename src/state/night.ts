@@ -91,7 +91,7 @@ export function beginNight(): void {
     sureLayers: mods.sureLayers,
     deadSeen: mods.deadSeen,
     pool: r.pool,
-    rumorTruth: mods.clearSigns ? 1 : r.pact.includes('liars') ? 0.6 : BALANCE.rumorTruth,
+    rumorTruth: mods.clearSigns || r.tutorial ? 1 : r.pact.includes('liars') ? 0.6 : BALANCE.rumorTruth,
     extraChecks: (r.pact.includes('thorough') ? 1 : 0) + r.extraChecks,
   });
   nightNumber.value = r.cs.night;

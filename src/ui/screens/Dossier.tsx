@@ -58,16 +58,12 @@ export function Dossier() {
       return;
     }
     if (c.deck.some((e) => e.kind === 'alibi' && c.found.includes(e.id)) && coachTry('j-alibi')) return;
-    if (canAct(rr) && left >= 2 && coachTry('d-ask')) return;
-    const him = c.suspects.find((s) => inPlay(c, s));
-    const searched = him ? rr.searched.includes(him.index) : true;
-    if (canAct(rr) && left === 1 && !searched && coachTry('d-search')) return;
-    if (left <= 1 && (searched || !canAct(rr))) coachTry('j-arrest');
+    if (left <= 1) coachTry('j-arrest');
   }, [run.value, coach.value]);
   // On phones the journal shows one tab at a time: open the one the tip talks about.
   useEffect(() => {
     if (coach.value === 'j-signs') setTab('signs');
-    else if (coach.value && ['j-board', 'j-arrest', 'j-alibi', 'd-ask', 'd-search'].includes(coach.value)) setTab('board');
+    else if (coach.value && ['j-board', 'j-arrest', 'j-alibi'].includes(coach.value)) setTab('board');
   }, [coach.value]);
 
   if (!r) {

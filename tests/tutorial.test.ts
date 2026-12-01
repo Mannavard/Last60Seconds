@@ -75,30 +75,36 @@ describe('training case', () => {
     expect(again).toMatchObject({ kind: 'solved', reward: 0 });
   });
 
-  it('the lesson: three share his profile, a paper clears one, a talk another, a search finds the axe', async () => {
+  it('the lesson in three steps: the axe leaves three, the limp two, the alibi one', async () => {
     const { TRAINING_CASE } = await import('../src/data/cases');
-    const { killerKey } = await import('../src/core/killer');
-    const { takeEvidence, isCleared } = await import('../src/core/caseGen');
-    const { interrogate, searchHome } = await import('../src/core/day');
+    const { cycleMark, inPlay, takeEvidence } = await import('../src/core/caseGen');
+    const { createNight } = await import('../src/core/night');
+    const { Rng } = await import('../src/core/rng');
     const r = { ...createRun(TRAINING_CASE, 'training'), tutorial: true };
     const { cs } = r;
-    const same = cs.suspects.filter((s) => killerKey(s.traits) === killerKey(cs.killer));
-    expect(same).toHaveLength(3);
-    // Nobody else holds his weapon: the briefing's axe leaves exactly those three.
-    expect(cs.suspects.filter((s) => s.traits.tool === cs.killer.tool)).toHaveLength(3);
+    const left = () => cs.suspects.filter((s) => inPlay(cs, s)).map((s) => s.index);
+    // The briefing's axe is a fact: only the three who hold one are left.
+    expect(left()).toHaveLength(3);
+    expect(left()).toContain(cs.killerIndex);
+    // Night 1 at the door: his limp — the lesson makes sure it is heard, and heard right.
+    const n = createNight(new Rng('t').fork('n'), cs.killer, { night: 1, signLayers: ['phobia', 'sense'], rumorTruth: 1 });
+    expect(n.rumors[0]).toMatchObject({ layer: 'phobia', traitId: 'lame' });
+    cycleMark(cs, 'phobia', 'lame');
+    expect(left()).toHaveLength(2);
+    // Night 2: the paper in the house is the double's alibi.
     const paper = takeEvidence(cs)!;
     expect(paper.kind).toBe('alibi');
     expect(paper.about).not.toBe(cs.killerIndex);
-    expect(isCleared(cs, paper.about)).toBe(true);
-    const other = same.find((s) => s.index !== cs.killerIndex && s.index !== paper.about)!;
-    const talk = interrogate(r, other.index);
-    expect(talk.ok && talk.note?.kind).toBe('alibi');
-    const him = interrogate(r, cs.killerIndex);
-    expect(him.ok && him.note?.kind).toBe('note');
-    expect(isCleared(cs, cs.killerIndex)).toBe(false);
-    const search = searchHome(r, cs.killerIndex);
-    expect(search.ok && search.note?.kind).toBe('proof');
-    // The scale rises, but in the lesson he never runs.
+    expect(left()).toEqual([cs.killerIndex]);
+  });
+
+  it('in the lesson he never runs, however loud the day', async () => {
+    const { TRAINING_CASE } = await import('../src/data/cases');
+    const { interrogate, searchHome } = await import('../src/core/day');
+    const r = { ...createRun(TRAINING_CASE, 'training'), tutorial: true };
+    for (const s of r.cs.suspects) interrogate(r, s.index);
+    const search = searchHome(r, r.cs.killerIndex);
+    expect(search.ok).toBe(true);
     expect(r.alert).toBeGreaterThan(0);
   });
 
