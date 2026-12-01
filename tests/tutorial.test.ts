@@ -54,7 +54,7 @@ describe('tutorial', () => {
 });
 
 describe('training case', () => {
-  it('is the same lesson every time and ends with the office tour, not a solved case', async () => {
+  it('is the same lesson every time and is a lesson, not a solved case', async () => {
     const { TRAINING_CASE } = await import('../src/data/cases');
     const { TRAINING_KILLER } = await import('../src/core/run');
     const a = createRun(TRAINING_CASE, 'training');
@@ -68,9 +68,10 @@ describe('training case', () => {
     expect(p.solvedCases).toEqual([]);
     expect(p.trophies).toEqual([]);
     expect(p.tutorialDone).toBe(true);
-    expect(p.tourPending).toBe(true);
+    // The office tour comes before the lesson now, not after it.
+    expect(p.tourPending).toBe(false);
     expect(needsTutorial(p)).toBe(false);
-    // Replaying it later: no second reward, no second tour.
+    // Replaying it later: no second reward.
     const again = settleCase(p, { ...a, tutorial: true }, a.cs.killerIndex);
     expect(again).toMatchObject({ kind: 'solved', reward: 0 });
   });
