@@ -25,19 +25,18 @@ export const BALANCE = {
   suspectCount: 8,
   /** Papers in the houses (Part 35): alibis for his look-alikes, hints at him and false leads. One per night. */
   evidence: { alibis: 3, trueHints: 1, falseHints: 1 },
-  /** The day (Part 31/35): an innocent can prove where he was with this chance; the killer never. */
-  day: { warrantPrice: 400, alibiChance: 0.7 },
-  /** How much each day action alarms him (Part 32): asking/searching him vs. someone else. */
-  noise: { askHim: 30, askOther: 10, searchHim: 50, searchOther: 15 },
-  /** Alertness thresholds: each one crossed makes him react (by his habit); at `flee` he leaves. */
+  /**
+   * The day (Part 39): an innocent proves where he was in an interrogation with `alibiChance`
+   * (the killer never); a search of his place finds the weapon with `weaponChance` (otherwise
+   * something else that ties him), of someone else's — papers with an alibi with `searchAlibiChance`.
+   */
+  day: { alibiChance: 0.7, weaponChance: 0.8, searchAlibiChance: 0.3 },
+  /** How much each day action alarms him, %: whoever it's about, it reaches him. */
+  noise: { ask: 25, search: 60 },
+  /** Alertness, %: words change at the thresholds; past `flee` he's gone at once. Panic and a returning killer start him higher. */
   alert: { thresholds: [40, 70] as const, flee: 100, perPanic: 10, revenge: 20 },
-  /** Trust = stars = authority (Part 33): day actions, warrants per case, nights. Index = stars. */
-  authority: [
-    { actions: 0, warrants: 0, nights: 0, buyWarrant: false },
-    { actions: 1, warrants: 0, nights: 4, buyWarrant: false },
-    { actions: 2, warrants: 0, nights: 5, buyWarrant: true },
-    { actions: 3, warrants: 1, nights: 5, buyWarrant: true },
-  ] as const,
+  /** Trust = stars = authority (Part 33): nights the bureau gives you for a case. Index = stars. */
+  authority: [{ nights: 0 }, { nights: 4 }, { nights: 5 }, { nights: 5 }] as const,
   /** City panic 0..max: +1 per failure, -1 per proven arrest, -2 for a caught returning killer. */
   panic: { max: 5, muteFrom: 3 },
   /** A killer who got away returns this many closed cases later, nastier. */

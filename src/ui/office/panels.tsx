@@ -100,7 +100,7 @@ function ServiceStatus() {
         <span class="stars-inline">{'★'.repeat(p.stars)}{'☆'.repeat(MAX_STARS - p.stars)}</span>
       </p>
       <p class="dim">
-        Полномочия: {a.actions} действ. днём, {a.nights} ночей, {a.warrants ? `${a.warrants} ордер на дело` : a.buyWarrant ? `ордер за $${BALANCE.day.warrantPrice}` : 'ордеров не дают'}.
+        Полномочия: {a.nights} ночей на дело.
         {' '}Паника: <span class="panic">{'▮'.repeat(p.panic)}{'▯'.repeat(BALANCE.panic.max - p.panic)}</span>
         {waiting ? ` · упущенных на свободе: ${waiting}` : ''}
       </p>
@@ -254,7 +254,7 @@ export function SettingsPanel() {
       <p class="dim">{DIFFICULTIES[p.difficulty].name}: {DIFFICULTIES[p.difficulty].desc} Сменить можно перед новой службой — в папке дел.</p>
       <h3>РЕПУТАЦИЯ</h3>
       <p class="dim">
-        <span class="stars-inline">{'★'.repeat(p.stars)}{'☆'.repeat(MAX_STARS - p.stars)}</span> Звёзды — доверие Отдела и твои полномочия: действия днём, ордера, число ночей. Ошибся с арестом или упустил убийцу — минус звезда, паника в городе растёт, а он вернётся. Раскрыл с уликами и ни разу не погиб в трансе — звезда возвращается. Без звёзд — отстранение и новая служба.
+        <span class="stars-inline">{'★'.repeat(p.stars)}{'☆'.repeat(MAX_STARS - p.stars)}</span> Звёзды — доверие Отдела и твои полномочия: сколько ночей дают на дело. Ошибся с арестом или упустил убийцу — минус звезда, паника в городе растёт, а он вернётся. Раскрыл с уликами и ни разу не погиб в трансе — звезда возвращается. Без звёзд — отстранение и новая служба.
       </p>
       <h3>ВЫХОД</h3>
       <Button variant="ghost" onClick={() => reset('menu')}>ВЫЙТИ В ГЛАВНОЕ МЕНЮ</Button>

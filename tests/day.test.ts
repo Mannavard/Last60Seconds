@@ -1,84 +1,100 @@
 import { describe, expect, it } from 'vitest';
 import { isCleared } from '../src/core/caseGen';
-import { addNoise, alertWord, interrogate, react, searchHome } from '../src/core/day';
-import { authority, createRun, type Run } from '../src/core/run';
+import { actionsLeft, addNoise, alertWord, canAct, fled, interrogate, searchHome } from '../src/core/day';
+import { createRun, type Run } from '../src/core/run';
 import { BALANCE } from '../src/data/balance';
 import { CASES } from '../src/data/cases';
 
 const fresh = (seed = 'day', stars = 3, panic = 0): Run => createRun(CASES[4], seed, undefined, [], { stars, panic });
 const innocent = (r: Run) => (r.cs.killerIndex + 1) % r.cs.suspects.length;
 
-describe('the day between nights (part 31)', () => {
-  it('interrogation: an innocent may have an alibi, the killer never does', () => {
+describe('the day: interrogation and search (part 39)', () => {
+  it('interrogation: an innocent may have an alibi, the killer never does; +25% either way', () => {
     for (let i = 0; i < 30; i++) {
       const r = fresh(`ask-${i}`);
       const who = innocent(r);
       const res = interrogate(r, who);
       expect(res.ok).toBe(true);
-      expect(r.dayLeft).toBe(authority(3).actions - 1);
+      expect(r.alert).toBe(BALANCE.noise.ask);
       expect(isCleared(r.cs, who)).toBe(Boolean(r.cs.alibis[who]));
       if (res.ok) expect(res.note?.kind).toBe(r.cs.alibis[who] ? 'alibi' : 'note');
       const him = interrogate(r, r.cs.killerIndex);
       expect(him.ok && him.note?.kind).toBe('note');
       expect(isCleared(r.cs, r.cs.killerIndex)).toBe(false);
+      expect(r.alert).toBe(2 * BALANCE.noise.ask);
     }
   });
 
-  it('actions run out', () => {
-    const r = fresh('arch');
-    for (let i = 0; i < authority(3).actions; i++) expect(interrogate(r, r.cs.killerIndex).ok).toBe(true);
-    expect(interrogate(r, r.cs.killerIndex).ok).toBe(false);
+  it('nobody is asked twice, no home is searched twice', () => {
+    const r = fresh('twice');
+    const k = r.cs.killerIndex;
+    expect(interrogate(r, k).ok).toBe(true);
+    expect(interrogate(r, k).ok).toBe(false);
+    expect(searchHome(r, k).ok).toBe(true);
+    expect(searchHome(r, k).ok).toBe(false);
   });
 
-  it('a search needs a warrant and finds the weapon only at his place', () => {
-    const r = fresh('search');
-    expect(r.warrants).toBe(1);
-    const res = searchHome(r, r.cs.killerIndex);
-    expect(res.ok && res.note?.kind).toBe('proof');
-    expect(searchHome(r, innocent(r)).ok).toBe(false);
+  it('a search at his place finds the weapon or something that ties him; elsewhere never a proof', () => {
+    let weapons = 0;
+    for (let i = 0; i < 60; i++) {
+      const r = fresh(`search-${i}`);
+      const res = searchHome(r, r.cs.killerIndex);
+      expect(res.ok).toBe(true);
+      if (res.ok) {
+        expect(['proof', 'hint']).toContain(res.note?.kind);
+        expect(res.note?.about).toBe(r.cs.killerIndex);
+        if (res.note?.kind === 'proof') weapons++;
+      }
+      expect(r.alert).toBe(BALANCE.noise.search);
+      const other = searchHome(r, innocent(r));
+      expect(other.ok && other.note?.kind).not.toBe('proof');
+    }
+    expect(weapons).toBeGreaterThan(30);
+  });
+
+  it('there is no daily limit — only him: 4 interrogations fit, a 5th and he is gone', () => {
+    const r = fresh('limit');
+    const people = r.cs.suspects.map((s) => s.index);
+    for (const who of people.slice(0, 4)) {
+      const res = interrogate(r, who);
+      expect(res.ok && res.fled).toBe(false);
+    }
+    expect(actionsLeft(r).ask).toBe(0);
+    const last = interrogate(r, people[4]);
+    expect(last.ok && last.fled).toBe(true);
+    expect(fled(r)).toBe(true);
+    expect(canAct(r)).toBe(false);
+    expect(interrogate(r, people[5]).ok).toBe(false);
+  });
+
+  it('a search and an interrogation fit; one more interrogation and he is gone', () => {
+    const r = fresh('mix');
+    expect(actionsLeft(r)).toEqual({ ask: 4, search: 1 });
+    searchHome(r, innocent(r));
+    expect(interrogate(r, r.cs.killerIndex).ok && fled(r)).toBe(false);
+    const res = interrogate(r, (innocent(r) + 1) % r.cs.suspects.length);
+    expect(res.ok && res.fled).toBe(true);
   });
 });
 
-describe('his alertness (part 32)', () => {
-  it('asking him is louder than asking others', () => {
-    const a = fresh('n1');
-    interrogate(a, a.cs.killerIndex);
-    const b = fresh('n1');
-    interrogate(b, innocent(b));
-    expect(a.alert).toBe(BALANCE.noise.askHim);
-    expect(b.alert).toBe(BALANCE.noise.askOther);
-  });
-
-  it('each threshold makes him react once; at the top he leaves after tonight', () => {
+describe('his alertness', () => {
+  it('words follow the thresholds', () => {
     const r = fresh('alert');
-    r.cs.night = 2;
-    expect(addNoise(r, 39)).toHaveLength(0);
-    expect(addNoise(r, 1)).toHaveLength(1);
-    expect(addNoise(r, 29)).toHaveLength(0);
-    expect(addNoise(r, 1)).toHaveLength(1);
+    expect(alertWord(r.alert)).toBe('спокоен');
+    addNoise(r, BALANCE.alert.thresholds[0]);
+    expect(alertWord(r.alert)).toBe('насторожен');
+    addNoise(r, BALANCE.alert.thresholds[1] - BALANCE.alert.thresholds[0]);
     expect(alertWord(r.alert)).toBe('нервничает');
-    addNoise(r, 100);
-    expect(r.cs.maxNights).toBe(2);
-    expect(alertWord(r.alert)).toBe('готов бежать');
+    addNoise(r, BALANCE.alert.flee - BALANCE.alert.thresholds[1]);
+    expect(alertWord(r.alert)).toBe('на грани');
+    expect(addNoise(r, 1)).toBe(true);
+    expect(alertWord(r.alert)).toBe('уехал');
   });
 
-  it('the reaction depends on his habit', () => {
-    const r = fresh('habit');
-    r.cs.night = 2;
-    r.cs.killer.pattern = 'pedant';
-    react(r);
-    expect(r.extraChecks).toBe(1);
-    r.cs.killer.pattern = 'brawler';
-    react(r);
-    expect(r.cs.maxNights).toBe(authority(3).nights - 1);
-    r.cs.killer.pattern = 'sadist';
-    react(r);
-    expect(r.cs.dead).toHaveLength(1);
-    expect(r.cs.dead[0]).not.toBe(r.cs.killerIndex);
-    r.cs.killer.pattern = 'returner';
-    r.cs.revealed = { tool: true };
-    react(r);
-    expect(r.cs.revealed.tool).toBeUndefined();
+  it('the lesson never lets him run', () => {
+    const r = { ...fresh('lesson'), tutorial: true };
+    expect(addNoise(r, 500)).toBe(false);
+    expect(canAct(r)).toBe(true);
   });
 
   it('a panicking city starts him jumpy', () => {
@@ -87,13 +103,8 @@ describe('his alertness (part 32)', () => {
 });
 
 describe('trust is authority (part 33)', () => {
-  it('fewer stars: fewer actions, no warrants, fewer nights', () => {
-    const low = fresh('a', 1);
-    expect(low.dayLeft).toBe(1);
-    expect(low.warrants).toBe(0);
-    expect(low.cs.maxNights).toBe(4);
-    const full = fresh('a', 3);
-    expect(full.dayLeft).toBe(3);
-    expect(full.cs.maxNights).toBe(5);
+  it('fewer stars: fewer nights', () => {
+    expect(fresh('a', 1).cs.maxNights).toBe(4);
+    expect(fresh('a', 3).cs.maxNights).toBe(5);
   });
 });

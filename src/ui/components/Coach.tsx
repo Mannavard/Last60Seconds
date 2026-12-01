@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { COACH, type CoachCtx } from '../../data/tutorial';
-import { fitsJournal, isCleared } from '../../core/caseGen';
+import { inPlay } from '../../core/caseGen';
 import { run } from '../../state/run';
 import { TAG_IDS, type TagId } from '../../data/tags';
 import { TagChip } from './TagChip';
@@ -107,7 +107,7 @@ export function Coach() {
 function coachCtx(): CoachCtx {
   const cs = run.value?.cs;
   if (!cs) return { left: [], cleared: null };
-  const left = cs.suspects.filter((s) => fitsJournal(cs, s) && !cs.struck.includes(s.index) && !isCleared(cs, s.index) && !cs.dead.includes(s.index));
+  const left = cs.suspects.filter((s) => inPlay(cs, s));
   const last = cs.cleared?.[cs.cleared.length - 1];
   return { left: left.map((s) => s.name), cleared: last === undefined ? null : cs.suspects[last].name };
 }

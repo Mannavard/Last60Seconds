@@ -133,3 +133,9 @@
 .aftermath p { margin: 4px 0; }
 .service { padding: 8px 10px; margin-bottom: 8px; }
 .service p { margin: 2px 0; }
+
+/* His alertness (Part 39): past 100% he's gone. */
+.alert-bar { position: relative; height: 14px; margin: 6px 0; border: 2px solid var(--line); background: #120f2a; }
+.alert-bar__fill { height: 100%; background: var(--warn); transition: width .3s; }
+.alert-bar__fill--hot { background: var(--red); }
+.alert-bar__label { position: absolute; inset: 0; display: grid; place-items: center; font-size: 11px; color: #fff; }

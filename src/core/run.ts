@@ -36,15 +36,11 @@ export interface Run {
   deaths: number;
   /** Suspects interrogated in this case. */
   interrogated: number[];
-  /** Day actions left today (refilled every night from the authority the stars give). */
-  dayLeft: number;
-  /** Search warrants left for this case. */
-  warrants: number;
-  /** How alarmed the killer is, 0..100 (Part 32). */
+  /** Homes searched in this case. */
+  searched: number[];
+  /** How alarmed the killer is, % (Part 39): past 100 he's gone. */
   alert: number;
-  /** What he did when frightened, for the journal. */
-  alertLog: { night: number; text: string }[];
-  /** Extra spots he checks each night (frightened pedant, a returning killer). */
+  /** Extra spots he checks each night (a returning killer). */
   extraChecks: number;
   /** Stars when the case started: what the bureau lets you do. */
   stars: number;
@@ -89,8 +85,8 @@ export function createRun(info: CaseInfo, seed: string, pool: TraitPool = BASE_P
   const panic = ctx.panic ?? 0;
   const base = (cs: CaseState): Run => ({
     caseId: info.id, seed, cs, rumors: [], observations: [], deaths: 0, pool, pact,
-    interrogated: [], dayLeft: auth.actions, warrants: auth.warrants, alert: Math.min(BALANCE.alert.flee - 1, panic * BALANCE.alert.perPanic),
-    alertLog: [], extraChecks: 0, stars,
+    interrogated: [], searched: [], alert: Math.min(BALANCE.alert.flee - 1, panic * BALANCE.alert.perPanic),
+    extraChecks: 0, stars,
   });
   if (info.id === FINAL_CASE.id) {
     // The final case: his traits are the agent's own, and the agent is on the board.
@@ -157,5 +153,5 @@ export function isLastNight(run: Run): boolean {
 
 /** Advance to the next night (returns a new object so signals update). */
 export function advanceNight(run: Run): Run {
-  return { ...run, dayLeft: authority(run.stars).actions, cs: { ...run.cs, night: Math.min(run.cs.maxNights, run.cs.night + 1) } };
+  return { ...run, cs: { ...run.cs, night: Math.min(run.cs.maxNights, run.cs.night + 1) } };
 }

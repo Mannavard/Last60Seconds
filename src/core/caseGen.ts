@@ -51,8 +51,6 @@ export interface CaseState {
   found: number[];
   /** What the days brought: interrogations and searches. */
   notes: Evidence[];
-  /** Witnesses he silenced when frightened (always innocents). */
-  dead: number[];
   /** Suspects with a proven alibi: out of the case, whatever the journal says. */
   cleared: number[];
   /** What an interrogation turns up, by suspect: an alibi line (innocents only; not everyone has one). */
@@ -114,7 +112,7 @@ export function generateCase(rng: Rng, opts: CaseOptions = {}): CaseState {
   for (const l of opts.revealed ?? []) revealed[l] = true;
   const deck = buildDeck(rng.fork('deck'), suspects, killerIndex);
   return {
-    killer, killerIndex, suspects, revealed, struck: [], marks: {}, night: 0, maxNights: BALANCE.maxNights, deck, found: [], notes: [], dead: [],
+    killer, killerIndex, suspects, revealed, struck: [], marks: {}, night: 0, maxNights: BALANCE.maxNights, deck, found: [], notes: [],
     cleared: [], alibis: dayAlibis(rng.fork('alibis'), suspects, killerIndex), weapon: WEAPON_FOUND[killer.tool] ?? SEARCH_EMPTY,
   };
 }
@@ -274,9 +272,9 @@ export function fitsJournal(cs: CaseState, s: Suspect): boolean {
   return LAYERS.every((l) => !contradicts(cs, s, l));
 }
 
-/** Still in the case: fits the journal, no alibi, alive, not crossed out by the player. */
+/** Still in the case: fits the journal, no alibi, not crossed out by the player. */
 export function inPlay(cs: CaseState, s: Suspect): boolean {
-  return fitsJournal(cs, s) && !isCleared(cs, s.index) && !cs.dead.includes(s.index) && !cs.struck.includes(s.index);
+  return fitsJournal(cs, s) && !isCleared(cs, s.index) && !cs.struck.includes(s.index);
 }
 
 export function isKiller(cs: CaseState, index: number): boolean {

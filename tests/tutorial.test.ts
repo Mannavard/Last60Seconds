@@ -98,9 +98,8 @@ describe('training case', () => {
     expect(isCleared(cs, cs.killerIndex)).toBe(false);
     const search = searchHome(r, cs.killerIndex);
     expect(search.ok && search.note?.kind).toBe('proof');
-    // The scale rises, but in the lesson he doesn't act on it.
+    // The scale rises, but in the lesson he never runs.
     expect(r.alert).toBeGreaterThan(0);
-    expect(r.alertLog).toEqual([]);
   });
 
   it('a wrong arrest in training costs nothing', async () => {

@@ -3,9 +3,8 @@ import { cycleMark, revealClues, takeEvidence, toggleStruck, type Clue } from '.
 import type { Rumor } from '../core/night';
 import type { Observation } from '../core/observe';
 import { markTraitSeen } from '../core/progress';
-import { advanceNight, authority, createRun, nightRng, type Run, type RunContext } from '../core/run';
+import { advanceNight, createRun, nightRng, type Run, type RunContext } from '../core/run';
 import { interrogate, searchHome, type DayResult } from '../core/day';
-import { BALANCE } from '../data/balance';
 import { settleCase, type Verdict } from '../core/verdict';
 import { caseById, COPYCAT_BASE, DAILY_MIN, isRevengeCase, isStoryCase, REVENGE_BASE, TRAINING_CASE } from '../data/cases';
 import { BASE_POOL, FULL_POOL, LAYERS, poolFor, type LayerId } from '../data/traits';
@@ -122,16 +121,6 @@ export function dayAsk(index: number): DayResult {
 /** Day: search a home with a warrant (very loud). */
 export function daySearch(index: number): DayResult {
   return dayAct((r) => searchHome(r, index));
-}
-
-/** Buy a warrant from the prosecutor, only while the bureau still trusts you enough. */
-export function buyWarrant(): boolean {
-  const cur = run.value;
-  const price = BALANCE.day.warrantPrice;
-  if (!cur || !authority(cur.stars).buyWarrant || progress.value.budget < price) return false;
-  updateProgress((p) => { p.budget = p.budget - price; });
-  run.value = { ...cur, warrants: cur.warrants + 1 };
-  return true;
 }
 
 /** Cross a suspect out (or back in) on the board. */
