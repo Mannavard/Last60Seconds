@@ -3,7 +3,8 @@ import { hasSprite, spriteUrl } from '../../render/sprites';
 import { choose, chosen, hovered, night, phase, purge, searchTick, searching, uvRoom } from '../../state/night';
 import { finished, struck } from '../../state/purgePlayer';
 import { TagChip } from './TagChip';
-import { safeHint } from '../../state/tutorial';
+import { coach, safeHint } from '../../state/tutorial';
+import { COACH } from '../../data/tutorial';
 
 /** The 10 hiding spots as cards. Same selection/hover state as the map. */
 export function SpotStrip() {
@@ -11,6 +12,7 @@ export function SpotStrip() {
   const ref = useRef<HTMLDivElement>(null);
   const inPurge = phase.value === 'purge' && purge.value !== null;
   const done = inPurge && finished.value;
+  const marks = coach.value ? COACH[coach.value].tags : undefined;
 
   // Keep the chosen card visible on phones, where the strip scrolls sideways.
   useEffect(() => {
@@ -52,7 +54,7 @@ export function SpotStrip() {
             <span class="spot__info">
               <span class="spot__name">{s.template.name}</span>
               <span class="chips">
-                {[...s.tags].map((t) => <TagChip key={t} tag={t} highlight={s.addedTags.has(t)} />)}
+                {[...s.tags].map((t) => <TagChip key={t} tag={t} highlight={s.addedTags.has(t)} mark={marks?.[t]} />)}
               </span>
               {done && (
                 <span class={`spot__order${order < 0 ? ' spot__order--safe' : ''}`}>

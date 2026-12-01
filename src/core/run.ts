@@ -7,6 +7,7 @@ import type { PactId } from '../data/meta';
 import { FINAL_CASE, TRAINING_CASE } from '../data/cases';
 import { generateCase, type CaseState } from './caseGen';
 import { Rng } from './rng';
+import { ALIBI_LINES, HOUSE_ALIBI, WEAPON_FOUND } from '../data/evidence';
 
 /** A rumour the player has heard, kept for the dossier. */
 export interface HeardRumor {
@@ -124,7 +125,25 @@ export function createRun(info: CaseInfo, seed: string, pool: TraitPool = BASE_P
   });
   cs.night = 1;
   if (info.id !== TRAINING_CASE.id) cs.maxNights = auth.nights;
+  else setUpLesson(cs, new Rng(seed).fork('lesson'), pool);
   return base(cs);
+}
+
+/**
+ * The lesson's board: two innocents look exactly like him, so the profile alone can't tell
+ * the three apart — a paper from the house clears one, an interrogation the other, and a search
+ * of the last one finds the axe. Nobody else on the board has his weapon.
+ */
+function setUpLesson(cs: CaseState, rng: Rng, pool: TraitPool): void {
+  const innocents = rng.shuffle(cs.suspects.filter((s) => s.index !== cs.killerIndex));
+  const [paper, talk] = innocents;
+  for (const s of [paper, talk]) s.traits = { ...cs.killer };
+  const otherTools = pool.tool.filter((t) => t !== cs.killer.tool);
+  for (const s of innocents.slice(2)) if (s.traits.tool === cs.killer.tool) s.traits = { ...s.traits, tool: rng.pick(otherTools) };
+  cs.deck = [{ id: 0, title: HOUSE_ALIBI.title, facts: [], text: HOUSE_ALIBI.text, clears: paper.index }];
+  const lines = rng.shuffle(ALIBI_LINES);
+  cs.alibis = Object.fromEntries(innocents.map((s, i) => [s.index, lines[i % lines.length]]));
+  cs.weapon = WEAPON_FOUND[cs.killer.tool];
 }
 
 /** Deterministic per-night generator for this run. */

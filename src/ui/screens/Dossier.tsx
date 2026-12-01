@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { coach, coachTry } from '../../state/tutorial';
-import { contradicts, fitsJournal, isLocked, knownAbout, markOf, pickedTrait, type Suspect } from '../../core/caseGen';
+import { contradicts, fitsJournal, isCleared, isLocked, knownAbout, markOf, pickedTrait, type Suspect } from '../../core/caseGen';
 import { authority, isLastNight } from '../../core/run';
 import { alertWord, archivePrice, canAct, type DayResult } from '../../core/day';
 import type { Evidence } from '../../core/caseGen';
@@ -49,18 +49,26 @@ export function Dossier() {
     return () => window.removeEventListener('keydown', onKey);
   }, [fromNight]);
 
-  // Tutorial: tips about the journal after the first night, and when it's time to arrest.
+  // Tutorial: the journal after the first night, the paper from the house, the day, the arrest.
   useEffect(() => {
     const rr = run.value;
     if (!rr?.tutorial || coach.value || fromNight) return;
-    if (rr.observations.length > 0) void (coachTry('j-signs') || coachTry('j-board') || (rr.cs.night < 2 && coachTry('j-next')));
-    const fits = rr.cs.suspects.filter((s) => fitsJournal(rr.cs, s) && !rr.cs.struck.includes(s.index)).length;
-    if (fits <= 2 && rr.cs.night >= 2) coachTry('j-arrest');
+    const c = rr.cs;
+    const left = c.suspects.filter((s) => fitsJournal(c, s) && !c.struck.includes(s.index) && !isCleared(c, s.index) && !c.dead.includes(s.index)).length;
+    if (rr.observations.length > 0 && (coachTry('j-signs') || coachTry('j-board'))) return;
+    if (c.night < 2) {
+      if (rr.observations.length > 0) coachTry('j-next');
+      return;
+    }
+    if (c.deck.some((e) => e.clears !== undefined && c.found.includes(e.id)) && coachTry('j-alibi')) return;
+    if (canAct(rr) && left >= 2 && coachTry('d-ask')) return;
+    if (canAct(rr) && left === 1 && rr.warrants > 0 && coachTry('d-search')) return;
+    if (left <= 1 && (rr.warrants === 0 || !canAct(rr))) coachTry('j-arrest');
   }, [run.value, coach.value]);
   // On phones the journal shows one tab at a time: open the one the tip talks about.
   useEffect(() => {
     if (coach.value === 'j-signs') setTab('signs');
-    else if (coach.value === 'j-board' || coach.value === 'j-arrest') setTab('board');
+    else if (coach.value && ['j-board', 'j-arrest', 'j-alibi', 'd-ask', 'd-search'].includes(coach.value)) setTab('board');
   }, [coach.value]);
 
   if (!r) {
@@ -113,10 +121,12 @@ export function Dossier() {
     </>
   );
 
-  const fits = cs.suspects.filter((x) => fitsJournal(cs, x) && !cs.struck.includes(x.index) && !cs.dead.includes(x.index)).length;
+  const fits = cs.suspects.filter((x) => fitsJournal(cs, x) && !cs.struck.includes(x.index) && !cs.dead.includes(x.index) && !isCleared(cs, x.index)).length;
   const auth = authority(r.stars);
   const price = archivePrice(progress.value.panic);
-  const dayOpen = !fromNight && !cs.open && r.observations.length + r.deaths > 0;
+  // The tutorial opens the day once the house has had its say (after the second night).
+  const dayOpen = !fromNight && (r.tutorial ? cs.night >= 2 : !cs.open && r.observations.length + r.deaths > 0);
+  const lesson = Boolean(r.tutorial);
   const act = (m: 'ask' | 'archive' | 'search') => { setMode(m); setTab('board'); };
   const cap = (t: string) => t[0].toUpperCase() + t.slice(1);
   /** Traits the papers prove about a person. */
@@ -126,7 +136,7 @@ export function Dossier() {
   });
 
   return (
-    <Screen desk="board" title="ЖУРНАЛ" footer={footer} headerRight={<span class="dossier__nights">Ночь {cs.night}/{cs.maxNights}{cs.open ? '' : ` · он ${alertWord(r.alert)}`}</span>}>
+    <Screen desk="board" title="ЖУРНАЛ" footer={footer} headerRight={<span class="dossier__nights">Ночь {cs.night}/{cs.maxNights}{cs.open && !dayOpen ? '' : ` · он ${alertWord(r.alert)}`}</span>}>
       <div class="tabs journal__tabs" role="tablist">
         {JTABS.map((t) => (
           <Button key={t.id} small selected={tab === t.id} onClick={() => setTab(t.id)}>{t.label}</Button>
@@ -216,22 +226,22 @@ export function Dossier() {
               <div class="day__head">
                 <b>ДЕНЬ</b>
                 <span class="dim">
-                  действий: {r.dayLeft}/{auth.actions} · ордеров: {r.warrants} · он {alertWord(r.alert)}
+                  действий: {r.dayLeft}/{auth.actions}{lesson ? '' : ` · ордеров: ${r.warrants}`} · он {alertWord(r.alert)}
                 </span>
               </div>
               <div class="day__actions">
                 <Button small disabled={!canAct(r)} onClick={() => act('ask')}>ДОПРОС</Button>
-                <Button small disabled={!canAct(r) || progress.value.budget < price} onClick={() => act('archive')}>АРХИВ ${price}</Button>
+                {!lesson && <Button small disabled={!canAct(r) || progress.value.budget < price} onClick={() => act('archive')}>АРХИВ ${price}</Button>}
                 <Button small disabled={!canAct(r) || r.warrants <= 0} onClick={() => act('search')}>ОБЫСК</Button>
-                {auth.buyWarrant && (
+                {auth.buyWarrant && !lesson && (
                   <Button small variant="ghost" disabled={progress.value.budget < BALANCE.day.warrantPrice} onClick={() => buyWarrant()}>
                     ОРДЕР ${BALANCE.day.warrantPrice}
                   </Button>
                 )}
               </div>
               <p class="dim day__help">
-                Допрос и обыск шумят — он настораживается. Архив тихий, но стоит денег.
-                {auth.actions < 3 ? ' Доверия мало — Отдел урезал полномочия.' : ''}
+                {lesson ? 'Допрос и обыск шумят — до него доходит, что ты копаешь.' : 'Допрос и обыск шумят — он настораживается. Архив тихий, но стоит денег.'}
+                {!lesson && auth.actions < 3 ? ' Доверия мало — Отдел урезал полномочия.' : ''}
               </p>
             </div>
           )}
@@ -239,7 +249,8 @@ export function Dossier() {
             {cs.suspects.map((s) => {
               const struckOut = cs.struck.includes(s.index);
               const dead = cs.dead.includes(s.index);
-              const off = !fitsJournal(cs, s) || dead;
+              const cleared = isCleared(cs, s.index);
+              const off = !fitsJournal(cs, s) || dead || cleared;
               return (
                 <button
                   key={s.index}
@@ -253,7 +264,8 @@ export function Dossier() {
                     <span class="suspect__name">{s.name}</span>
                     <span class="suspect__job">{s.job}</span>
                     {dead && <span class="alibi alibi--clear">убит — свидетель замолчал</span>}
-                    {!dead && r.interrogated.includes(s.index) && <span class="alibi alibi--none">допрошен</span>}
+                    {cleared && <span class="alibi alibi--clear">алиби подтверждено</span>}
+                    {!dead && !cleared && r.interrogated.includes(s.index) && <span class="alibi alibi--none">допрошен</span>}
                     {LAYERS.map((l) => {
                       const k = knownAbout(cs, s, l);
                       const picked = pickedTrait(cs, l);

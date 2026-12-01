@@ -45,7 +45,11 @@ describe('tutorial', () => {
   });
 
   it('every tip has text', () => {
-    for (const step of Object.values(COACH)) expect(step.text.length).toBeGreaterThan(20);
+    const ctx = { left: ['Грач', 'Лосев'], cleared: 'Мельник' };
+    for (const step of Object.values(COACH)) {
+      const text = typeof step.text === 'string' ? step.text : step.text(ctx);
+      expect(text.length).toBeGreaterThan(20);
+    }
   });
 });
 
@@ -69,6 +73,34 @@ describe('training case', () => {
     // Replaying it later: no second reward, no second tour.
     const again = settleCase(p, { ...a, tutorial: true }, a.cs.killerIndex);
     expect(again).toMatchObject({ kind: 'solved', reward: 0 });
+  });
+
+  it('the lesson: three share his profile, a paper clears one, a talk another, a search finds the axe', async () => {
+    const { TRAINING_CASE } = await import('../src/data/cases');
+    const { killerKey } = await import('../src/core/killer');
+    const { takeEvidence, isCleared } = await import('../src/core/caseGen');
+    const { interrogate, searchHome } = await import('../src/core/day');
+    const r = { ...createRun(TRAINING_CASE, 'training'), tutorial: true };
+    const { cs } = r;
+    const same = cs.suspects.filter((s) => killerKey(s.traits) === killerKey(cs.killer));
+    expect(same).toHaveLength(3);
+    // Nobody else holds his weapon: the briefing's axe leaves exactly those three.
+    expect(cs.suspects.filter((s) => s.traits.tool === cs.killer.tool)).toHaveLength(3);
+    const paper = takeEvidence(cs)!;
+    expect(paper.clears).toBeDefined();
+    expect(paper.clears).not.toBe(cs.killerIndex);
+    expect(isCleared(cs, paper.clears!)).toBe(true);
+    const other = same.find((s) => s.index !== cs.killerIndex && s.index !== paper.clears)!;
+    const talk = interrogate(r, other.index);
+    expect(talk.ok && talk.note?.clears).toBe(other.index);
+    const him = interrogate(r, cs.killerIndex);
+    expect(him.ok && him.note?.clears).toBeUndefined();
+    expect(isCleared(cs, cs.killerIndex)).toBe(false);
+    const search = searchHome(r, cs.killerIndex);
+    expect(search.ok && search.note?.proves).toBe(cs.killerIndex);
+    // The scale rises, but in the lesson he doesn't act on it.
+    expect(r.alert).toBeGreaterThan(0);
+    expect(r.alertLog).toEqual([]);
   });
 
   it('a wrong arrest in training costs nothing', async () => {

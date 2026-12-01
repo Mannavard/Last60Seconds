@@ -10,6 +10,11 @@
 .chip--tight { color: #9fd78c; }
 .chip--high { color: #86ecf6; }
 .chip--open { color: #d8d4e6; }
+.chip--bad { background: #d0453a; border-color: #ff7a6e; color: #fff; animation: chip-pulse 1s ease-in-out infinite alternate; }
+.chip--good { background: #4fbf6a; border-color: #9cf0ae; color: #04140a; animation: chip-pulse 1s ease-in-out infinite alternate; }
+@keyframes chip-pulse { from { box-shadow: 0 0 0 0 currentColor; } to { box-shadow: 0 0 6px 1px currentColor; } }
+@media (prefers-reduced-motion: reduce) { .chip--bad, .chip--good { animation: none; } }
+.coach p .chip { font-size: .85em; vertical-align: 1px; }
 .chip--hl { background: var(--warn); border-color: var(--warn); color: #000; }
 .chips { display: flex; flex-wrap: wrap; gap: 3px; }
 

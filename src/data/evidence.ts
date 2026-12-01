@@ -31,6 +31,39 @@ export const EVIDENCE_LINES: Record<LayerId, Record<string, { is: string; not: s
   },
 };
 
+/**
+ * Alibis: records with a time on them that someone else keeps — a person who has one
+ * couldn't have been in that house that night. `{name}` is the person.
+ */
+export const HOUSE_ALIBI = {
+  title: 'Счёт за межгород',
+  text: 'распечатка звонков: в ту ночь в 22:40 жертва звонила ему домой, в Тверь, и они проговорили восемнадцать минут. К полуночи из Твери сюда не доехать.',
+};
+
+/** What an interrogation turns up when the person really was somewhere else. */
+export const ALIBI_LINES: readonly string[] = [
+  'ночевал в вытрезвителе. Квитанция: доставлен в 22:15, отпущен в 07:00. Дежурный помнит его в лицо.',
+  'стоял ночную смену. Журнал проходной: вход в 21:55, выход в 06:05, подпись мастера.',
+  'лежал в третьей больнице с переломом. Выписка: на стационаре с десятого по двадцатое.',
+  'вёл ночной эфир. Прямой эфир с 23:00 до часу ночи — его слышал весь город.',
+  'был на юбилее в ресторане. Фото с впечатанным временем: 23:50, он с бокалом в руке.',
+  'сидел в отделении: задержан за драку в 22:30, отпущен утром. Протокол с подписью дежурного.',
+];
+
+/** What an interrogation of the killer gives: nothing he can prove. */
+export const NO_ALIBI = 'где был той ночью, толком не говорит. Путается во времени, злится. Алиби нет.';
+
+/** A search of an innocent's home. */
+export const SEARCH_EMPTY = 'ничего, что связывало бы его с делом.';
+
+/** What a search of the killer's home turns up, by weapon. */
+export const WEAPON_FOUND: Record<string, string> = {
+  axe: 'под половицей в кладовке — топор, завёрнутый в мешковину. На обухе засохшая кровь, лезвие сточено о чужие двери.',
+  knife: 'в коробке из-под обуви — нож с тёмными пятнами у рукояти и точильный камень.',
+  hammer: 'в ящике с инструментами — молоток, отмытый слишком старательно. В щели у бойка осталась кровь.',
+  shock: 'в шкафу — самодельный шокер на автомобильном аккумуляторе. Контакты обуглены.',
+};
+
 /** Where in the victim's house a bundle of papers turns up. */
 export const EVIDENCE_TITLES: readonly string[] = [
   'Ящик письменного стола',

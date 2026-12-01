@@ -26,6 +26,14 @@ export interface Evidence {
   id: number;
   title: string;
   facts: PersonFact[];
+  /** What the paper says in words, when it is about one person rather than traits (alibi, weapon). */
+  text?: string;
+  /** Proves this person couldn't have done it (an alibi): the card is crossed out for good. */
+  clears?: number;
+  /** Ties this person to the murders (the weapon found at his place). */
+  proves?: number;
+  /** Who `text` is about when it neither clears nor proves (e.g. "no alibi"). */
+  about?: number;
 }
 
 export interface CaseState {
@@ -50,6 +58,12 @@ export interface CaseState {
   dead: number[];
   /** Everyone's traits are on the cards from the start (the tutorial). */
   open?: boolean;
+  /** Suspects with a proven alibi: out of the case, whatever the journal says. */
+  cleared?: number[];
+  /** Alibis an interrogation turns up, by suspect (so far only the tutorial has them). */
+  alibis?: Record<number, string>;
+  /** What a search of the killer's home finds. */
+  weapon?: string;
 }
 
 /**
@@ -151,7 +165,17 @@ export function takeEvidence(cs: CaseState): Evidence | null {
   const next = cs.deck.find((e) => !cs.found.includes(e.id));
   if (!next) return null;
   cs.found.push(next.id);
+  if (next.clears !== undefined) clearSuspect(cs, next.clears);
   return next;
+}
+
+/** A proven alibi: the person is out of the case. */
+export function clearSuspect(cs: CaseState, index: number): void {
+  cs.cleared = [...(cs.cleared ?? []).filter((i) => i !== index), index];
+}
+
+export function isCleared(cs: CaseState, index: number): boolean {
+  return Boolean(cs.cleared?.includes(index));
 }
 
 /** Every fact found so far. */
@@ -180,7 +204,8 @@ export function knownAbout(cs: CaseState, s: Suspect, layer: LayerId): Known {
 /** How many of the killer's traits the evidence proves (the arrest holds up in court). */
 export function proofAgainst(cs: CaseState, index: number): number {
   const s = cs.suspects[index];
-  return LAYERS.filter((l) => knownAbout(cs, s, l).trait === s.traits[l]).length;
+  const weapon = cs.notes.some((n) => n.proves === index) ? 1 : 0;
+  return LAYERS.filter((l) => knownAbout(cs, s, l).trait === s.traits[l]).length + weapon;
 }
 
 export type Clue = { kind: 'trait'; layer: LayerId; trait: TraitDef } | { kind: 'evidence'; evidence: Evidence } | { kind: 'surplus' };

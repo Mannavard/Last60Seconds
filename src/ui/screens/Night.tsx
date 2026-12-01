@@ -44,16 +44,17 @@ export function Night() {
     const ph = phase.value;
     const nn = rr.cs.night;
     if (nn === 1) {
-      if (ph === 'recon') void (coachTry('n1-intro') || (bubble.value && coachTry('n1-rumor')) || coachTry('n1-tags') || coachTry('n1-next'));
+      if (ph === 'recon') void (coachTry('n1-intro') || coachTry('n1-tags') || coachTry('n1-axe') || (bubble.value && coachTry('n1-rumor')) || coachTry('n1-next'));
       else if (ph === 'hide') {
         computeSafeHint();
-        coachTry('n1-hide');
+        // The sounds tip can miss recon (he came up before it was shown) — then it opens the hiding.
+        void (coachTry('n1-rumor') || coachTry('n1-hide'));
       } else if (!finished.value) coachTry('n1-purge');
       else if (purge.value?.observations.length) coachTry('n1-result');
     } else if (nn === 2 && ph === 'recon' && (uvCharges.value > 0 || uvRoom.value !== null)) {
       void (uvRoom.value === null ? coachTry('n2-uv') : coachTry('n2-search'));
     } else if (nn >= 3 && ph === 'recon') {
-      void (coachTry('n3-actions') || coachTry('n3-free'));
+      coachTry('n3-free');
     }
   }, [phase.value, finished.value, bubble.value, uvRoom.value, coach.value, purge.value, r?.cs.night]);
 

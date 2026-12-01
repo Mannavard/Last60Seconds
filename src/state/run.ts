@@ -73,18 +73,17 @@ export function toggleMark(layer: LayerId, traitId: string): void {
 
 /**
  * Found ✉: the next bundle of papers about the people on the board.
- * The tutorial (everyone's traits are open) still turns it into a fact about the killer.
+ * With everyone's traits open (the tutorial), a ✉ past the prepared papers is a fact about the killer.
  */
 export function awardClues(count: number): Clue[] {
   const cur = run.value;
   if (!cur || count <= 0) return [];
   const cs = structuredClone(cur.cs);
-  const clues: Clue[] = cs.open
-    ? revealClues(nightRng(cur).fork('clues'), cs, count)
-    : Array.from({ length: count }, (): Clue => {
-        const evidence = takeEvidence(cs);
-        return evidence ? { kind: 'evidence', evidence } : { kind: 'surplus' };
-      });
+  const clues: Clue[] = Array.from({ length: count }, (_, i): Clue => {
+    const evidence = takeEvidence(cs);
+    if (evidence) return { kind: 'evidence', evidence };
+    return cs.open ? revealClues(nightRng(cur).fork(`clues-${i}`), cs, 1)[0] : { kind: 'surplus' };
+  });
   run.value = { ...cur, cs };
   updateProgress((p) => {
     for (const c of clues) if (c.kind === 'trait') markTraitSeen(p, c.layer, cs.killer[c.layer]);

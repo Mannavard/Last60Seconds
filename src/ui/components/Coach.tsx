@@ -1,5 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { COACH } from '../../data/tutorial';
+import { COACH, type CoachCtx } from '../../data/tutorial';
+import { fitsJournal, isCleared } from '../../core/caseGen';
+import { run } from '../../state/run';
+import { TAG_IDS, type TagId } from '../../data/tags';
+import { TagChip } from './TagChip';
 import { coach, coachDone, skipTutorial } from '../../state/tutorial';
 import { Portrait } from '../office/panels';
 import { DESKTOP_QUERY } from '../useDesktop';
@@ -90,11 +94,27 @@ export function Coach() {
         <Portrait id="doctor" size={44} />
         <span class="coach__who">ДОКТОР ВЕЛЬЦ</span>
       </div>
-      <p>{step.text}</p>
+      <p>{coachText(typeof step.text === 'string' ? step.text : step.text(coachCtx()), step.tags)}</p>
       <div class="coach__actions">
         <button type="button" class="coach__skip" onClick={skipTutorial}>Пропустить обучение</button>
         <button type="button" class="btn btn--small" onClick={coachDone}>ПОНЯТНО ▶</button>
       </div>
     </div>
+  );
+}
+
+/** Who is still in the case: the names a tip may mention. */
+function coachCtx(): CoachCtx {
+  const cs = run.value?.cs;
+  if (!cs) return { left: [], cleared: null };
+  const left = cs.suspects.filter((s) => fitsJournal(cs, s) && !cs.struck.includes(s.index) && !isCleared(cs, s.index) && !cs.dead.includes(s.index));
+  const last = cs.cleared?.[cs.cleared.length - 1];
+  return { left: left.map((s) => s.name), cleared: last === undefined ? null : cs.suspects[last].name };
+}
+
+/** The tip's text with `{wood}`-style words drawn as the same chips the spot cards show. */
+function coachText(text: string, marks?: Partial<Record<TagId, 'bad' | 'good'>>) {
+  return text.split(/\{(\w+)\}/).map((part, i) =>
+    i % 2 === 1 && (TAG_IDS as readonly string[]).includes(part) ? <TagChip key={i} tag={part as TagId} mark={marks?.[part as TagId]} /> : part,
   );
 }

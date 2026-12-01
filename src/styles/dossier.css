@@ -101,6 +101,8 @@
 .suspect__trait.unknown { color: #6a6488; }
 .evidence__facts { margin: 6px 0 0; padding-left: 18px; }
 .evidence__facts li { margin: 2px 0; }
+.evidence__stamp { display: inline-block; margin-left: 8px; padding: 0 5px; border: 2px solid var(--ok); color: var(--ok); font-family: var(--hd); font-size: 10px; letter-spacing: 1px; transform: rotate(-4deg); vertical-align: 1px; }
+.evidence__stamp--proof { border-color: var(--red); color: var(--red); }
 
 .debrief { text-align: left; width: min(620px, 100%); }
 .debrief ul { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 3px; font-size: 16px; }

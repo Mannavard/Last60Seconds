@@ -1,6 +1,7 @@
 import { BALANCE } from '../data/balance';
 import { LAYERS, TRAITS, type LayerId, type TraitDef } from '../data/traits';
-import { knownAbout, type Evidence, type PersonFact } from './caseGen';
+import { clearSuspect, isCleared, knownAbout, type Evidence, type PersonFact } from './caseGen';
+import { NO_ALIBI, SEARCH_EMPTY } from '../data/evidence';
 import { Rng } from './rng';
 import type { Run } from './run';
 
@@ -25,16 +26,16 @@ function unknownLayers(run: Run, index: number): LayerId[] {
 
 const isFact = (run: Run, suspect: number, layer: LayerId): PersonFact => ({ suspect, layer, trait: run.cs.suspects[suspect].traits[layer], is: true });
 
-function addNote(run: Run, title: string, facts: PersonFact[]): Evidence | null {
-  if (!facts.length) return null;
-  const note: Evidence = { id: 1000 + run.cs.notes.length, title, facts };
+function addNote(run: Run, title: string, facts: PersonFact[], extra: Partial<Evidence> = {}): Evidence | null {
+  if (!facts.length && !extra.text) return null;
+  const note: Evidence = { id: 1000 + run.cs.notes.length, title, facts, ...extra };
   run.cs.notes.push(note);
   return note;
 }
 
-/** Can the player act today at all? */
+/** Can the player act today at all? (The tutorial teaches the day too.) */
 export function canAct(run: Run): boolean {
-  return run.dayLeft > 0 && !run.cs.open;
+  return run.dayLeft > 0 && (!run.cs.open || Boolean(run.tutorial));
 }
 
 export function archivePrice(panic: number): number {
@@ -48,6 +49,18 @@ export function archivePrice(panic: number): number {
 export function interrogate(run: Run, index: number): DayResult {
   if (!canAct(run)) return { ok: false, reason: 'Сегодня больше ничего не успеть.' };
   if (run.cs.dead.includes(index)) return { ok: false, reason: 'Его уже не допросить.' };
+  if (isCleared(run.cs, index)) return { ok: false, reason: 'Его алиби уже проверено. Он ни при чём.' };
+  const title = `Допрос: ${run.cs.suspects[index].name}`;
+  // Where people can say where they were that night, the talk is about that (so far: the tutorial).
+  if (run.cs.alibis) {
+    const alibi = run.cs.alibis[index];
+    run.dayLeft -= 1;
+    if (!run.interrogated.includes(index)) run.interrogated.push(index);
+    if (alibi) clearSuspect(run.cs, index);
+    const note = addNote(run, title, [], alibi ? { text: alibi, clears: index } : { text: NO_ALIBI, about: index });
+    const reactions = addNoise(run, index === run.cs.killerIndex ? BALANCE.noise.askHim : BALANCE.noise.askOther);
+    return { ok: true, note, reactions };
+  }
   const rng = new Rng(run.seed).fork(`ask-${run.cs.night}-${index}-${run.cs.notes.length}`);
   const facts: PersonFact[] = [];
   const own = unknownLayers(run, index);
@@ -61,7 +74,7 @@ export function interrogate(run: Run, index: number): DayResult {
   }
   run.dayLeft -= 1;
   if (!run.interrogated.includes(index)) run.interrogated.push(index);
-  const note = addNote(run, `Допрос: ${run.cs.suspects[index].name}`, facts);
+  const note = addNote(run, title, facts);
   const reactions = addNoise(run, index === run.cs.killerIndex ? BALANCE.noise.askHim : BALANCE.noise.askOther);
   return { ok: true, note, reactions };
 }
@@ -82,7 +95,9 @@ export function searchHome(run: Run, index: number): DayResult {
   if (run.cs.dead.includes(index)) return { ok: false, reason: 'Квартиру уже опечатали.' };
   run.dayLeft -= 1;
   run.warrants -= 1;
-  const note = addNote(run, `Обыск у: ${run.cs.suspects[index].name}`, unknownLayers(run, index).map((l) => isFact(run, index, l)));
+  const him = index === run.cs.killerIndex;
+  const found = him && run.cs.weapon ? { text: run.cs.weapon, proves: index } : run.cs.weapon ? { text: SEARCH_EMPTY, about: index } : {};
+  const note = addNote(run, `Обыск у: ${run.cs.suspects[index].name}`, unknownLayers(run, index).map((l) => isFact(run, index, l)), found);
   const reactions = addNoise(run, index === run.cs.killerIndex ? BALANCE.noise.searchHim : BALANCE.noise.searchOther);
   return { ok: true, note, reactions };
 }
@@ -101,7 +116,8 @@ export function addNoise(run: Run, amount: number): string[] {
   const before = run.alert;
   run.alert = Math.min(BALANCE.alert.flee, run.alert + amount);
   const out: string[] = [];
-  for (const t of BALANCE.alert.thresholds) if (before < t && run.alert >= t) out.push(react(run));
+  // The tutorial shows the scale rising but keeps him from acting on it.
+  if (!run.tutorial) for (const t of BALANCE.alert.thresholds) if (before < t && run.alert >= t) out.push(react(run));
   if (before < BALANCE.alert.flee && run.alert >= BALANCE.alert.flee) {
     run.cs.maxNights = run.cs.night;
     out.push('Он собирает вещи. Утром его в городе уже не будет — решай сейчас.');
