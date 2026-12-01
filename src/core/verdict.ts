@@ -2,6 +2,7 @@ import { isKiller, proofAgainst } from './caseGen';
 import { BALANCE } from '../data/balance';
 import { addFlag, addPanic, gainShards, gainStar, hasTalent, loseStar, markSolved, offerPerks, type Progress } from './progress';
 import { SHARDS } from '../data/memories';
+import { archiveFlag, isArchiveCase } from '../data/archive';
 import { caseById, FINAL_CASE, isRevengeCase, isTestCase, REVENGE_BASE, TRAINING_CASE } from '../data/cases';
 import { LAYERS } from '../data/traits';
 import { Rng } from './rng';
@@ -108,6 +109,9 @@ function settle(p: Progress, run: Run, suspect: number | null): Verdict {
       p.daily[caseId] = best === undefined ? cs.night : Math.min(best, cs.night);
     } else if (isTestCase(caseId)) {
       // A test case: nothing to unlock.
+    } else if (isArchiveCase(caseId)) {
+      // An old real case: solved once, its true story is yours to read (and the next one opens).
+      addFlag(p, archiveFlag(caseId));
     } else if (isRevengeCase(caseId)) {
       addFlag(p, 'revenge');
     } else if (caseId > COPYCAT_BASE) {

@@ -87,14 +87,28 @@ export function authority(stars: number) {
 /** The killer of the training case: a lame axe-man who listens and starts at the door. */
 export const TRAINING_KILLER = { sense: 'ear', phobia: 'lame', pattern: 'brawler', tool: 'axe' } as const;
 
-export function createRun(info: CaseInfo, seed: string, pool: TraitPool = BASE_POOL, pact: PactId[] = [], ctx: RunContext = {}): Run {
+/**
+ * The case's own traits always join the pool: a hinted arsonist among suspects who could never be
+ * arsonists would give the case away in the briefing.
+ */
+function withCaseTraits(pool: TraitPool, info: CaseInfo): TraitPool {
+  const add: [LayerId, string][] = [];
+  if (info.hint) add.push([info.hint.layer, info.hint.trait]);
+  for (const [l, id] of Object.entries(info.fixed ?? {})) add.push([l as LayerId, id as string]);
+  const out = { ...pool } as Record<LayerId, readonly string[]>;
+  for (const [l, id] of add) if (!out[l].includes(id)) out[l] = [...out[l], id];
+  return out as TraitPool;
+}
+
+export function createRun(info: CaseInfo, seed: string, basePool: TraitPool = BASE_POOL, pact: PactId[] = [], ctx: RunContext = {}): Run {
+  const pool = withCaseTraits(basePool, info);
   const stars = ctx.stars ?? 3;
   const auth = authority(stars);
   const panic = ctx.panic ?? 0;
   const base = (cs: CaseState): Run => ({
     caseId: info.id, seed, cs, rumors: [], observations: [], deaths: 0, pool, pact,
     interrogated: [], searched: [], alert: Math.min(BALANCE.alert.flee - 1, panic * BALANCE.alert.perPanic),
-    extraChecks: 0, stars, ...(ctx.inside ? { inside: true } : {}),
+    extraChecks: info.extraChecks ?? 0, stars, ...(ctx.inside ? { inside: true } : {}),
   });
   if (info.id === FINAL_CASE.id) {
     // The final case: his traits are the agent's own, and the agent is on the board.
@@ -123,11 +137,12 @@ export function createRun(info: CaseInfo, seed: string, pool: TraitPool = BASE_P
   // The training killer is fixed whole, so every run of the lesson is the same story.
   const fixed = info.id === TRAINING_CASE.id
     ? TRAINING_KILLER
-    : { ...(info.hint ? { [info.hint.layer]: info.hint.trait } : {}), ...(info.pattern ? { pattern: info.pattern } : {}) };
+    : { ...(info.fixed ?? {}), ...(info.hint ? { [info.hint.layer]: info.hint.trait } : {}) };
   const cs = generateCase(new Rng(seed).fork('case'), {
     fixed,
     revealed: info.hint ? [info.hint.layer] : [],
     pool,
+    ...(info.suspects ? { suspectCount: info.suspects } : {}),
   });
   cs.night = 1;
   if (info.id !== TRAINING_CASE.id) cs.maxNights = auth.nights;

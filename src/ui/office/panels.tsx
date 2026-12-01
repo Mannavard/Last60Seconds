@@ -3,7 +3,8 @@ import {
   allMemories, canChooseDifficulty, dueFugitives, buyGadget, carryTrophy, gadgetPrice, markHeard, markReacted, MAX_STARS, memoriesUnlocked, openSlot, switchSlot, toggleLoadout, togglePact,
 } from '../../core/progress';
 import { CABINET } from '../../data/cabinet';
-import { CASES, FINAL_CASE, TEST_CASES, TRAINING_CASE, copycatCase, dailyCase, dailyId, revengeCase, type CaseInfo } from '../../data/cases';
+import { ARCHIVE_CASES, archiveFlag, archiveOpen } from '../../data/archive';
+import { CASES, FINAL_CASE, TEST_CASES, TRAINING_CASE, caseLabel, copycatCase, dailyCase, dailyId, revengeCase, type CaseInfo } from '../../data/cases';
 import { BALANCE } from '../../data/balance';
 import { DIFFICULTIES, DIFFICULTY_ORDER } from '../../data/difficulty';
 import { authority } from '../../core/run';
@@ -88,7 +89,50 @@ export function CasesPanel() {
           );
         })}
       </div>
+      <ArchiveFolder open={storyDone} />
     </div>
+  );
+}
+
+/**
+ * The archive (Part 47): old cases from real history, after the story. Each opens when the one
+ * before it is solved; a solved one keeps its true story in the briefing.
+ */
+function ArchiveFolder({ open }: { open: boolean }) {
+  const flags = progress.value.flags;
+  return (
+    <section class="archive">
+      <h3 class="archive__head">АРХИВ · ПО РЕАЛЬНЫМ ДЕЛАМ</h3>
+      {!open ? (
+        <p class="dim">Папка опечатана. Её откроют, когда раскроешь все дела сюжета.</p>
+      ) : (
+        <>
+          <p class="dim">Старые дела, которые были на самом деле. Имена изменены. Настоящую историю прочтёшь, когда раскроешь.</p>
+          <div class="hub-cases">
+            {ARCHIVE_CASES.map((c) => {
+              const ready = archiveOpen(c.id, flags);
+              const solved = flags.includes(archiveFlag(c.id));
+              return (
+                <button
+                  type="button"
+                  key={c.id}
+                  class={`case-card case-card--archive${solved ? ' case-card--solved' : ''}`}
+                  disabled={!ready}
+                  onClick={() => go('briefing', { caseId: c.id })}
+                >
+                  <CasePhoto info={c} locked={!ready} />
+                  <span class="case-card__info">
+                    <span class="case-card__num">{caseLabel(c.id)} · {solved ? 'РАСКРЫТО' : ready ? `ПОДОЗРЕВАЕМЫХ: ${c.suspects ?? BALANCE.suspectCount}` : 'ЗАКРЫТО'}</span>
+                    <span class="case-card__title">{ready ? c.title : '???'}</span>
+                    <span class="case-card__teaser">{ready ? c.teaser : 'Сначала раскрой предыдущее.'}</span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </>
+      )}
+    </section>
   );
 }
 

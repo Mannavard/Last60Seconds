@@ -126,6 +126,8 @@
 .night__row { display: flex; gap: 8px; flex-wrap: wrap; }
 /* "Search" duplicated on the map, next to the spot you stand at. */
 .pin-act { position: absolute; z-index: 6; transform: translate(-50%, 0); white-space: nowrap; background: #000; }
+/* Keep the centering on press: .btn:active's own translate would drop the -50% and jump the button out from under the cursor. */
+.pin-act:active:not(:disabled) { transform: translate(calc(-50% + 2px), 2px); }
 
 /* The dive screen before each night: the house waits behind it. */
 .dive { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(5, 4, 16, 0.88); animation: coach-shade-in 0.4s ease-out; }

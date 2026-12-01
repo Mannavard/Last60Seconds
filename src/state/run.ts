@@ -10,6 +10,7 @@ import { settleCase, type Verdict } from '../core/verdict';
 import { buildReport } from '../core/report';
 import { caseById, COPYCAT_BASE, DAILY_MIN, FINAL_CASE, isRevengeCase, isStoryCase, isTestCase, REVENGE_BASE, TRAINING_CASE } from '../data/cases';
 import { BALANCE } from '../data/balance';
+import { isArchiveCase } from '../data/archive';
 import { Rng } from '../core/rng';
 import { BASE_POOL, FULL_POOL, LAYERS, poolFor, type LayerId } from '../data/traits';
 import { progress } from './progress';
@@ -24,7 +25,8 @@ export function startRun(caseId: number): void {
   const story = isStoryCase(caseId);
   // Story cases grow their trait pool with every solved case; copycats and the daily use everything.
   const pool = story ? poolFor(p.solvedCases.length) : FULL_POOL;
-  const pact = caseId > COPYCAT_BASE && caseId < DAILY_MIN && !isTestCase(caseId) ? [...p.pact] : [];
+  // Copycats take the pact you chose; later story cases come with their own conditions.
+  const pact = info.pact ? [...info.pact] : caseId > COPYCAT_BASE && caseId < DAILY_MIN && !isTestCase(caseId) && !isArchiveCase(caseId) ? [...p.pact] : [];
   const seed = caseId === TRAINING_CASE.id ? 'training' : caseId >= DAILY_MIN ? `daily-${caseId}` : `${caseId}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
   // The training case is the tutorial, every time it's played.
   // Trust decides what you may do; the city's panic makes him jumpy; a returning killer brings his old file.

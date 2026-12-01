@@ -1,4 +1,6 @@
 import type { Killer, LayerId } from './traits';
+import type { PactId } from './meta';
+import { ARCHIVE_BASE, ARCHIVE_CASES, isArchiveCase } from './archive';
 
 /** One authored hint: a trait fixed for this case and shown in the briefing as the first clue. */
 export interface CaseHint<L extends LayerId = LayerId> {
@@ -21,8 +23,14 @@ export interface CaseInfo {
   photo: { x: number; y: number; zoom: number };
   /** He hides inside the houses before the victims come home (Part 46). Unset: decided per run. */
   inside?: boolean;
-  /** Fixes his habit regardless of the hint (test cases). */
-  pattern?: Killer['pattern'];
+  /** Traits fixed for this case besides the hinted one (not shown in the briefing). */
+  fixed?: Partial<Killer>;
+  /** People on the board (default BALANCE.suspectCount). */
+  suspects?: number;
+  /** Harder cases (none in the story: story cases introduce one new thing each, gently): more checks every night… */
+  extraChecks?: number;
+  /** …and the night itself is against you (the same conditions as the copycats' pact). */
+  pact?: readonly PactId[];
 }
 
 /**
@@ -93,6 +101,33 @@ export const CASES: readonly CaseInfo[] = [
       'Это дело раскроет только тот, кто научился читать убийцу без подсказок.',
     ],
     photo: { x: 48, y: 60, zoom: 3 },
+  },
+  {
+    id: 6,
+    title: 'Поджигатель',
+    district: 'Слобода у кладбища',
+    victims: 3,
+    teaser: 'Уходя, он поджигает дом.',
+    plot: [
+      'Три сгоревших дома. Пожарные говорят: горело сразу в двух местах, и всегда в дальних комнатах.',
+      'Жертв находили не там, где он бил, — а у запертых окон в дальних комнатах. Огонь отрезал им выход.',
+    ],
+    hint: { layer: 'pattern', trait: 'arson', text: 'Два очага в каждом доме, в дальних комнатах. Уходя, он поджигает.' },
+    photo: { x: 52, y: 64, zoom: 2.4 },
+  },
+  {
+    id: 7,
+    title: 'Жилец',
+    district: 'Коттеджи за кольцевой',
+    victims: 2,
+    teaser: 'Он уже в доме, когда жертва возвращается.',
+    plot: [
+      'Двери не взломаны, окна целы. Соседи за неделю до видели свет на чердаке пустого дома.',
+      'В каждом доме нашли лежанку: одеяло, фантики, бутылку. Он жил там, пока хозяева спали.',
+    ],
+    hint: { layer: 'tool', trait: 'knife', text: 'Одеяла и шторы в домах распороты длинными аккуратными разрезами. У него нож.' },
+    inside: true,
+    photo: { x: 74, y: 38, zoom: 2.3 },
   },
 ];
 
@@ -200,56 +235,18 @@ export const FINAL_CASE: CaseInfo = {
   photo: { x: 86, y: 40, zoom: 2.6 },
 };
 
-/* ---------- Test cases: one new mechanic each, to try it on its own (dev builds only) ---------- */
+/* ---------- Test cases: one new mechanic on its own, before it joins the story (dev builds only) ---------- */
 
 export const TEST_BASE = 9_000;
 export const isTestCase = (id: number) => id > TEST_BASE && id < REVENGE_BASE;
 
-export const TEST_CASES: readonly CaseInfo[] = [
-  {
-    id: TEST_BASE + 1,
-    title: 'Поджигатель',
-    district: 'Тест · Слобода у кладбища',
-    victims: 3,
-    teaser: 'Уходя, он поджигает дом. Прячься так, чтобы успеть выбежать.',
-    plot: [
-      'Три сгоревших дома. Пожарные говорят: горело сразу в двух местах, и всегда дальние комнаты.',
-      'Жертв находили не там, где он бил, — а у запертых окон в дальних комнатах. Огонь отрезал им выход.',
-    ],
-    hint: { layer: 'pattern', trait: 'arson', text: 'Два очага в каждом доме, в дальних комнатах. Уходя, он поджигает.' },
-    photo: { x: 52, y: 64, zoom: 2.4 },
-  },
-  {
-    id: TEST_BASE + 2,
-    title: 'Жилец',
-    district: 'Тест · Коттеджи за кольцевой',
-    victims: 2,
-    teaser: 'Он уже в доме, когда жертва возвращается.',
-    plot: [
-      'Двери не взломаны, окна целы. Соседи за неделю до видели свет на чердаке пустого дома.',
-      'В каждом доме нашли лежанку: одеяло, фантики, бутылку. Он жил там, пока хозяева спали.',
-    ],
-    inside: true,
-    photo: { x: 74, y: 38, zoom: 2.3 },
-  },
-  {
-    id: TEST_BASE + 3,
-    title: 'Жилец с канистрой',
-    district: 'Тест · Посёлок у карьера',
-    victims: 4,
-    teaser: 'Он уже в доме. И уходя, он его поджигает.',
-    plot: [
-      'Лежанка на чердаке — и два очага пожара. Он прятался в доме, а уходя, сжёг его.',
-      'Оба новых почерка сразу: угроза изнутри и огонь на выходе.',
-    ],
-    inside: true,
-    pattern: 'arson',
-    photo: { x: 36, y: 52, zoom: 2.6 },
-  },
-];
+/** Empty while every mechanic has its own story case (the arsonist — №6, the lair — №7). */
+export const TEST_CASES: readonly CaseInfo[] = [];
 
 export function caseById(id: number): CaseInfo {
   if (id === TRAINING_CASE.id) return TRAINING_CASE;
+  const old = ARCHIVE_CASES.find((c) => c.id === id);
+  if (old) return old;
   const test = TEST_CASES.find((c) => c.id === id);
   if (test) return test;
   if (id === FINAL_CASE.id) return FINAL_CASE;
@@ -267,6 +264,7 @@ export const isStoryCase = (id: number) => id < COPYCAT_BASE;
 export function caseLabel(id: number): string {
   if (id >= DAILY_MIN) return 'ДЕНЬ';
   if (isTestCase(id)) return `Т-${id - TEST_BASE}`;
+  if (isArchiveCase(id)) return `А-${id - ARCHIVE_BASE}`;
   if (isRevengeCase(id)) return `Р-${id - REVENGE_BASE}`;
   if (id > COPYCAT_BASE) return `П-${id - COPYCAT_BASE}`;
   return `№${id}`;

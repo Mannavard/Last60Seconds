@@ -6,7 +6,9 @@ import { startRun } from '../../state/run';
 import { clearNight } from '../../state/night';
 import { resetPurge } from '../../state/purgePlayer';
 import { GADGETS } from '../../data/office';
-import { TROPHIES } from '../../data/meta';
+import { PACT, TROPHIES } from '../../data/meta';
+import { ARCHIVE_CASES, archiveFlag } from '../../data/archive';
+import { RealStory } from '../components/RealStory';
 import { progress } from '../../state/progress';
 import { Button } from '../components/Button';
 import { CasePhoto } from '../components/CasePhoto';
@@ -19,6 +21,8 @@ export function Briefing() {
   const fugitive = isRevengeCase(caseId) ? progress.value.fugitives.find((f) => f.n === caseId - REVENGE_BASE) : undefined;
   const info = fugitive ? revengeCase(fugitive.n, fugitive.title) : caseById(caseId);
   const nights = caseId === 0 || caseId >= DAILY_MIN ? BALANCE.maxNights : authority(progress.value.stars).nights;
+  // An archive case: the real story behind it, readable once solved.
+  const old = ARCHIVE_CASES.find((c) => c.id === info.id);
   const hintTrait: TraitDef | null = info.hint
     ? (TRAITS[info.hint.layer] as Record<string, TraitDef>)[info.hint.trait]
     : null;
@@ -74,11 +78,22 @@ export function Briefing() {
             )}
           </div>
 
+          {(info.pact?.length || info.extraChecks) ? (
+            <div class="clue-box clue-box--threat">
+              <h3>ЧТО ПРОТИВ ТЕБЯ</h3>
+              {info.extraChecks ? <p>Дотошный: каждую ночь проверяет на {info.extraChecks} укрытие больше.</p> : null}
+              {info.pact?.map((id) => <p key={id}>{PACT[id].name}: {PACT[id].desc}</p>)}
+            </div>
+          ) : null}
+
           <p class="briefing__facts">
-            <span>Подозреваемых: <b>{BALANCE.suspectCount}</b></span>
+            <span>Подозреваемых: <b>{info.suspects ?? BALANCE.suspectCount}</b></span>
             <span>Ночей до отъезда: <b>{nights}</b></span>
             <span>С собой: <b>{[...progress.value.loadout.map((g) => `${GADGETS[g].name} ×${progress.value.stock[g] ?? 0}`), ...TROPHIES.filter((t) => t.id === progress.value.trophy).map((t) => t.name)].join(', ') || 'ничего'}</b></span>
           </p>
+          {old && (progress.value.flags.includes(archiveFlag(old.id))
+            ? <RealStory story={old.real} />
+            : <p class="dim briefing__real">Дело из архива: так было на самом деле. Настоящую историю прочтёшь, когда раскроешь.</p>)}
         </div>
       </div>
     </Screen>

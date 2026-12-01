@@ -16,6 +16,8 @@ import { endRun, run } from '../../state/run';
 import { clearNight } from '../../state/night';
 import { resetPurge } from '../../state/purgePlayer';
 import { Button } from '../components/Button';
+import { RealStory } from '../components/RealStory';
+import { ARCHIVE_CASES } from '../../data/archive';
 import { Screen } from '../components/Screen';
 import { reset, route } from '../router';
 
@@ -98,6 +100,11 @@ export function Verdict() {
             <p class="dim">Город не перестанет убивать. Подражатели и дело дня ждут — но теперь ты знаешь, кем был.</p>
           </div>
         )}
+        {(() => {
+          // An archive case: now you get to read what really happened.
+          const old = ARCHIVE_CASES.find((c) => c.id === v.caseId);
+          return old ? <RealStory story={old.real} /> : null;
+        })()}
         {(v.trophies?.length ?? 0) > 0 && <p class="verdict__unlock">Трофей: {v.trophies!.join(', ')}</p>}
         {(v.goals?.length ?? 0) > 0 && (
           <div class="panel verdict__memories">

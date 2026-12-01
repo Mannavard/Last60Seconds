@@ -73,10 +73,10 @@ export const BALANCE = {
    */
   fire: { step: 4, door: 12, ignite: 4, wait: 2, climb: 2, firemen: 30, maxFires: 2 },
   /**
-   * He was in the house all along (intruder.ts): from `from` solved cases on, a case has this
-   * `chance` to be one. Searching near his hiding place turns up something odd.
+   * He was in the house all along (intruder.ts): case 7 is the first; after it (`from` solved cases),
+   * any case has this `chance` to be one. Searching near his hiding place turns up something odd.
    */
-  inside: { from: 2, chance: 0.3 },
+  inside: { from: 7, chance: 0.3 },
 
   /** Fake-out stops: only at spots costing at most `maxExtra` extra steps on his way (or noisy ones). */
   detour: { max: 2, chance: 0.35, playerBias: 0.55, maxExtra: 6 },

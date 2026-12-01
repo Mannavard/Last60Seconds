@@ -1,10 +1,11 @@
 import { pickedTrait } from './caseGen';
 import type { Run } from './run';
 import type { Verdict } from './verdict';
+import { isArchiveCase } from '../data/archive';
 import { COPYCAT_BASE, DAILY_MIN, FINAL_CASE, caseById, isRevengeCase, isTestCase, TRAINING_CASE } from '../data/cases';
 import { LAYERS, type Killer } from '../data/traits';
 
-export type CaseSort = 'training' | 'story' | 'copycat' | 'daily' | 'revenge' | 'final' | 'test';
+export type CaseSort = 'training' | 'story' | 'copycat' | 'daily' | 'revenge' | 'final' | 'test' | 'archive';
 
 /**
  * What the people of the bureau know about the last closed case: the report, the autopsy,
@@ -57,6 +58,7 @@ export function caseSort(caseId: number): CaseSort {
   if (caseId >= DAILY_MIN) return 'daily';
   if (isRevengeCase(caseId)) return 'revenge';
   if (isTestCase(caseId)) return 'test';
+  if (isArchiveCase(caseId)) return 'archive';
   if (caseId > COPYCAT_BASE) return 'copycat';
   return 'story';
 }

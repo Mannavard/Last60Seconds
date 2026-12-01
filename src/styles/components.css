@@ -84,6 +84,8 @@
 .briefing__text p { font-size: 17px; }
 .clue-box { border: 3px solid var(--cyan-dark); background: var(--panel); padding: 12px; margin-top: 12px; box-shadow: 0 0 16px rgba(134, 236, 246, 0.08); }
 .clue-box h3 { color: var(--cyan); margin-bottom: 6px; }
+.clue-box--threat { border-color: var(--red-dark); box-shadow: 0 0 16px rgba(255, 61, 85, 0.08); }
+.clue-box--threat h3 { color: var(--red); }
 .clue-box__fact { color: var(--fg); }
 .clue-box__fact b { color: var(--ok); }
 .briefing__facts { display: flex; gap: 18px; flex-wrap: wrap; color: var(--dim); }
@@ -188,3 +190,15 @@
   .coach p { margin: 4px 0 8px; }
   .coach__head .portrait { width: 34px !important; height: 34px !important; }
 }
+
+/* The archive (Part 47): real cases after the story */
+.archive { margin-top: 18px; border-top: 3px dashed var(--red-dark); padding-top: 12px; }
+.archive__head { color: var(--warn); margin-bottom: 6px; }
+.case-card--archive { border-color: #6b5420; }
+.real-story { margin-top: 14px; border: 3px solid #6b5420; background: #17120a; padding: 14px; text-align: left; }
+.real-story__kicker { font-family: var(--font-head); font-size: 9px; color: var(--warn); letter-spacing: 1px; }
+.real-story__title { color: #f3e2b8; margin: 6px 0 2px; }
+.real-story__when { color: #c9b27a; margin-bottom: 8px; }
+.real-story p { line-height: 1.5; }
+.real-story__sources a { color: #c9b27a; }
+.briefing__real { margin-top: 10px; }

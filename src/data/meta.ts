@@ -73,7 +73,7 @@ export const GOALS: readonly Goal[] = [
   { id: 'tools', text: 'Поймать убийц с топором, шокером и ножом', shards: 4, done: (c) => caught(c, 'tool', ['axe', 'shock', 'knife']) },
   { id: 'phobias', text: 'Поймать хромого, клаустрофоба и того, кто боится воды', shards: 4, done: (c) => caught(c, 'phobia', ['lame', 'claustro', 'hydro']) },
   { id: 'patterns', text: 'Поймать педанта, мясника и садиста', shards: 4, done: (c) => caught(c, 'pattern', ['pedant', 'brawler', 'sadist']) },
-  { id: 'story', text: 'Раскрыть все пять дел сюжета', shards: 3, done: (c) => c.storyDone },
+  { id: 'story', text: 'Раскрыть все дела сюжета', shards: 3, done: (c) => c.storyDone },
   { id: 'copycats', text: 'Поймать трёх подражателей', shards: 4, done: (c) => c.copycats >= 3 },
   { id: 'pact3', text: 'Поймать подражателя с тремя условиями пакта', shards: 5, done: (c) => c.solved && c.pact >= 3 },
   { id: 'daily', text: 'Раскрыть дело дня', shards: 2, done: (c) => c.solved && c.daily },
