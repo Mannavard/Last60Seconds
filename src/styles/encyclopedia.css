@@ -1,20 +1,22 @@
 /* Tag chips (shared: encyclopedia, spot strip, dossier) */
 .chip { display: inline-block; font-size: 12px; padding: 0 4px; border: 1px solid currentColor; line-height: 17px; white-space: nowrap; }
-.chip--wood { color: #d29a5e; }
-.chip--metal { color: #aab6c8; }
-.chip--cloth { color: #e095bd; }
-.chip--dark { color: #a08ae0; }
-.chip--light { color: #f2e07c; }
-.chip--water { color: #74baf0; }
-.chip--noise { color: #f2954c; }
-.chip--tight { color: #9fd78c; }
-.chip--high { color: #86ecf6; }
-.chip--open { color: #d8d4e6; }
+.chip--wood { --tag: #d29a5e; color: var(--tag); }
+.chip--metal { --tag: #aab6c8; color: var(--tag); }
+.chip--cloth { --tag: #e095bd; color: var(--tag); }
+.chip--dark { --tag: #a08ae0; color: var(--tag); }
+.chip--light { --tag: #f2e07c; color: var(--tag); }
+.chip--water { --tag: #74baf0; color: var(--tag); }
+.chip--noise { --tag: #f2954c; color: var(--tag); }
+.chip--tight { --tag: #9fd78c; color: var(--tag); }
+.chip--high { --tag: #86ecf6; color: var(--tag); }
+.chip--open { --tag: #d8d4e6; color: var(--tag); }
 .chip--bad { background: #d0453a; border-color: #ff7a6e; color: #fff; animation: chip-pulse 1s ease-in-out infinite alternate; }
 .chip--good { background: #4fbf6a; border-color: #9cf0ae; color: #04140a; animation: chip-pulse 1s ease-in-out infinite alternate; }
 @keyframes chip-pulse { from { box-shadow: 0 0 0 0 currentColor; } to { box-shadow: 0 0 6px 1px currentColor; } }
 @media (prefers-reduced-motion: reduce) { .chip--bad, .chip--good { animation: none; } }
 .coach p .chip { font-size: .85em; vertical-align: 1px; }
+/* On the tip's light paper the tag reads inverted: filled with its colour, dark letters. */
+.coach p .chip:not(.chip--bad):not(.chip--good) { background: var(--tag); border-color: #15121c; color: #15121c; }
 .chip--hl { background: var(--warn); border-color: var(--warn); color: #000; }
 .chips { display: flex; flex-wrap: wrap; gap: 3px; }
 

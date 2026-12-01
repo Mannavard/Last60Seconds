@@ -6,65 +6,110 @@ import { TAG_IDS, type TagId } from '../../data/tags';
 import { TagChip } from './TagChip';
 import { coach, coachDone, skipTutorial } from '../../state/tutorial';
 import { Portrait } from '../office/panels';
-import { DESKTOP_QUERY } from '../useDesktop';
+
+interface Box {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** Room left around a highlighted thing inside its cut-out. */
+const PAD = 6;
+const GAP = 12;
+const EDGE = 8;
+
+const overlap = (a: Box, b: Box) =>
+  Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
 
 /**
- * The tutorial coach: a bubble next to what it talks about, the thing itself outlined.
+ * Where the tip goes: the middle of the screen, where the player is looking anyway —
+ * unless that covers what it talks about; then the nearest place beside it that doesn't.
+ */
+function placeTip(bw: number, bh: number, vw: number, vh: number, holes: Box[]): { left: number; top: number } {
+  const clampX = (x: number) => Math.min(Math.max(EDGE, x), Math.max(EDGE, vw - bw - EDGE));
+  const clampY = (y: number) => Math.min(Math.max(EDGE, y), Math.max(EDGE, vh - bh - EDGE));
+  const cx = (vw - bw) / 2;
+  const cy = (vh - bh) / 2;
+  const spots = [{ left: cx, top: cy }];
+  for (const h of holes) {
+    spots.push(
+      { left: cx, top: h.y + h.h + GAP },
+      { left: cx, top: h.y - bh - GAP },
+      { left: h.x + h.w + GAP, top: cy },
+      { left: h.x - bw - GAP, top: cy },
+    );
+  }
+  let best = { left: clampX(cx), top: clampY(cy) };
+  let bestScore = Infinity;
+  for (const s of spots) {
+    const c = { left: clampX(s.left), top: clampY(s.top) };
+    const tip = { x: c.left, y: c.top, w: bw, h: bh };
+    const covered = holes.reduce((sum, h) => sum + overlap(tip, h), 0);
+    // Covering the target is far worse than being off-centre.
+    const score = covered * 10 + Math.abs(c.left - cx) + Math.abs(c.top - cy);
+    if (score < bestScore) {
+      bestScore = score;
+      best = c;
+    }
+  }
+  return best;
+}
+
+const sameBoxes = (a: Box[], b: Box[]) =>
+  a.length === b.length && a.every((r, i) => Math.abs(r.x - b[i].x) < 1 && Math.abs(r.y - b[i].y) < 1 && Math.abs(r.w - b[i].w) < 1 && Math.abs(r.h - b[i].h) < 1);
+
+/**
+ * The tutorial coach: a tip in the middle of the screen, everything dimmed except what it talks about.
  * Sits on top of every screen; the night clock is stopped while a (non-passive) tip is open.
+ * The dimming lets clicks through, so the highlighted thing can be used right away.
  */
 export function Coach() {
   const id = coach.value;
   const box = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState<{ left: number; top: number; arrow: 'up' | 'down' | 'none' }>({ left: 0, top: 0, arrow: 'none' });
+  const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
+  const [holes, setHoles] = useState<Box[]>([]);
+  const [view, setView] = useState({ w: 0, h: 0 });
 
-  // Outline the target and keep the bubble next to it (it can move: scrolling, resizing).
+  // Follow the targets every frame (they move: scrolling, resizing, the night redrawing).
   useLayoutEffect(() => {
     if (!id) return;
     const step = COACH[id];
-    let el: Element | null = null;
+    let marked: Element[] = [];
     let raf = 0;
+    setPos(null);
     const place = () => {
-      // The first match that is actually on screen (phones hide some desktop-only parts).
-      const target = step.target
-        ? [...document.querySelectorAll(step.target)].find((x) => {
+      // Every match that is actually on screen (phones hide some desktop-only parts).
+      const targets = step.target
+        ? [...document.querySelectorAll(step.target)].filter((x) => {
             const r = x.getBoundingClientRect();
             return r.width > 0 && r.height > 0;
-          }) ?? null
-        : null;
-      if (target !== el) {
-        el?.classList.remove('coach-target');
-        el = target;
-        el?.classList.add('coach-target');
+          })
+        : [];
+      if (targets.length !== marked.length || targets.some((t, i) => t !== marked[i])) {
+        marked.forEach((m) => m.classList.remove('coach-target'));
+        marked = targets;
+        marked.forEach((m) => m.classList.add('coach-target'));
       }
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const next = targets.map((t) => {
+        const r = t.getBoundingClientRect();
+        return { x: r.left - PAD, y: r.top - PAD, w: r.width + PAD * 2, h: r.height + PAD * 2 };
+      });
+      setHoles((h) => (sameBoxes(h, next) ? h : next));
+      setView((v) => (v.w === vw && v.h === vh ? v : { w: vw, h: vh }));
       const b = box.current;
       if (b) {
-        const bw = b.offsetWidth;
-        const bh = b.offsetHeight;
-        const vw = window.innerWidth;
-        const vh = window.innerHeight;
-        const phone = !window.matchMedia(DESKTOP_QUERY).matches;
-        if (phone) {
-          // Phones: a strip across the screen, on the side away from what it talks about.
-          const r = el?.getBoundingClientRect();
-          const low = r ? r.top + r.height / 2 > vh / 2 : true;
-          const top = low ? 8 : vh - bh - 8;
-          setPos((p) => (Math.abs(p.top - top) > 1 || p.left !== 8 ? { left: 8, top, arrow: 'none' } : p));
-        } else if (!el) {
-          setPos({ left: (vw - bw) / 2, top: vh - bh - 90, arrow: 'none' });
-        } else {
-          const r = el.getBoundingClientRect();
-          const below = r.bottom + 14 + bh < vh - 8;
-          const top = below ? r.bottom + 14 : Math.max(8, r.top - bh - 14);
-          const left = Math.min(Math.max(8, r.left + r.width / 2 - bw / 2), vw - bw - 8);
-          setPos((p) => (Math.abs(p.left - left) > 1 || Math.abs(p.top - top) > 1 ? { left, top, arrow: below ? 'up' : 'down' } : p));
-        }
+        const p = placeTip(b.offsetWidth, b.offsetHeight, vw, vh, next);
+        setPos((o) => (o && Math.abs(o.left - p.left) < 1 && Math.abs(o.top - p.top) < 1 ? o : p));
       }
       raf = requestAnimationFrame(place);
     };
     raf = requestAnimationFrame(place);
     return () => {
       cancelAnimationFrame(raf);
-      el?.classList.remove('coach-target');
+      marked.forEach((m) => m.classList.remove('coach-target'));
     };
   }, [id]);
 
@@ -82,24 +127,33 @@ export function Coach() {
 
   if (!id) return null;
   const step = COACH[id];
+  // The dimmed screen with a hole cut out around each target (even-odd fill).
+  const shade = `M0 0H${view.w}V${view.h}H0Z` + holes.map((h) => `M${h.x} ${h.y}h${h.w}v${h.h}h${-h.w}Z`).join('');
   return (
-    <div
-      ref={box}
-      class={`coach coach--${pos.arrow}${step.passive ? ' coach--passive' : ''}`}
-      style={{ left: `${pos.left}px`, top: `${pos.top}px` }}
-      role="dialog"
-      aria-label="Подсказка"
-    >
-      <div class="coach__head">
-        <Portrait id="doctor" size={44} />
-        <span class="coach__who">ДОКТОР ВЕЛЬЦ</span>
+    <>
+      {view.w > 0 && (
+        <svg class={`coach-shade${step.passive ? ' coach-shade--passive' : ''}`} width={view.w} height={view.h} aria-hidden="true">
+          <path d={shade} fill-rule="evenodd" />
+        </svg>
+      )}
+      <div
+        ref={box}
+        class={`coach${step.passive ? ' coach--passive' : ''}`}
+        style={pos ? { left: `${pos.left}px`, top: `${pos.top}px` } : { left: '0px', top: '0px', visibility: 'hidden' }}
+        role="dialog"
+        aria-label="Подсказка"
+      >
+        <div class="coach__head">
+          <Portrait id="doctor" size={44} />
+          <span class="coach__who">ДОКТОР ВЕЛЬЦ</span>
+        </div>
+        <p>{coachText(typeof step.text === 'string' ? step.text : step.text(coachCtx()), step.tags)}</p>
+        <div class="coach__actions">
+          <button type="button" class="coach__skip" onClick={skipTutorial}>Пропустить обучение</button>
+          <button type="button" class="btn btn--small" onClick={coachDone}>ПОНЯТНО ▶</button>
+        </div>
       </div>
-      <p>{coachText(typeof step.text === 'string' ? step.text : step.text(coachCtx()), step.tags)}</p>
-      <div class="coach__actions">
-        <button type="button" class="coach__skip" onClick={skipTutorial}>Пропустить обучение</button>
-        <button type="button" class="btn btn--small" onClick={coachDone}>ПОНЯТНО ▶</button>
-      </div>
-    </div>
+    </>
   );
 }
 

@@ -70,7 +70,7 @@ export const COACH: Record<string, CoachStep> = {
   'n1-hide': {
     id: 'n1-hide',
     text: 'Он берётся за ручку. Сложите, что знаете: топор тянет его к {wood}, чуткое ухо — к {noise}, а больная нога не пустит туда, где {high}. Два места я подсветила — там он вас не найдёт. Посмотрите, почему, выберите одно и нажмите «Я готов».',
-    target: '.spot--hint',
+    target: '.spot--hint, .pin--hint',
     tags: { wood: 'bad', noise: 'bad', high: 'good' },
   },
   'n1-purge': {
