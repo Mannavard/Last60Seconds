@@ -5,9 +5,9 @@ import type { Observation } from '../core/observe';
 import type { Point } from '../core/types';
 import { limitedViewRooms, night, purge } from './night';
 import { awardClues, recordDeath, recordObservations, run } from './run';
-import { gainShards } from '../core/progress';
+import { difficultyOf, gainShards } from '../core/progress';
 import { SHARDS } from '../data/memories';
-import { updateProgress } from './progress';
+import { progress, updateProgress } from './progress';
 import { nightMemories } from './night';
 
 /**
@@ -22,6 +22,8 @@ export const sniffing = signal<number | null>(null);
 export const targeting = signal<number | null>(null);
 export const trail = signal<Point[]>([]);
 export const ghost = signal(false);
+/** Dead on normal/hard: the screen goes dark until the night is over (Part 38). */
+export const blackout = signal(false);
 export const finished = signal(false);
 export const speed = signal(1);
 export const flash = signal(0);
@@ -43,6 +45,7 @@ function vibrate(ms: number): void {
 }
 
 function say(line: string): void {
+  if (blackout.value) return;
   log.value = [line, ...log.value].slice(0, 4);
 }
 
@@ -55,6 +58,7 @@ export function resetPurge(): void {
   targeting.value = null;
   trail.value = [];
   ghost.value = false;
+  blackout.value = false;
   finished.value = false;
   speed.value = 1;
   log.value = [];
@@ -78,12 +82,17 @@ export async function playPurge(): Promise<void> {
   const view = limitedViewRooms();
   const seen = (spot: number) => !view || ghost.value || view.has(n.spots[spot].roomId);
   const me = n.playerSpot !== null ? n.spots[n.playerSpot] : null;
+  const dark = !difficultyOf(progress.value, r.tutorial).seeAfterDeath;
 
   if (p.outcome.caughtInOpen) {
     ghost.value = true;
     flash.value++;
     sfx.stab();
     say('Ты не успел спрятаться.');
+    if (dark) {
+      blackout.value = true;
+      speed.value = 3;
+    }
   }
 
   // Heartbeat: faster and louder as he gets closer to you. Stops dead while he listens at your spot.
@@ -159,7 +168,11 @@ export async function playPurge(): Promise<void> {
         if (step.spot === n.playerSpot && !ghost.value) {
           ghost.value = true;
           flash.value++;
-          say('Связь рвётся. Ты — призрак.');
+          say(dark ? 'Связь рвётся. Темнота.' : 'Связь рвётся. Ты — призрак.');
+          if (dark) {
+            blackout.value = true;
+            speed.value = 3;
+          }
         }
         if (!(await wait(320, my))) return;
         break;

@@ -5,6 +5,7 @@ import { CABINET, type TalentId } from '../data/cabinet';
 import { TROPHIES, type PactId } from '../data/meta';
 import { BALANCE } from '../data/balance';
 import type { Killer, LayerId } from '../data/traits';
+import { DIFFICULTIES, type Difficulty, type DifficultyDef } from '../data/difficulty';
 
 /** Saved progress across sessions (localStorage in the app, in-memory in tests). */
 export interface Progress {
@@ -41,8 +42,8 @@ export interface Progress {
   goals: string[];
   /** Case of the day: date id → fewest nights it took. */
   daily: Record<string, number>;
-  /** Experiment: during the purge you only see what's visible from your spot. */
-  limitedView: boolean;
+  /** How much of the house you see and what death costs (Part 38). Chosen before a service. */
+  difficulty: Difficulty;
   /** Memory shards to spend (Part 23) and all ever found (each one unlocks the next memory). */
   shards: number;
   shardsTotal: number;
@@ -107,7 +108,7 @@ function startStock(): Record<GadgetId, number> {
 export function defaultProgress(): Progress {
   return {
     version: 1, unlockedCase: 1, solvedCases: [], stars: MAX_STARS, budget: 0, seenTraits: [], introSeen: false, tutorialDone: false, tourPending: false, coachSeen: [],
-    stock: startStock(), loadout: ['uv'], perks: [], perkOffer: [], copycats: 0, pact: [], trophies: [], trophy: null, goals: [], daily: {}, limitedView: false,
+    stock: startStock(), loadout: ['uv'], perks: [], perkOffer: [], copycats: 0, pact: [], trophies: [], trophy: null, goals: [], daily: {}, difficulty: 'normal',
     shards: 0, shardsTotal: 0, endingSeen: false, cabinet: {}, flags: [], heard: {}, closed: 0, talkedAt: {},
     panic: 0, fugitives: [], service: newService(1, 0),
   };
@@ -155,6 +156,16 @@ export function loadProgress(store: KeyValueStore | null): Progress {
   } catch {
     return defaultProgress();
   }
+}
+
+/** The rules of the difficulty the player is on (the training case is always easy). */
+export function difficultyOf(p: Progress, tutorial = false): DifficultyDef {
+  return DIFFICULTIES[tutorial ? 'easy' : p.difficulty] ?? DIFFICULTIES.normal;
+}
+
+/** Difficulty can be changed only before the first case of a service. */
+export function canChooseDifficulty(p: Progress): boolean {
+  return p.service.cases === 0 && !p.service.ended;
 }
 
 export function saveProgress(store: KeyValueStore | null, p: Progress): void {

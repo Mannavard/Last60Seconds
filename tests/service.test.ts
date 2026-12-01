@@ -90,3 +90,17 @@ describe('a service is a run (part 34)', () => {
     expect(p.stars).toBe(3);
   });
 });
+
+describe('difficulty (part 38)', () => {
+  it('is normal by default, chosen only before a service starts, and the lesson is always easy', async () => {
+    const { defaultProgress, canChooseDifficulty, difficultyOf } = await import('../src/core/progress');
+    const p = defaultProgress();
+    expect(p.difficulty).toBe('normal');
+    expect(canChooseDifficulty(p)).toBe(true);
+    p.difficulty = 'hard';
+    expect(difficultyOf(p)).toMatchObject({ allRooms: false, seeAfterDeath: false, keepEvidence: false });
+    expect(difficultyOf(p, true).id).toBe('easy');
+    p.service.cases = 1;
+    expect(canChooseDifficulty(p)).toBe(false);
+  });
+});

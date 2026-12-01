@@ -251,3 +251,9 @@
 .obs__item--behavior { border-left-color: var(--violet); }
 .obs__item--weapon { border-left-color: var(--red); }
 .obs__item--trace { border-left-color: var(--warn); font-style: italic; }
+
+/* Normal / hard (Part 38): dead — the screen goes dark until morning. */
+.map--blackout .map__canvas, .map--blackout .map__trail, .map--blackout .pin, .map--blackout .hunter { visibility: hidden; }
+.map--blackout { background: #030208; }
+.map--blackout::after { content: 'СВЯЗЬ ПРЕРВАНА'; position: absolute; inset: 0; display: grid; place-items: center; color: #6a6488; font-family: var(--hd); font-size: 14px; letter-spacing: 2px; }
+.difficulty__desc { font-size: 13px; }

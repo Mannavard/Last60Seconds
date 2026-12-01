@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'preact/hooks';
 import {
-  allMemories, dueFugitives, buyGadget, carryTrophy, gadgetPrice, markHeard, MAX_STARS, memoriesUnlocked, openSlot, switchSlot, toggleLoadout, togglePact,
+  allMemories, canChooseDifficulty, dueFugitives, buyGadget, carryTrophy, gadgetPrice, markHeard, MAX_STARS, memoriesUnlocked, openSlot, switchSlot, toggleLoadout, togglePact,
 } from '../../core/progress';
 import { CABINET } from '../../data/cabinet';
 import { CASES, FINAL_CASE, TRAINING_CASE, copycatCase, dailyCase, dailyId, revengeCase, type CaseInfo } from '../../data/cases';
 import { BALANCE } from '../../data/balance';
+import { DIFFICULTIES, DIFFICULTY_ORDER } from '../../data/difficulty';
 import { authority } from '../../core/run';
 import { PORTRAITS } from '../../data/hub';
 import { MEMORIES } from '../../data/memories';
@@ -103,6 +104,27 @@ function ServiceStatus() {
         {' '}Паника: <span class="panic">{'▮'.repeat(p.panic)}{'▯'.repeat(BALANCE.panic.max - p.panic)}</span>
         {waiting ? ` · упущенных на свободе: ${waiting}` : ''}
       </p>
+      <DifficultyPick />
+    </div>
+  );
+}
+
+/** Difficulty: picked before the first case of a service, fixed after that. */
+function DifficultyPick() {
+  const p = progress.value;
+  const cur = DIFFICULTIES[p.difficulty];
+  if (!canChooseDifficulty(p)) return <p class="dim">Сложность: <b>{cur.name}</b>.</p>;
+  return (
+    <div class="difficulty">
+      <p class="dim">Сложность службы (потом не сменить до следующей):</p>
+      <div class="threat__opts">
+        {DIFFICULTY_ORDER.map((id) => (
+          <Button key={id} small selected={p.difficulty === id} onClick={() => updateProgress((x) => (x.difficulty = id))}>
+            {DIFFICULTIES[id].name}
+          </Button>
+        ))}
+      </div>
+      <p class="dim difficulty__desc">{cur.desc}</p>
     </div>
   );
 }
@@ -228,11 +250,8 @@ export function SettingsPanel() {
     <div class="hub-panel__body">
       <h3>ЗВУК</h3>
       <div class="threat__opts"><SoundToggle /> <MusicToggle /></div>
-      <h3>ЭКСПЕРИМЕНТ: ОБЗОР ИЗ УКРЫТИЯ</h3>
-      <p class="dim">Из укрытия видно только свою комнату (из открытого — ещё соседние). Остальное — темнота и звук.</p>
-      <Button small selected={p.limitedView} onClick={() => updateProgress((x) => (x.limitedView = !x.limitedView))}>
-        {p.limitedView ? 'ВКЛЮЧЁН ✓' : 'ВЫКЛЮЧЕН'}
-      </Button>
+      <h3>СЛОЖНОСТЬ</h3>
+      <p class="dim">{DIFFICULTIES[p.difficulty].name}: {DIFFICULTIES[p.difficulty].desc} Сменить можно перед новой службой — в папке дел.</p>
       <h3>РЕПУТАЦИЯ</h3>
       <p class="dim">
         <span class="stars-inline">{'★'.repeat(p.stars)}{'☆'.repeat(MAX_STARS - p.stars)}</span> Звёзды — доверие Отдела и твои полномочия: действия днём, ордера, число ночей. Ошибся с арестом или упустил убийцу — минус звезда, паника в городе растёт, а он вернётся. Раскрыл с уликами и ни разу не погиб в трансе — звезда возвращается. Без звёзд — отстранение и новая служба.

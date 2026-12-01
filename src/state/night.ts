@@ -10,7 +10,7 @@ import { TUTORIAL_TIME } from '../data/tutorial';
 import { nightMods, type NightMods } from '../core/mods';
 import { seenFrom, visibleRooms } from '../core/observe';
 import { progress, updateProgress } from './progress';
-import { gadgetsAtHand, gainShards, spendGadget, talents } from '../core/progress';
+import { difficultyOf, gadgetsAtHand, gainShards, spendGadget, talents } from '../core/progress';
 import { SHARDS } from '../data/memories';
 import { markUvUsed, recordRumor, run } from './run';
 
@@ -87,6 +87,7 @@ export function beginNight(): void {
     extraRumors: mods.extraRumors - (r.pact.includes('mute') ? 1 : 0) - (!r.tutorial && progress.value.panic >= BALANCE.panic.muteFrom ? 1 : 0),
     // The lesson's first night: you hear his limp and his listening — what the tips talk about.
     signLayers: r.tutorial && r.cs.night === 1 ? ['phobia', 'sense'] : undefined,
+    keepEvidence: difficultyOf(progress.value, r.tutorial).keepEvidence,
     sureRumors: mods.sureRumors,
     deadSeen: mods.deadSeen,
     pool: r.pool,
@@ -273,7 +274,7 @@ export function endHide(): void {
   // The UV glow fades once he's in the house.
   uvRoom.value = null;
   const result = runPurge(nightRng(r).fork('purge'), n, r.cs.killer);
-  // Experiment: from inside a spot you only see your own room (and next door, from an open spot).
+  // Hard: from inside a spot you only see your own room (and next door, from an open spot).
   const view = limitedViewRooms();
   if (view && result.outcome.survived) result.observations = seenFrom(result.observations, n.spots, view);
   purge.value = result;
@@ -292,10 +293,10 @@ export function doAction(kind: ReconAction): void {
   say(RECON_ACTIONS[kind].done);
 }
 
-/** Rooms the hidden player can see, or null when the experiment is off / nobody is hidden. */
+/** Rooms the hidden player can see, or null when every room is visible (easy, normal) / nobody is hidden. */
 export function limitedViewRooms(): Set<number> | null {
   const n = night.value;
-  if (!progress.value.limitedView || !n || n.playerSpot === null) return null;
+  if (difficultyOf(progress.value, run.value?.tutorial).allRooms || !n || n.playerSpot === null) return null;
   return visibleRooms(n.house, n.spots[n.playerSpot]);
 }
 

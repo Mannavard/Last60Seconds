@@ -4,7 +4,7 @@ import { renderHouse } from '../../render/mapRenderer';
 import { safeHint } from '../../state/tutorial';
 import { spriteUrl } from '../../render/sprites';
 import { bubble, choose, chosen, hovered, limitedViewRooms, night, phase, purge, searchTick, searching, timeLeft, uvRoom } from '../../state/night';
-import { finished, ghost, hunter, hunterMark, sniffing, speed, struck, targeting, trail } from '../../state/purgePlayer';
+import { blackout, finished, ghost, hunter, hunterMark, sniffing, speed, struck, targeting, trail } from '../../state/purgePlayer';
 
 const pct = (v: number, of: number) => `${(v / of) * 100}%`;
 
@@ -69,7 +69,7 @@ export function HouseMap() {
   return (
     <div
       ref={box}
-      class={`map map--${house.orientation}${inPurge && ghost.value ? ' map--ghost' : ''}`}
+      class={`map map--${house.orientation}${inPurge && ghost.value ? ' map--ghost' : ''}${inPurge && blackout.value && !done ? ' map--blackout' : ''}`}
       style={{ aspectRatio: `${house.w} / ${house.h}`, '--ratio': String(house.w / house.h), '--step': `${0.11 / speed.value}s` }}
     >
       <canvas ref={canvas} class="map__canvas px" aria-hidden="true" />
@@ -169,7 +169,7 @@ export function HouseMap() {
           {rumor && (
             <>
               {rumor.text}
-              <small>{rumor.sure ? 'интуиция: точно' : 'за дверью · может врать'}</small>
+              <small>{rumor.sure ? 'точно' : 'за дверью · можно ослышаться'}</small>
             </>
           )}
         </div>
