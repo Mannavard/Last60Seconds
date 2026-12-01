@@ -1,53 +1,46 @@
 import { describe, expect, it } from 'vitest';
-import { knownAbout } from '../src/core/caseGen';
-import { addNoise, alertWord, archive, interrogate, react, searchHome } from '../src/core/day';
+import { isCleared } from '../src/core/caseGen';
+import { addNoise, alertWord, interrogate, react, searchHome } from '../src/core/day';
 import { authority, createRun, type Run } from '../src/core/run';
 import { BALANCE } from '../src/data/balance';
 import { CASES } from '../src/data/cases';
-import { LAYERS } from '../src/data/traits';
 
 const fresh = (seed = 'day', stars = 3, panic = 0): Run => createRun(CASES[4], seed, undefined, [], { stars, panic });
 const innocent = (r: Run) => (r.cs.killerIndex + 1) % r.cs.suspects.length;
 
 describe('the day between nights (part 31)', () => {
-  it('interrogation reveals something true about the person and spends an action', () => {
+  it('interrogation: an innocent may have an alibi, the killer never does', () => {
     for (let i = 0; i < 30; i++) {
       const r = fresh(`ask-${i}`);
       const who = innocent(r);
       const res = interrogate(r, who);
       expect(res.ok).toBe(true);
       expect(r.dayLeft).toBe(authority(3).actions - 1);
-      const facts = r.cs.notes.flatMap((n) => n.facts);
-      expect(facts.some((f) => f.suspect === who && f.is)).toBe(true);
-      for (const f of facts) expect(r.cs.suspects[f.suspect].traits[f.layer] === f.trait).toBe(f.is);
+      expect(isCleared(r.cs, who)).toBe(Boolean(r.cs.alibis[who]));
+      if (res.ok) expect(res.note?.kind).toBe(r.cs.alibis[who] ? 'alibi' : 'note');
+      const him = interrogate(r, r.cs.killerIndex);
+      expect(him.ok && him.note?.kind).toBe('note');
+      expect(isCleared(r.cs, r.cs.killerIndex)).toBe(false);
     }
   });
 
-  it('actions run out; the archive tells exactly what you ask and is silent', () => {
+  it('actions run out', () => {
     const r = fresh('arch');
-    const who = innocent(r);
-    expect(archive(r, who, 'tool').ok).toBe(true);
-    expect(knownAbout(r.cs, r.cs.suspects[who], 'tool').trait).toBe(r.cs.suspects[who].traits.tool);
-    expect(r.alert).toBe(0);
-    expect(archive(r, who, 'tool').ok).toBe(false);
-    archive(r, who, 'sense');
-    archive(r, who, 'phobia');
-    expect(r.dayLeft).toBe(0);
-    expect(interrogate(r, who).ok).toBe(false);
+    for (let i = 0; i < authority(3).actions; i++) expect(interrogate(r, r.cs.killerIndex).ok).toBe(true);
+    expect(interrogate(r, r.cs.killerIndex).ok).toBe(false);
   });
 
-  it('a search needs a warrant and opens the whole card', () => {
+  it('a search needs a warrant and finds the weapon only at his place', () => {
     const r = fresh('search');
     expect(r.warrants).toBe(1);
-    const who = innocent(r);
-    expect(searchHome(r, who).ok).toBe(true);
-    for (const l of LAYERS) expect(knownAbout(r.cs, r.cs.suspects[who], l).trait).toBe(r.cs.suspects[who].traits[l]);
-    expect(searchHome(r, r.cs.killerIndex).ok).toBe(false);
+    const res = searchHome(r, r.cs.killerIndex);
+    expect(res.ok && res.note?.kind).toBe('proof');
+    expect(searchHome(r, innocent(r)).ok).toBe(false);
   });
 });
 
 describe('his alertness (part 32)', () => {
-  it('asking him is louder than asking others; the archive never makes noise', () => {
+  it('asking him is louder than asking others', () => {
     const a = fresh('n1');
     interrogate(a, a.cs.killerIndex);
     const b = fresh('n1');

@@ -9,7 +9,7 @@ import { CASES, COPYCAT_BASE, DAILY_MIN } from '../data/cases';
 import { GOALS, PACT_REWARD, TROPHIES } from '../data/meta';
 import type { Run } from './run';
 
-/** Open-board cases (the tutorial) count as fully proven. */
+/** The lesson counts as fully proven. */
 const LAYERS_PROVEN = 4;
 
 export const REWARD = { base: 1000, perSavedNight: 250, wrongArrest: 600, escaped: 300 } as const;
@@ -97,8 +97,8 @@ function settle(p: Progress, run: Run, suspect: number | null): Verdict {
   if (suspect !== null && isKiller(cs, suspect)) {
     const savedNights = cs.maxNights - cs.night;
     const bonus = hasTalent(p, 'debtor') ? 300 : 0;
-    // Right man, but how much of it holds up in court? Papers that prove his traits pay.
-    const proof = cs.open ? LAYERS_PROVEN : proofAgainst(cs, suspect);
+    // Right man, but how much of it holds up in court? His file fits the journal, a hint, the weapon.
+    const proof = proofAgainst(cs, suspect);
     const proofMul = BALANCE.proofReward[Math.min(proof, BALANCE.proofReward.length - 1)];
     const revengeMul = run.revenge ? BALANCE.revenge.reward : 1;
     const reward = bonus + Math.round((REWARD.base + REWARD.perSavedNight * savedNights) * (1 + PACT_REWARD * run.pact.length) * proofMul * revengeMul);

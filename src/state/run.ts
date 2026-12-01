@@ -4,7 +4,7 @@ import type { Rumor } from '../core/night';
 import type { Observation } from '../core/observe';
 import { markTraitSeen } from '../core/progress';
 import { advanceNight, authority, createRun, nightRng, type Run, type RunContext } from '../core/run';
-import { archive, archivePrice, interrogate, searchHome, type DayResult } from '../core/day';
+import { interrogate, searchHome, type DayResult } from '../core/day';
 import { BALANCE } from '../data/balance';
 import { settleCase, type Verdict } from '../core/verdict';
 import { caseById, COPYCAT_BASE, DAILY_MIN, isRevengeCase, isStoryCase, REVENGE_BASE, TRAINING_CASE } from '../data/cases';
@@ -73,7 +73,7 @@ export function toggleMark(layer: LayerId, traitId: string): void {
 
 /**
  * Found ✉: the next bundle of papers about the people on the board.
- * With everyone's traits open (the tutorial), a ✉ past the prepared papers is a fact about the killer.
+ * In the lesson, a ✉ past the prepared papers is a fact about the killer.
  */
 export function awardClues(count: number): Clue[] {
   const cur = run.value;
@@ -82,7 +82,7 @@ export function awardClues(count: number): Clue[] {
   const clues: Clue[] = Array.from({ length: count }, (_, i): Clue => {
     const evidence = takeEvidence(cs);
     if (evidence) return { kind: 'evidence', evidence };
-    return cs.open ? revealClues(nightRng(cur).fork(`clues-${i}`), cs, 1)[0] : { kind: 'surplus' };
+    return cur.tutorial ? revealClues(nightRng(cur).fork(`clues-${i}`), cs, 1)[0] : { kind: 'surplus' };
   });
   run.value = { ...cur, cs };
   updateProgress((p) => {
@@ -117,15 +117,6 @@ function dayAct(f: (r: Run) => DayResult): DayResult {
 /** Day: interrogate someone (loud). */
 export function dayAsk(index: number): DayResult {
   return dayAct((r) => interrogate(r, index));
-}
-
-/** Day: the archive or the expert (quiet, costs money). */
-export function dayArchive(index: number, layer: LayerId): DayResult {
-  const price = archivePrice(progress.value.panic);
-  if (progress.value.budget < price) return { ok: false, reason: `Справка из архива стоит $${price}. Денег нет.` };
-  const res = dayAct((r) => archive(r, index, layer));
-  if (res.ok) updateProgress((p) => { p.budget = p.budget - price; });
-  return res;
 }
 
 /** Day: search a home with a warrant (very loud). */

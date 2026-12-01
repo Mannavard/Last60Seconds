@@ -1,6 +1,6 @@
 import { BALANCE } from '../data/balance';
 import { SUSPECT_NAMES, SUSPECT_TINTS } from '../data/suspects';
-import { EVIDENCE_LINES, EVIDENCE_TITLES } from '../data/evidence';
+import { ALIBI_LINES, HOUSE_ALIBIS, HOUSE_HINTS, SEARCH_EMPTY, WEAPON_FOUND } from '../data/evidence';
 import { BASE_POOL, LAYERS, TRAITS, traitIds, type Killer, type LayerId, type TraitDef, type TraitPool } from '../data/traits';
 import { killerKey, randomKiller } from './killer';
 import type { Rng } from './rng';
@@ -13,34 +13,31 @@ export interface Suspect {
   traits: Killer;
 }
 
-/** A proven fact about one person: they have (`is`) or don't have this trait. */
-export interface PersonFact {
-  suspect: number;
-  layer: LayerId;
-  trait: string;
-  is: boolean;
-}
+/**
+ * A paper about one person (Part 35): found in the victim's house or brought by the day.
+ *  - alibi: the person couldn't have done it — out of the case for good;
+ *  - hint: points at the person, proves nothing (sometimes a false lead);
+ *  - proof: the weapon found at his place;
+ *  - note: nothing either way ("no alibi", "the search found nothing").
+ */
+export type EvidenceKind = 'alibi' | 'hint' | 'proof' | 'note';
 
-/** A bundle of papers found in the victim's house: a few facts about the people on the board. */
 export interface Evidence {
   id: number;
   title: string;
-  facts: PersonFact[];
-  /** What the paper says in words, when it is about one person rather than traits (alibi, weapon). */
-  text?: string;
-  /** Proves this person couldn't have done it (an alibi): the card is crossed out for good. */
-  clears?: number;
-  /** Ties this person to the murders (the weapon found at his place). */
-  proves?: number;
-  /** Who `text` is about when it neither clears nor proves (e.g. "no alibi"). */
-  about?: number;
+  kind: EvidenceKind;
+  /** The person it is about. */
+  about: number;
+  /** What it says, read after the person's name. */
+  text: string;
 }
 
 export interface CaseState {
   killer: Killer;
   killerIndex: number;
+  /** Everyone's traits are open from the start: the bureau's file on each of them. */
   suspects: Suspect[];
-  /** Layers the player has confirmed (by surviving). */
+  /** Layers the player has confirmed (the briefing, the lesson's papers). */
   revealed: Partial<Record<LayerId, true>>;
   /** Suspects the player crossed out — player opinion, not truth. */
   struck: number[];
@@ -48,22 +45,20 @@ export interface CaseState {
   marks: Record<string, Mark>;
   night: number;
   maxNights: number;
-  /** Evidence hidden in the houses, in the order it turns up (one bundle per found ✉). */
+  /** Papers hidden in the houses, in the order they turn up (one per found ✉). */
   deck: Evidence[];
-  /** Ids of the evidence found so far. */
+  /** Ids of the papers found so far. */
   found: number[];
-  /** What the days brought: interrogations, archive, searches (Part 31). */
+  /** What the days brought: interrogations and searches. */
   notes: Evidence[];
   /** Witnesses he silenced when frightened (always innocents). */
   dead: number[];
-  /** Everyone's traits are on the cards from the start (the tutorial). */
-  open?: boolean;
   /** Suspects with a proven alibi: out of the case, whatever the journal says. */
-  cleared?: number[];
-  /** Alibis an interrogation turns up, by suspect (so far only the tutorial has them). */
-  alibis?: Record<number, string>;
+  cleared: number[];
+  /** What an interrogation turns up, by suspect: an alibi line (innocents only; not everyone has one). */
+  alibis: Record<number, string>;
   /** What a search of the killer's home finds. */
-  weapon?: string;
+  weapon: string;
 }
 
 /**
@@ -78,9 +73,9 @@ export interface CaseOptions {
   revealed?: readonly LayerId[];
   /** Traits killers and suspects are built from (more unlock as cases get solved). */
   pool?: TraitPool;
-  /** Show everyone's traits from the start (the tutorial). */
-  open?: boolean;
 }
+
+const sharedLayers = (a: Killer, b: Killer) => LAYERS.filter((l) => a[l] === b[l]).length;
 
 export function generateCase(rng: Rng, opts: CaseOptions = {}): CaseState {
   const suspectCount = opts.suspectCount ?? BALANCE.suspectCount;
@@ -88,6 +83,8 @@ export function generateCase(rng: Rng, opts: CaseOptions = {}): CaseState {
   const killer: Killer = { ...randomKiller(rng, pool), ...opts.fixed };
   const combos: Killer[] = [killer];
   const seen = new Set([killerKey(killer)]);
+  // Look-alikes (three of his four traits) each need an alibi in the house: never more than the deck holds.
+  let lookAlikes = 0;
   for (let guard = 0; combos.length < suspectCount && guard < 1000; guard++) {
     const share = rng.chance(0.6) ? 2 : rng.chance(0.5) ? 1 : 3;
     const keep = new Set(rng.shuffle(LAYERS).slice(0, share));
@@ -98,8 +95,10 @@ export function generateCase(rng: Rng, opts: CaseOptions = {}): CaseState {
       tool: keep.has('tool') ? killer.tool : rng.pick(pool.tool),
     };
     const k = killerKey(c);
-    if (seen.has(k)) continue;
+    const look = sharedLayers(c, killer) === 3;
+    if (seen.has(k) || (look && lookAlikes >= BALANCE.evidence.alibis)) continue;
     seen.add(k);
+    if (look) lookAlikes++;
     combos.push(c);
   }
   const names = rng.shuffle(SUSPECT_NAMES);
@@ -113,99 +112,91 @@ export function generateCase(rng: Rng, opts: CaseOptions = {}): CaseState {
   const killerIndex = suspects.findIndex((s) => killerKey(s.traits) === killerKey(killer));
   const revealed: CaseState['revealed'] = {};
   for (const l of opts.revealed ?? []) revealed[l] = true;
-  const deck = buildDeck(rng.fork('deck'), suspects, killerIndex, pool);
-  const cs: CaseState = { killer, killerIndex, suspects, revealed, struck: [], marks: {}, night: 0, maxNights: BALANCE.maxNights, deck, found: [], notes: [], dead: [] };
-  if (opts.open) cs.open = true;
-  return cs;
+  const deck = buildDeck(rng.fork('deck'), suspects, killerIndex);
+  return {
+    killer, killerIndex, suspects, revealed, struck: [], marks: {}, night: 0, maxNights: BALANCE.maxNights, deck, found: [], notes: [], dead: [],
+    cleared: [], alibis: dayAlibis(rng.fork('alibis'), suspects, killerIndex), weapon: WEAPON_FOUND[killer.tool] ?? SEARCH_EMPTY,
+  };
+}
+
+/** Not every innocent can prove where he was that night; the killer never can. */
+function dayAlibis(rng: Rng, suspects: readonly Suspect[], killerIndex: number): Record<number, string> {
+  const lines = rng.shuffle(ALIBI_LINES);
+  const out: Record<number, string> = {};
+  for (const s of suspects) if (s.index !== killerIndex && rng.chance(BALANCE.day.alibiChance)) out[s.index] = lines[s.index % lines.length];
+  return out;
 }
 
 /**
- * The papers hidden in this case. Every innocent gets one fact that clears him — but only
- * against the right profile ("not afraid of water" clears him only if the killer is);
- * the killer gets facts that fit his profile; a few true facts prove nothing.
+ * The papers hidden in this case's houses. Alibis go to the innocents who look most like him
+ * (every look-alike gets one), a true hint points at him and a false one at someone the
+ * profile rules out anyway. So a profile of two or three traits + the papers single him out.
  */
-export function buildDeck(rng: Rng, suspects: readonly Suspect[], killerIndex: number, pool: TraitPool): Evidence[] {
-  const { factsPerCard, killerFacts, redHerrings } = BALANCE.evidence;
+export function buildDeck(rng: Rng, suspects: readonly Suspect[], killerIndex: number): Evidence[] {
+  const { alibis, trueHints, falseHints } = BALANCE.evidence;
   const killer = suspects[killerIndex].traits;
-  const facts: PersonFact[] = [];
-  const innocents = suspects.filter((s) => s.index !== killerIndex);
-  for (const s of innocents) {
-    const layer = rng.pick(LAYERS.filter((l) => s.traits[l] !== killer[l]));
-    facts.push(rng.chance(0.5) ? { suspect: s.index, layer, trait: s.traits[layer], is: true } : { suspect: s.index, layer, trait: killer[layer], is: false });
-  }
-  for (const layer of rng.shuffle(LAYERS).slice(0, killerFacts)) facts.push({ suspect: killerIndex, layer, trait: killer[layer], is: true });
-  // True facts that clear nobody: an innocent shares a trait with him, or lacks one he lacks too.
-  for (let i = 0, guard = 0; i < redHerrings && guard < 50; guard++) {
-    const s = rng.pick(innocents);
-    const layer = rng.pick(LAYERS);
-    const shared = s.traits[layer] === killer[layer];
-    const others = (pool[layer] as readonly string[]).filter((t) => t !== killer[layer] && t !== s.traits[layer]);
-    const f: PersonFact | null = shared ? { suspect: s.index, layer, trait: killer[layer], is: true } : others.length ? { suspect: s.index, layer, trait: rng.pick(others), is: false } : null;
-    if (!f || facts.some((x) => x.suspect === f.suspect && x.layer === f.layer)) continue;
-    facts.push(f);
-    i++;
-  }
-  const shuffled = rng.shuffle(facts);
-  const titles = rng.shuffle(EVIDENCE_TITLES);
-  const deck: Evidence[] = [];
-  for (let i = 0; i < shuffled.length; i += factsPerCard) {
-    deck.push({ id: deck.length, title: titles[deck.length % titles.length], facts: shuffled.slice(i, i + factsPerCard) });
-  }
-  return deck;
+  const innocents = rng.shuffle(suspects.filter((s) => s.index !== killerIndex));
+  const close = [...innocents].sort((a, b) => sharedLayers(b.traits, killer) - sharedLayers(a.traits, killer));
+  const lookAlikes = close.filter((s) => sharedLayers(s.traits, killer) >= 3).length;
+  const alibied = close.slice(0, Math.max(alibis, lookAlikes));
+  const far = [...close].reverse().filter((s) => !alibied.includes(s));
+  const alibiPapers = rng.shuffle(HOUSE_ALIBIS);
+  const hintPapers = rng.shuffle(HOUSE_HINTS);
+  const items: Omit<Evidence, 'id'>[] = [
+    ...alibied.map((s, i) => ({ ...alibiPapers[i % alibiPapers.length], kind: 'alibi' as const, about: s.index })),
+    ...Array.from({ length: trueHints }, (_, i) => ({ ...hintPapers[i % hintPapers.length], kind: 'hint' as const, about: killerIndex })),
+    ...far.slice(0, falseHints).map((s, i) => ({ ...hintPapers[(trueHints + i) % hintPapers.length], kind: 'hint' as const, about: s.index })),
+  ];
+  return rng.shuffle(items).map((e, id) => ({ id, ...e }));
 }
 
-/** What the paper says about the person, in words. */
-export function factText(f: PersonFact): string {
-  const line = EVIDENCE_LINES[f.layer][f.trait];
-  return line ? (f.is ? line.is : line.not) : '';
-}
-
-/** Take the next bundle of papers (null when the deck is spent). */
+/** Take the next paper (null when the deck is spent). */
 export function takeEvidence(cs: CaseState): Evidence | null {
   const next = cs.deck.find((e) => !cs.found.includes(e.id));
   if (!next) return null;
   cs.found.push(next.id);
-  if (next.clears !== undefined) clearSuspect(cs, next.clears);
+  if (next.kind === 'alibi') clearSuspect(cs, next.about);
   return next;
 }
 
 /** A proven alibi: the person is out of the case. */
 export function clearSuspect(cs: CaseState, index: number): void {
-  cs.cleared = [...(cs.cleared ?? []).filter((i) => i !== index), index];
+  cs.cleared = [...cs.cleared.filter((i) => i !== index), index];
 }
 
 export function isCleared(cs: CaseState, index: number): boolean {
-  return Boolean(cs.cleared?.includes(index));
+  return cs.cleared.includes(index);
 }
 
-/** Every fact found so far. */
-export function knownFacts(cs: CaseState): PersonFact[] {
-  return [...cs.deck.filter((e) => cs.found.includes(e.id)), ...cs.notes].flatMap((e) => e.facts);
+/** Every paper in hand: found in the houses and brought by the days. */
+export function papers(cs: CaseState): Evidence[] {
+  return [...cs.deck.filter((e) => cs.found.includes(e.id)), ...cs.notes];
 }
 
-/** What the player knows about a person in one layer: the trait itself, or traits ruled out. */
-export interface Known {
-  trait: string | null;
-  not: string[];
+/** Hints found so far that point at this person. */
+export function hintsAt(cs: CaseState, index: number): number {
+  return papers(cs).filter((e) => e.kind === 'hint' && e.about === index).length;
 }
 
-export function knownAbout(cs: CaseState, s: Suspect, layer: LayerId): Known {
-  if (cs.open) return { trait: s.traits[layer], not: [] };
-  let trait: string | null = null;
-  const not: string[] = [];
-  for (const f of knownFacts(cs)) {
-    if (f.suspect !== s.index || f.layer !== layer) continue;
-    if (f.is) trait = f.trait;
-    else not.push(f.trait);
-  }
-  return { trait, not };
+/** The weapon was found at this person's place. */
+export function weaponAt(cs: CaseState, index: number): boolean {
+  return papers(cs).some((e) => e.kind === 'proof' && e.about === index);
 }
 
-/** How many of the killer's traits the evidence proves (the arrest holds up in court). */
-export function proofAgainst(cs: CaseState, index: number): number {
+/** How many of the journal's traits this person's file matches. */
+export function profileMatch(cs: CaseState, index: number): number {
   const s = cs.suspects[index];
-  const weapon = cs.notes.some((n) => n.proves === index) ? 1 : 0;
-  return LAYERS.filter((l) => knownAbout(cs, s, l).trait === s.traits[l]).length + weapon;
+  return LAYERS.filter((l) => pickedTrait(cs, l) === s.traits[l]).length;
+}
+
+/**
+ * What holds up in court against this person: his file matches the journal (3+ traits),
+ * a hint points at him, the weapon was found at his place. 0..3.
+ */
+export function proofAgainst(cs: CaseState, index: number): number {
+  const profile = profileMatch(cs, index) >= 3 ? 1 : 0;
+  const hint = hintsAt(cs, index) > 0 ? 1 : 0;
+  return profile + hint + (weaponAt(cs, index) ? 1 : 0);
 }
 
 export type Clue = { kind: 'trait'; layer: LayerId; trait: TraitDef } | { kind: 'evidence'; evidence: Evidence } | { kind: 'surplus' };
@@ -272,16 +263,20 @@ export function pickedTrait(cs: CaseState, layer: LayerId): string | null {
   return (traitIds(layer) as string[]).find((id) => cs.marks[markKey(layer, id)] === 'yes') ?? null;
 }
 
-/** Does what we know about a suspect contradict the journal (facts, ✓ or ✗)? Unknown never does. */
+/** Does the person's file contradict the journal (facts, ✓ or ✗)? */
 export function contradicts(cs: CaseState, s: Suspect, layer: LayerId): boolean {
   const picked = pickedTrait(cs, layer);
-  const k = knownAbout(cs, s, layer);
-  if (k.trait !== null) return picked ? k.trait !== picked : markOf(cs, layer, k.trait) === 'no';
-  return picked !== null && k.not.includes(picked);
+  const own = s.traits[layer];
+  return picked ? own !== picked : markOf(cs, layer, own) === 'no';
 }
 
 export function fitsJournal(cs: CaseState, s: Suspect): boolean {
   return LAYERS.every((l) => !contradicts(cs, s, l));
+}
+
+/** Still in the case: fits the journal, no alibi, alive, not crossed out by the player. */
+export function inPlay(cs: CaseState, s: Suspect): boolean {
+  return fitsJournal(cs, s) && !isCleared(cs, s.index) && !cs.dead.includes(s.index) && !cs.struck.includes(s.index);
 }
 
 export function isKiller(cs: CaseState, index: number): boolean {

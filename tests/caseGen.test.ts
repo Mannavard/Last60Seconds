@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { consistentSuspects, cycleMark, factText, fitsJournal, generateCase, isKiller, knownAbout, markOf, pickedTrait, proofAgainst, revealClues, takeEvidence, toggleStruck } from '../src/core/caseGen';
+import { consistentSuspects, cycleMark, fitsJournal, generateCase, hintsAt, inPlay, isCleared, isKiller, markOf, pickedTrait, proofAgainst, revealClues, takeEvidence, toggleStruck } from '../src/core/caseGen';
 import { killerKey } from '../src/core/killer';
 import { Rng } from '../src/core/rng';
 import { BALANCE } from '../src/data/balance';
@@ -83,7 +83,6 @@ describe('journal marks', () => {
 
   it('facts are locked and the true killer always fits a journal made of facts', () => {
     for (const { rng, cs } of fresh().slice(0, 50)) {
-      cs.open = true;
       revealClues(rng, cs, 2);
       for (const l of ['sense', 'phobia', 'pattern', 'tool'] as const) {
         if (!cs.revealed[l]) continue;
@@ -98,59 +97,66 @@ describe('journal marks', () => {
 
   it('✗ on a trait switches off everyone who has it', () => {
     const { cs } = fresh()[3];
-    cs.open = true;
     cycleMark(cs, 'tool', 'axe');
     cycleMark(cs, 'tool', 'axe');
     for (const s of cs.suspects) expect(fitsJournal(cs, s)).toBe(s.traits.tool !== 'axe');
   });
 });
 
-describe('evidence against people (part 30)', () => {
+describe('open dossier, alibis and hints (part 35)', () => {
   const LAYERS = ['sense', 'phobia', 'pattern', 'tool'] as const;
   const cases = () => Array.from({ length: 200 }, (_, i) => generateCase(new Rng(`ev-${i}`), { pool: FULL_POOL }));
-  const truthJournal = (cs: ReturnType<typeof generateCase>) => {
-    for (const l of LAYERS) cycleMark(cs, l, cs.killer[l]);
-  };
+  const shared = (cs: ReturnType<typeof generateCase>, i: number) => LAYERS.filter((l) => cs.suspects[i].traits[l] === cs.killer[l]).length;
 
-  it('people are hidden: with a perfect profile and no papers, nobody is ruled out', () => {
-    for (const cs of cases().slice(0, 30)) {
-      truthJournal(cs);
-      expect(cs.suspects.every((s) => fitsJournal(cs, s))).toBe(true);
-      for (const s of cs.suspects) for (const l of LAYERS) expect(knownAbout(cs, s, l)).toEqual({ trait: null, not: [] });
-    }
-  });
-
-  it('papers alone prove nothing: without a profile every suspect still fits', () => {
-    for (const cs of cases().slice(0, 30)) {
-      while (takeEvidence(cs));
-      expect(cs.suspects.every((s) => fitsJournal(cs, s))).toBe(true);
-    }
-  });
-
-  it('the right profile and all the papers single out the killer', () => {
-    for (const cs of cases()) {
-      truthJournal(cs);
-      while (takeEvidence(cs));
-      expect(cs.suspects.filter((s) => fitsJournal(cs, s)).map((s) => s.index)).toEqual([cs.killerIndex]);
-      expect(proofAgainst(cs, cs.killerIndex)).toBe(BALANCE.evidence.killerFacts);
-    }
-  });
-
-  it('every fact is true, has words, and the deck fits into the nights', () => {
+  it('papers are only alibis and hints; alibis never clear him, the deck fits into the nights', () => {
     for (const cs of cases()) {
       expect(cs.deck.length).toBeLessThanOrEqual(cs.maxNights);
-      for (const f of cs.deck.flatMap((e) => e.facts)) {
-        expect(cs.suspects[f.suspect].traits[f.layer] === f.trait).toBe(f.is);
-        expect(factText(f).length).toBeGreaterThan(0);
+      for (const e of cs.deck) {
+        expect(['alibi', 'hint']).toContain(e.kind);
+        expect(e.text.length).toBeGreaterThan(10);
+        if (e.kind === 'alibi') expect(e.about).not.toBe(cs.killerIndex);
       }
+      expect(cs.deck.filter((e) => e.kind === 'hint' && e.about === cs.killerIndex)).toHaveLength(BALANCE.evidence.trueHints);
     }
   });
 
-  it('the deck is spent one bundle at a time', () => {
+  it('every look-alike (3 of his 4 traits) has an alibi in the house', () => {
+    for (const cs of cases()) {
+      const alibied = new Set(cs.deck.filter((e) => e.kind === 'alibi').map((e) => e.about));
+      for (const s of cs.suspects) if (s.index !== cs.killerIndex && shared(cs, s.index) >= 3) expect(alibied.has(s.index)).toBe(true);
+    }
+  });
+
+  it('a found alibi crosses the person out for good', () => {
+    const cs = cases()[0];
+    while (takeEvidence(cs));
+    for (const e of cs.deck.filter((x) => x.kind === 'alibi')) {
+      expect(isCleared(cs, e.about)).toBe(true);
+      expect(inPlay(cs, cs.suspects[e.about])).toBe(false);
+    }
+    expect(isCleared(cs, cs.killerIndex)).toBe(false);
+  });
+
+  it('three true traits + all the papers leave him alone, and a hint points at him', () => {
+    for (const cs of cases()) {
+      for (const l of LAYERS.slice(0, 3)) cycleMark(cs, l, cs.killer[l]);
+      while (takeEvidence(cs));
+      const left = cs.suspects.filter((s) => inPlay(cs, s) && LAYERS.filter((l) => s.traits[l] === cs.killer[l]).length >= 3);
+      expect(left.map((s) => s.index)).toEqual([cs.killerIndex]);
+      expect(hintsAt(cs, cs.killerIndex)).toBeGreaterThan(0);
+      expect(proofAgainst(cs, cs.killerIndex)).toBe(2);
+    }
+  });
+
+  it('the deck is spent one paper at a time', () => {
     const cs = cases()[0];
     const seen = new Set<number>();
     for (let e = takeEvidence(cs); e; e = takeEvidence(cs)) seen.add(e.id);
     expect(seen.size).toBe(cs.deck.length);
     expect(takeEvidence(cs)).toBeNull();
+  });
+
+  it('the killer never has a day alibi', () => {
+    for (const cs of cases()) expect(cs.alibis[cs.killerIndex]).toBeUndefined();
   });
 });

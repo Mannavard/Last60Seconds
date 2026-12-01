@@ -23,10 +23,10 @@ export const BALANCE = {
   rumorTimes: [1.5, 4.5, 7.5] as const,
   uvChargesPerNight: 1,
   suspectCount: 8,
-  /** Evidence against people (Part 30): facts per bundle of papers, facts proving the killer, true-but-useless facts. */
-  evidence: { factsPerCard: 3, killerFacts: 2, redHerrings: 2 },
-  /** The day between nights (Part 31): archive price grows with the city's panic. */
-  day: { archivePrice: 150, archivePerPanic: 50, warrantPrice: 400, gossipChance: 0.5 },
+  /** Papers in the houses (Part 35): alibis for his look-alikes, hints at him and false leads. One per night. */
+  evidence: { alibis: 3, trueHints: 1, falseHints: 1 },
+  /** The day (Part 31/35): an innocent can prove where he was with this chance; the killer never. */
+  day: { warrantPrice: 400, alibiChance: 0.7 },
   /** How much each day action alarms him (Part 32): asking/searching him vs. someone else. */
   noise: { askHim: 30, askOther: 10, searchHim: 50, searchOther: 15 },
   /** Alertness thresholds: each one crossed makes him react (by his habit); at `flee` he leaves. */

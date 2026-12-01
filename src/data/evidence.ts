@@ -1,44 +1,38 @@
-import type { LayerId } from './traits';
-
-/**
- * What a paper from the victim's house says about a person.
- * `is` — proof the person has this trait; `not` — proof they don't.
+/*
+ * Papers about people (Part 35). Only two kinds turn up in the victim's house:
+ *  - an alibi: a record with a time on it that a third party keeps — the person
+ *    couldn't have been in that house that night;
+ *  - a hint: something that points at a person but proves nothing (sometimes a false lead).
+ * Every text is read after the person's name: "Грач — счёт за межгород: …".
  */
-export const EVIDENCE_LINES: Record<LayerId, Record<string, { is: string; not: string }>> = {
-  sense: {
-    ear: { is: 'жалоба соседей: слышит их шёпот сквозь стену и стучит по батарее', not: 'медкарта: тугоухость на оба уха' },
-    night: { is: 'фото: читает газету в тёмной комнате без лампы', not: 'справка окулиста: куриная слепота' },
-    sharp: { is: 'грамота стрелкового клуба: «Самый зоркий глаз»', not: 'рецепт на очки минус шесть' },
-    smell: { is: 'письмо: «узнаю твои духи за квартал»', not: 'медкарта: потерял обоняние после гриппа' },
-  },
-  phobia: {
-    lame: { is: 'больничный: перелом колена, ходит с тростью', not: 'грамота: первое место в забеге по лестнице телебашни' },
-    claustro: { is: 'записка: «в лифт не войду, поднимусь пешком»', not: 'членский билет клуба спелеологов' },
-    hydro: { is: 'справка из клиники: водобоязнь', not: 'абонемент в бассейн, отметки каждую неделю' },
-    nycto: { is: 'счёт за свет: ночник горит круглые сутки', not: 'пропуск в ночную смену фотолаборатории' },
-  },
-  pattern: {
-    pedant: { is: 'ежедневник, расписанный по минутам и пронумерованный', not: 'по словам соседей, у него дома бардак и счета не вскрыты' },
-    brawler: { is: 'протокол: устроил драку прямо в дверях пивной', not: 'характеристика с работы: «тихий, мухи не обидит»' },
-    sadist: { is: 'жалоба соседей: по ночам колотит кулаком в стены', not: 'письмо: «ты даже гвоздь в стену вбить боишься»' },
-    returner: { is: 'сторож видел: трижды возвращался проверить, заперта ли дверь', not: 'жена: «уходя, он никогда не оглядывается»' },
-  },
-  tool: {
-    axe: { is: 'чек из скобяной лавки: топор и точильный брусок', not: 'справка: травма кисти, тяжёлого не поднимает' },
-    shock: { is: 'квитанция мастерской: ремонт электрошокера', not: 'даже лампочку зовёт менять монтёра — боится тока' },
-    knife: { is: 'чек: набор ножей, заточка за счёт магазина', not: 'соседи: ножей в доме не держит, хлеб ломает руками' },
-    hammer: { is: 'в гараже нашли молоток с засохшими пятнами', not: 'картины на стенах приклеены, гвоздей в доме нет' },
-  },
-};
 
-/**
- * Alibis: records with a time on them that someone else keeps — a person who has one
- * couldn't have been in that house that night. `{name}` is the person.
- */
-export const HOUSE_ALIBI = {
-  title: 'Счёт за межгород',
-  text: 'распечатка звонков: в ту ночь в 22:40 жертва звонила ему домой, в Тверь, и они проговорили восемнадцать минут. К полуночи из Твери сюда не доехать.',
-};
+export interface PaperDef {
+  title: string;
+  text: string;
+}
+
+/** Alibis lying around the victim's house naturally. */
+export const HOUSE_ALIBIS: readonly PaperDef[] = [
+  { title: 'Счёт за межгород', text: 'распечатка звонков: в ту ночь в 22:40 жертва звонила ему домой, в Тверь, и они проговорили восемнадцать минут. К полуночи из Твери сюда не доехать.' },
+  { title: 'Видеокассета', text: 'запись ночного прямого эфира, 23:00–01:00: весь эфир он в студии, в кадре.' },
+  { title: 'Вырезка из газеты', text: '«в ночь на 14-е бригада до утра тушила склад» — он на фото бригады, в каске и в саже.' },
+  { title: 'Фотография с датой', text: 'юбилей в ресторане, впечатанное время 23:50 — он с бокалом в руке, на другом конце города.' },
+  { title: 'Чужая выписка', text: 'выписка из больницы, забранная из его почтового ящика: на стационаре с десятого по двадцатое.' },
+  { title: 'Квитанция вытрезвителя', text: 'доставлен в 22:15, отпущен в 07:00. Подпись дежурного.' },
+];
+
+/** Hints: they point at a person, but none of them is proof. */
+export const HOUSE_HINTS: readonly PaperDef[] = [
+  { title: 'Ежедневник жертвы', text: 'запись на тот вечер: «Зайдёт он. Сказал, есть разговор — не по телефону».' },
+  { title: 'Кассета автоответчика', text: 'его голос: «Ты знаешь, о чём я. Не делай глупостей».' },
+  { title: 'Долговая расписка', text: 'должен жертве крупную сумму. Срок возврата — вчера.' },
+  { title: 'Новый ключ', text: 'ключ от квартиры жертвы с биркой мастерской, где он бывает каждую неделю.' },
+  { title: 'Черновик заявления', text: 'жертва писала в милицию: «Прошу оградить меня от преследования…» — дальше его фамилия.' },
+  { title: 'Фото компании', text: 'общий снимок, у него на лице выцарапаны глаза.' },
+];
+
+/** The lesson's paper from the house. */
+export const HOUSE_ALIBI = HOUSE_ALIBIS[0];
 
 /** What an interrogation turns up when the person really was somewhere else. */
 export const ALIBI_LINES: readonly string[] = [
@@ -50,8 +44,8 @@ export const ALIBI_LINES: readonly string[] = [
   'сидел в отделении: задержан за драку в 22:30, отпущен утром. Протокол с подписью дежурного.',
 ];
 
-/** What an interrogation of the killer gives: nothing he can prove. */
-export const NO_ALIBI = 'где был той ночью, толком не говорит. Путается во времени, злится. Алиби нет.';
+/** An interrogation that turns up no alibi (the killer — or an innocent who can't prove it). */
+export const NO_ALIBI = 'где был той ночью, толком не говорит. Путается во времени, злится. Алиби не подтвердилось.';
 
 /** A search of an innocent's home. */
 export const SEARCH_EMPTY = 'ничего, что связывало бы его с делом.';
@@ -63,14 +57,3 @@ export const WEAPON_FOUND: Record<string, string> = {
   hammer: 'в ящике с инструментами — молоток, отмытый слишком старательно. В щели у бойка осталась кровь.',
   shock: 'в шкафу — самодельный шокер на автомобильном аккумуляторе. Контакты обуглены.',
 };
-
-/** Where in the victim's house a bundle of papers turns up. */
-export const EVIDENCE_TITLES: readonly string[] = [
-  'Ящик письменного стола',
-  'Коробка из-под обуви, полная бумаг',
-  'Конверт без марки',
-  'Папка жертвы «Соседи»',
-  'Тайник за плинтусом',
-  'Портфель под кроватью',
-  'Жестянка из-под чая с бумагами',
-];

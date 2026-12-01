@@ -120,8 +120,6 @@ export function createRun(info: CaseInfo, seed: string, pool: TraitPool = BASE_P
     fixed,
     revealed: info.hint ? [info.hint.layer] : [],
     pool,
-    // The lesson keeps everyone's traits on the cards: it teaches the night, not the papers.
-    open: info.id === TRAINING_CASE.id,
   });
   cs.night = 1;
   if (info.id !== TRAINING_CASE.id) cs.maxNights = auth.nights;
@@ -140,7 +138,7 @@ function setUpLesson(cs: CaseState, rng: Rng, pool: TraitPool): void {
   for (const s of [paper, talk]) s.traits = { ...cs.killer };
   const otherTools = pool.tool.filter((t) => t !== cs.killer.tool);
   for (const s of innocents.slice(2)) if (s.traits.tool === cs.killer.tool) s.traits = { ...s.traits, tool: rng.pick(otherTools) };
-  cs.deck = [{ id: 0, title: HOUSE_ALIBI.title, facts: [], text: HOUSE_ALIBI.text, clears: paper.index }];
+  cs.deck = [{ id: 0, ...HOUSE_ALIBI, kind: 'alibi', about: paper.index }];
   const lines = rng.shuffle(ALIBI_LINES);
   cs.alibis = Object.fromEntries(innocents.map((s, i) => [s.index, lines[i % lines.length]]));
   cs.weapon = WEAPON_FOUND[cs.killer.tool];

@@ -1,24 +1,22 @@
-import { factText, type Evidence, type Suspect } from '../../core/caseGen';
+import type { Evidence, Suspect } from '../../core/caseGen';
 
-/** A bundle of papers from the victim's house: who it is about and what it proves. */
+const STAMP: Partial<Record<Evidence['kind'], { text: string; cls: string }>> = {
+  alibi: { text: 'АЛИБИ', cls: '' },
+  hint: { text: 'НАМЁК', cls: ' evidence__stamp--hint' },
+  proof: { text: 'УЛИКА', cls: ' evidence__stamp--proof' },
+};
+
+/** A paper about one person: an alibi clears him, a hint points at him, the weapon proves it. */
 export function EvidenceCard({ evidence, suspects }: { evidence: Evidence; suspects: readonly Suspect[] }) {
+  const stamp = STAMP[evidence.kind];
   return (
     <div class="quote evidence">
       <span class="quote__head">✉ {evidence.title}</span>
-      <ul class="evidence__facts">
-        {evidence.text && (
-          <li class={evidence.clears !== undefined ? 'evidence__alibi' : evidence.proves !== undefined ? 'evidence__proof' : undefined}>
-            <b>{suspects[evidence.clears ?? evidence.proves ?? evidence.about ?? 0]?.name}</b> — {evidence.text}
-            {evidence.clears !== undefined && <span class="evidence__stamp">АЛИБИ</span>}
-            {evidence.proves !== undefined && <span class="evidence__stamp evidence__stamp--proof">УЛИКА</span>}
-          </li>
-        )}
-        {evidence.facts.map((f, i) => (
-          <li key={i}>
-            <b>{suspects[f.suspect].name}</b> — {factText(f)}
-          </li>
-        ))}
-      </ul>
+      <p class={`evidence__text evidence__text--${evidence.kind}`}>
+        <b>{suspects[evidence.about]?.name}</b> — {evidence.text}
+        {stamp && <span class={`evidence__stamp${stamp.cls}`}>{stamp.text}</span>}
+      </p>
+      {evidence.kind === 'hint' && <p class="dim evidence__note">Намёк, не доказательство: бывает и ложный след.</p>}
     </div>
   );
 }

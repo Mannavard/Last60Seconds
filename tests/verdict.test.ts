@@ -1,15 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { defaultProgress } from '../src/core/progress';
 import { createRun } from '../src/core/run';
+import { cycleMark } from '../src/core/caseGen';
 import { REWARD, settleCase } from '../src/core/verdict';
 import { CASES } from '../src/data/cases';
 import { BALANCE } from '../src/data/balance';
 
 const fresh = () => createRun(CASES[0], 'verdict');
-/** All the papers found: the arrest is fully proven. */
+/** His profile in the journal and all the papers found: the arrest is well proven. */
 const proven = () => {
   const r = fresh();
   r.cs.found = r.cs.deck.map((e) => e.id);
+  for (const l of ['sense', 'phobia', 'pattern', 'tool'] as const) if (!r.cs.revealed[l]) cycleMark(r.cs, l, r.cs.killer[l]);
   return r;
 };
 

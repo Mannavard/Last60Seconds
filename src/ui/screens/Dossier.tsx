@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'preact/hooks';
 import { coach, coachTry } from '../../state/tutorial';
-import { contradicts, fitsJournal, isCleared, isLocked, knownAbout, markOf, pickedTrait, type Suspect } from '../../core/caseGen';
+import { contradicts, fitsJournal, hintsAt, isCleared, isLocked, markOf, pickedTrait, profileMatch, weaponAt, type Suspect } from '../../core/caseGen';
 import { authority, isLastNight } from '../../core/run';
-import { alertWord, archivePrice, canAct, type DayResult } from '../../core/day';
+import { alertWord, canAct, type DayResult } from '../../core/day';
 import type { Evidence } from '../../core/caseGen';
 import { BALANCE } from '../../data/balance';
 import { progress } from '../../state/progress';
 import { LAYERS, LAYER_NAMES, TRAITS, type LayerId, type TraitDef } from '../../data/traits';
 import { spriteUrl } from '../../render/sprites';
-import { buyWarrant, closeCase, dayArchive, dayAsk, daySearch, nextNight, run, toggleMark, toggleSuspect } from '../../state/run';
+import { buyWarrant, closeCase, dayAsk, daySearch, nextNight, run, toggleMark, toggleSuspect } from '../../state/run';
 import { Button } from '../components/Button';
 import { EvidenceCard } from '../components/EvidenceCard';
 import { Modal } from '../components/Modal';
@@ -28,11 +28,9 @@ const JTABS: { id: JTab; label: string }[] = [
 export function Dossier() {
   const r = run.value;
   /** What a tap on a suspect card does right now. */
-  const [mode, setMode] = useState<'arrest' | 'ask' | 'archive' | 'search' | null>(null);
+  const [mode, setMode] = useState<'arrest' | 'ask' | 'search' | null>(null);
   const arresting = mode === 'arrest';
   const setArresting = (on: boolean) => setMode(on ? 'arrest' : null);
-  /** Archive: whose file, then which line of it. */
-  const [archiveFor, setArchiveFor] = useState<Suspect | null>(null);
   const [dayShown, setDayShown] = useState<{ title: string; note: Evidence | null; reactions: string[]; error?: string } | null>(null);
   const [confirm, setConfirm] = useState<Suspect | null>(null);
   const [confirmEscape, setConfirmEscape] = useState(false);
@@ -60,7 +58,7 @@ export function Dossier() {
       if (rr.observations.length > 0) coachTry('j-next');
       return;
     }
-    if (c.deck.some((e) => e.clears !== undefined && c.found.includes(e.id)) && coachTry('j-alibi')) return;
+    if (c.deck.some((e) => e.kind === 'alibi' && c.found.includes(e.id)) && coachTry('j-alibi')) return;
     if (canAct(rr) && left >= 2 && coachTry('d-ask')) return;
     if (canAct(rr) && left === 1 && rr.warrants > 0 && coachTry('d-search')) return;
     if (left <= 1 && (rr.warrants === 0 || !canAct(rr))) coachTry('j-arrest');
@@ -91,7 +89,6 @@ export function Dossier() {
     if (m !== 'arrest') setMode(null);
     if (m === 'ask') showDay(`ДОПРОС: ${s.name}`, dayAsk(s.index));
     else if (m === 'search') showDay(`ОБЫСК: ${s.name}`, daySearch(s.index));
-    else if (m === 'archive') setArchiveFor(s);
     else if (m === 'arrest') setConfirm(s);
     else toggleSuspect(s.index);
   };
@@ -99,7 +96,6 @@ export function Dossier() {
   const PROMPTS = {
     arrest: 'Кого арестовать? Нажми на карточку.',
     ask: 'Кого допросить? Он узнает, что ты копаешь.',
-    archive: 'На кого поднять справки? Это тихо.',
     search: 'К кому с обыском? Это очень громко.',
   } as const;
 
@@ -123,20 +119,24 @@ export function Dossier() {
 
   const fits = cs.suspects.filter((x) => fitsJournal(cs, x) && !cs.struck.includes(x.index) && !cs.dead.includes(x.index) && !isCleared(cs, x.index)).length;
   const auth = authority(r.stars);
-  const price = archivePrice(progress.value.panic);
   // The tutorial opens the day once the house has had its say (after the second night).
-  const dayOpen = !fromNight && (r.tutorial ? cs.night >= 2 : !cs.open && r.observations.length + r.deaths > 0);
+  const dayOpen = !fromNight && (r.tutorial ? cs.night >= 2 : r.observations.length + r.deaths > 0);
   const lesson = Boolean(r.tutorial);
-  const act = (m: 'ask' | 'archive' | 'search') => { setMode(m); setTab('board'); };
+  const act = (m: 'ask' | 'search') => { setMode(m); setTab('board'); };
   const cap = (t: string) => t[0].toUpperCase() + t.slice(1);
-  /** Traits the papers prove about a person. */
-  const provenNames = (s: Suspect) => LAYERS.flatMap((l) => {
-    const t = knownAbout(cs, s, l).trait;
-    return t ? [traitDef(l, t).name] : [];
-  });
+  /** What speaks against a person: his file against the journal, hints, the weapon. */
+  const against = (s: Suspect) => {
+    const out: string[] = [];
+    const m = profileMatch(cs, s.index);
+    if (m) out.push(`совпадает с журналом: ${m} из 4`);
+    const h = hintsAt(cs, s.index);
+    if (h) out.push(`намёков: ${h}`);
+    if (weaponAt(cs, s.index)) out.push('найдено орудие');
+    return out;
+  };
 
   return (
-    <Screen desk="board" title="ЖУРНАЛ" footer={footer} headerRight={<span class="dossier__nights">Ночь {cs.night}/{cs.maxNights}{cs.open && !dayOpen ? '' : ` · он ${alertWord(r.alert)}`}</span>}>
+    <Screen desk="board" title="ЖУРНАЛ" footer={footer} headerRight={<span class="dossier__nights">Ночь {cs.night}/{cs.maxNights}{lesson && !dayOpen ? '' : ` · он ${alertWord(r.alert)}`}</span>}>
       <div class="tabs journal__tabs" role="tablist">
         {JTABS.map((t) => (
           <Button key={t.id} small selected={tab === t.id} onClick={() => setTab(t.id)}>{t.label}</Button>
@@ -217,9 +217,7 @@ export function Dossier() {
           <p class="dim dossier__help">
             {arresting
               ? 'Ошибёшься — газета и минус звезда. Без улик против него даже верный арест почти ничего не принесёт.'
-              : cs.open
-                ? 'Кто противоречит журналу — погашен сам. Тап — вычеркнуть вручную.'
-                : 'Черты людей открывают только улики. Кто противоречит журналу — погашен сам. Тап — вычеркнуть вручную.'}
+              : 'Досье Отдела: черты каждого известны. Кто противоречит журналу — погашен сам, алиби вычёркивает навсегда. Тап — вычеркнуть вручную.'}
           </p>
           {dayOpen && (
             <div class="day panel">
@@ -231,7 +229,6 @@ export function Dossier() {
               </div>
               <div class="day__actions">
                 <Button small disabled={!canAct(r)} onClick={() => act('ask')}>ДОПРОС</Button>
-                {!lesson && <Button small disabled={!canAct(r) || progress.value.budget < price} onClick={() => act('archive')}>АРХИВ ${price}</Button>}
                 <Button small disabled={!canAct(r) || r.warrants <= 0} onClick={() => act('search')}>ОБЫСК</Button>
                 {auth.buyWarrant && !lesson && (
                   <Button small variant="ghost" disabled={progress.value.budget < BALANCE.day.warrantPrice} onClick={() => buyWarrant()}>
@@ -240,7 +237,7 @@ export function Dossier() {
                 )}
               </div>
               <p class="dim day__help">
-                {lesson ? 'Допрос и обыск шумят — до него доходит, что ты копаешь.' : 'Допрос и обыск шумят — он настораживается. Архив тихий, но стоит денег.'}
+                {lesson ? 'Допрос и обыск шумят — до него доходит, что ты копаешь.' : 'Допрос и обыск шумят — он настораживается.'}
                 {!lesson && auth.actions < 3 ? ' Доверия мало — Отдел урезал полномочия.' : ''}
               </p>
             </div>
@@ -267,14 +264,15 @@ export function Dossier() {
                     {cleared && <span class="alibi alibi--clear">алиби подтверждено</span>}
                     {!dead && !cleared && r.interrogated.includes(s.index) && <span class="alibi alibi--none">допрошен</span>}
                     {LAYERS.map((l) => {
-                      const k = knownAbout(cs, s, l);
+                      const own = s.traits[l];
                       const picked = pickedTrait(cs, l);
                       const bad = contradicts(cs, s, l);
-                      const fits = picked !== null && k.trait === picked;
-                      const cls = bad ? (cs.revealed[l] ? 'bad' : 'guess-bad') : fits ? (cs.revealed[l] ? 'ok' : 'guess-ok') : k.trait ? '' : 'unknown';
-                      const text = k.trait ? traitDef(l, k.trait).name : k.not.length ? `не ${k.not.map((t) => traitDef(l, t).name).join(', не ')}` : `${LAYER_NAMES[l]}: ?`;
-                      return <span key={l} class={`suspect__trait ${cls}`}>{text}</span>;
+                      const fits = picked !== null && own === picked;
+                      const cls = bad ? (cs.revealed[l] ? 'bad' : 'guess-bad') : fits ? (cs.revealed[l] ? 'ok' : 'guess-ok') : '';
+                      return <span key={l} class={`suspect__trait ${cls}`}>{traitDef(l, own).name}</span>;
                     })}
+                    {hintsAt(cs, s.index) > 0 && <span class="suspect__hint">⚑ намёк{hintsAt(cs, s.index) > 1 ? ` ×${hintsAt(cs, s.index)}` : ''}</span>}
+                    {weaponAt(cs, s.index) && <span class="suspect__hint">⚑ орудие найдено</span>}
                   </span>
                 </button>
               );
@@ -282,20 +280,6 @@ export function Dossier() {
           </div>
         </section>
       </div>
-
-      {archiveFor && (
-        <Modal title={`АРХИВ: ${archiveFor.name}`} onClose={() => setArchiveFor(null)}>
-          <p>Что поднять из бумаг? Справка стоит ${price}.</p>
-          <div class="modal__actions">
-            {LAYERS.filter((l) => knownAbout(cs, archiveFor, l).trait === null).map((l) => (
-              <Button key={l} onClick={() => { const who = archiveFor; setArchiveFor(null); showDay(`АРХИВ: ${who.name}`, dayArchive(who.index, l)); }}>
-                {LAYER_NAMES[l].toUpperCase()}
-              </Button>
-            ))}
-            <Button variant="ghost" onClick={() => setArchiveFor(null)}>ОТМЕНА</Button>
-          </div>
-        </Modal>
-      )}
 
       {dayShown && (
         <Modal title={dayShown.title} onClose={() => setDayShown(null)}>
@@ -311,7 +295,7 @@ export function Dossier() {
 
       {confirm && (
         <Modal title={`АРЕСТ: ${confirm.name}`} onClose={() => setConfirm(null)}>
-          <p>{confirm.job}. {provenNames(confirm).join(' · ') || 'Против этого человека нет ни одной бумаги.'}</p>
+          <p>{confirm.job}. {against(confirm).join(' · ') || 'Против этого человека нет ничего, кроме подозрений.'}</p>
           <p class="dim">
             {cs.struck.includes(confirm.index) ? 'Ты сам вычеркнул этого человека. ' : ''}
             Неверный арест — утренняя газета, штраф и минус звезда репутации.

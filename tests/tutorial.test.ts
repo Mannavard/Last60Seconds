@@ -87,17 +87,17 @@ describe('training case', () => {
     // Nobody else holds his weapon: the briefing's axe leaves exactly those three.
     expect(cs.suspects.filter((s) => s.traits.tool === cs.killer.tool)).toHaveLength(3);
     const paper = takeEvidence(cs)!;
-    expect(paper.clears).toBeDefined();
-    expect(paper.clears).not.toBe(cs.killerIndex);
-    expect(isCleared(cs, paper.clears!)).toBe(true);
-    const other = same.find((s) => s.index !== cs.killerIndex && s.index !== paper.clears)!;
+    expect(paper.kind).toBe('alibi');
+    expect(paper.about).not.toBe(cs.killerIndex);
+    expect(isCleared(cs, paper.about)).toBe(true);
+    const other = same.find((s) => s.index !== cs.killerIndex && s.index !== paper.about)!;
     const talk = interrogate(r, other.index);
-    expect(talk.ok && talk.note?.clears).toBe(other.index);
+    expect(talk.ok && talk.note?.kind).toBe('alibi');
     const him = interrogate(r, cs.killerIndex);
-    expect(him.ok && him.note?.clears).toBeUndefined();
+    expect(him.ok && him.note?.kind).toBe('note');
     expect(isCleared(cs, cs.killerIndex)).toBe(false);
     const search = searchHome(r, cs.killerIndex);
-    expect(search.ok && search.note?.proves).toBe(cs.killerIndex);
+    expect(search.ok && search.note?.kind).toBe('proof');
     // The scale rises, but in the lesson he doesn't act on it.
     expect(r.alert).toBeGreaterThan(0);
     expect(r.alertLog).toEqual([]);
