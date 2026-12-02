@@ -7,6 +7,7 @@ import {
 import { finished, flash, ghost, log, nightClues, nightSeen, playPurge, resetPurge, speed, toggleSpeed } from '../../state/purgePlayer';
 import { run } from '../../state/run';
 import { nightKey } from '../../core/run';
+import { allFound } from '../../core/night';
 import { Button } from '../components/Button';
 import { EvidenceCard } from '../components/EvidenceCard';
 import { HouseMap } from '../components/HouseMap';
@@ -57,7 +58,8 @@ export function Night() {
     } else if (nn === 2 && ph === 'recon') {
       const n2 = night.value;
       const atLit = chosen.value !== null && uvRoom.value !== null && n2.spots[chosen.value].roomId === uvRoom.value;
-      if (n2.foundEvidence) coachTry('n2-found');
+      if (allFound(n2)) coachTry('n2-found');
+      else if (n2.foundEvidence) coachTry('n2-note');
       else if (coachTry('n2-intro') || coachTry('n2-blocks') || coachTry('n2-papers')) return;
       else if (uvRoom.value === null) coachTry(uvCharges.value > 0 ? 'n2-uv' : 'n2-nolamp');
       else if (!atLit) coachTry('n2-pick');

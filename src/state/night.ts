@@ -107,6 +107,13 @@ export function beginNight(): void {
   for (let i = 1; r.tutorial && r.cs.night === 1 && i <= 30 && !fearedSafeSpot(n, r.cs.killer); i++) {
     n = createNight(nightRng(r).fork(`lesson-${i}`), r.cs.killer, opts);
   }
+  // The lesson's second night: the note lies in the room the lamp lights up, next to the paper.
+  if (r.tutorial && r.cs.night === 2) {
+    const beside = (x: NightState) => x.spots.find((s) => s.roomId === x.spots[x.evidenceIndex].roomId && s.index !== x.evidenceIndex);
+    for (let i = 1; i <= 30 && !beside(n); i++) n = createNight(nightRng(r).fork(`lesson-${i}`), r.cs.killer, opts);
+    const spot = beside(n);
+    if (spot && n.noteIndex !== null) n = { ...n, noteIndex: spot.index };
+  }
   night.value = n;
   nightOf.value = nightKey(r);
   chosen.value = null;
@@ -375,7 +382,7 @@ export function startDive(): void {
 export function clockHeld(): boolean {
   const r = run.value;
   const n = night.value;
-  return Boolean(r?.tutorial && r.cs.night === 2 && n && !n.foundEvidence && phase.value === 'recon');
+  return Boolean(r?.tutorial && r.cs.night === 2 && n && !allFound(n) && phase.value === 'recon');
 }
 
 export function clearNight(): void {

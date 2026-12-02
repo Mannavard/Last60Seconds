@@ -58,6 +58,7 @@ export function Dossier() {
       return;
     }
     if (c.deck.some((e) => e.kind === 'alibi' && c.found.includes(e.id)) && coachTry('j-alibi')) return;
+    if (foundNotes(c).length > 0 && coachTry('j-note')) return;
     if (inCase.some((s) => weaponAt(c, s.index)) || inCase.length <= 1) {
       coachTry('j-arrest');
       return;
@@ -70,7 +71,7 @@ export function Dossier() {
   // On phones the journal shows one tab at a time: open the one the tip talks about.
   useEffect(() => {
     if (coach.value === 'j-signs') setTab('signs');
-    else if (coach.value && ['j-board', 'j-arrest', 'j-alibi', 'd-day', 'd-ask', 'd-statements', 'd-search', 'd-empty'].includes(coach.value)) setTab('board');
+    else if (coach.value && ['j-board', 'j-arrest', 'j-alibi', 'j-note', 'd-day', 'd-ask', 'd-statements', 'd-search', 'd-empty'].includes(coach.value)) setTab('board');
   }, [coach.value]);
 
   if (!r) {

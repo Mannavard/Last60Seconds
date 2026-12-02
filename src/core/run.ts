@@ -7,7 +7,7 @@ import type { PactId } from '../data/meta';
 import { FINAL_CASE, knownHint, TRAINING_CASE } from '../data/cases';
 import { generateCase, type CaseState } from './caseGen';
 import { Rng } from './rng';
-import { ALIBI_LINES, HOUSE_ALIBI, STORIES, WEAPON_FOUND } from '../data/evidence';
+import { ALIBI_LINES, FEAR_NOTES, HOUSE_ALIBI, STORIES, WEAPON_FOUND } from '../data/evidence';
 
 /** A sign the player heard at the door, kept for the journal. */
 export interface HeardRumor {
@@ -162,7 +162,8 @@ export function createRun(info: CaseInfo, seed: string, basePool: TraitPool = BA
  * The lesson's board (Part 41): it teaches the funnel — the file, the face, the search.
  *  - the file: at the door you hear him listen — of eight, five hunt by ear like him
  *    (and start at the door like him: the file can't tell them apart);
- *  - the night-2 paper from the house is the alibi of one of the five;
+ *  - the night-2 paper from the house is the alibi of one of the five; beside it, a note: one of the
+ *    others limps — a fear the file lacks, and no reason to cross anyone out;
  *  - the day: the interrogation shows each one's fear. One walks straight — not him; one proves
  *    where he was; one limps and has no alibi at all (and is innocent); the killer limps and tells
  *    a smooth story nobody can check — and a search of his place finds the axe.
@@ -176,8 +177,8 @@ function setUpLesson(cs: CaseState, rng: Rng, pool: TraitPool): void {
   const otherSense = pool.sense.filter((t) => t !== cs.killer.sense);
   for (const s of rest) if (s.traits.sense === cs.killer.sense) s.traits = { ...s.traits, sense: rng.pick(otherSense) };
   cs.deck = [{ id: 0, ...HOUSE_ALIBI, kind: 'alibi', about: paper.index }];
-  // No notes about fears in the lesson: the day shows them face to face.
-  cs.fearNotes = [];
+  // Beside the paper, a note: the silent one limps — it shows a fear the file lacks and clears no one.
+  cs.fearNotes = [{ id: 500, ...FEAR_NOTES[silent.traits.phobia][0], kind: 'fact', about: silent.index }];
   const lines = rng.shuffle(ALIBI_LINES);
   // Only the proven one has a record; the walker and the silent one have nothing to show.
   cs.alibis = Object.fromEntries([proven, ...rest].map((s, i) => [s.index, lines[i % lines.length]]));

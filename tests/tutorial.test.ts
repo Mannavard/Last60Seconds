@@ -78,7 +78,7 @@ describe('training case', () => {
 
   it('the lesson walks the funnel: the ear leaves five, the paper four, the faces two — the search ends it', async () => {
     const { TRAINING_CASE } = await import('../src/data/cases');
-    const { cycleMark, inPlay, knownTrait, takeEvidence, weaponAt } = await import('../src/core/caseGen');
+    const { cycleMark, inPlay, knownTrait, takeEvidence, takeNote, weaponAt } = await import('../src/core/caseGen');
     const { interrogate, searchHome, statementOf } = await import('../src/core/day');
     const { createNight } = await import('../src/core/night');
     const { Rng } = await import('../src/core/rng');
@@ -102,8 +102,15 @@ describe('training case', () => {
     const paper = takeEvidence(cs)!;
     expect(paper.kind).toBe('alibi');
     expect(paper.about).not.toBe(cs.killerIndex);
+    // Beside it, a note: one of the four limps. A fear the file lacks — and nobody is crossed out by it.
+    const note = takeNote(cs)!;
+    expect(note.kind).toBe('fact');
+    expect(note.about).not.toBe(cs.killerIndex);
+    expect(knownTrait(cs, cs.suspects[note.about], 'phobia')).toBe(cs.killer.phobia);
+    expect(takeNote(cs)).toBeNull();
     const four = left();
     expect(four).toHaveLength(4);
+    expect(four).toContain(note.about);
     // Four people nobody can tell apart by the file; one of them walks straight.
     expect(four.filter((i) => cs.suspects[i].traits.phobia !== cs.killer.phobia)).toHaveLength(1);
     for (const i of four) expect(profileOf({ ...cs.suspects[i].traits, phobia: cs.killer.phobia })).toEqual(profileOf(cs.killer));
