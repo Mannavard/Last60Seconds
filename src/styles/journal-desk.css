@@ -124,3 +124,23 @@
 .jd-paper .found { background: #f3e7b8; color: #15121c; box-shadow: 3px 4px 0 rgba(0, 0, 0, .6); }
 .jd-paper .evidence__text b { color: #8a0f24; }
 .jd-paper .found__title { color: #8a0f24; }
+
+/* Signs in full: a sheet of paper per layer */
+.screen--jdesk-signs .screen__body { grid-template-rows: minmax(0, 1fr); }
+.screen--jdesk .jd-board-bg { min-height: 0; background: repeating-linear-gradient(45deg, #2a1f18 0 6px, #251b15 6px 12px); border: 3px solid #4a3828; box-shadow: inset 0 0 40px #000; }
+.jd-sheets { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 26px 24px; align-content: center; align-items: start; padding: 24px 28px; overflow: auto; }
+.jd-ss { padding: 16px 16px 12px; display: flex; flex-direction: column; gap: 6px; }
+.jd-ss h4 { display: flex; align-items: center; gap: 10px; margin: 0 0 4px; font: 11px var(--font-head); color: #8a0f24; }
+.jd-ss__fact { font: 8px var(--font-head); color: #2d6a1a; border: 2px solid #2d6a1a; padding: 2px 5px; transform: rotate(-4deg); }
+.jd-line { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%; padding: 7px 8px; background: none; border: 0; border-bottom: 1px dashed #b9b09a; color: #15121c; font: 15px/1.3 var(--font-text); text-align: left; cursor: pointer; }
+.jd-line:last-child { border-bottom: 0; }
+.jd-line:hover:not(:disabled) { background: rgba(138, 15, 36, .07); }
+.jd-line__box { display: grid; place-items: center; width: 20px; height: 20px; border: 2px solid #3a3448; font-weight: 600; font-size: 15px; }
+.jd-line__name { font-size: 12px; color: #6a6478; font-style: italic; white-space: nowrap; }
+.jd-line--yes .jd-line__box { color: #2d6a1a; border-color: #2d6a1a; background: rgba(45, 106, 26, .1); }
+.jd-line--yes .jd-line__text { font-weight: 600; }
+.jd-line--yes .jd-line__name { color: #2d6a1a; }
+.jd-line--no .jd-line__box { color: #a01020; border-color: #a01020; }
+.jd-line--no .jd-line__text, .jd-line--no .jd-line__name { color: #8a8498; text-decoration: line-through; }
+.jd-line--locked { cursor: default; }
+.jd-ss--tool { grid-column: 1; }

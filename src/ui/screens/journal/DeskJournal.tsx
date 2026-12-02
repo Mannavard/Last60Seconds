@@ -17,7 +17,7 @@ import { spriteUrl } from '../../../render/sprites';
 import { toggleMark } from '../../../state/run';
 import { EvidenceCard } from '../../components/EvidenceCard';
 
-export type DeskTab = 'board' | 'notes';
+export type DeskTab = 'board' | 'signs' | 'notes';
 
 const traitDef = (layer: LayerId, id: string): TraitDef => (TRAITS[layer] as Record<string, TraitDef>)[id];
 const cap = (t: string) => t[0].toUpperCase() + t.slice(1);
@@ -42,6 +42,9 @@ function seenText(r: Run): string | null {
   return seen.height ? cap(`${SILHOUETTE_HEIGHT[seen.height]}${seen.she === undefined ? '' : seen.she ? ', женщина' : ', мужчина'}`) : null;
 }
 
+/** Lines of the journal with something written in them (a fact or the player's ✓/✗). */
+const marked = (r: Run) => LAYERS.reduce((n, l) => n + (r.pool[l] as readonly string[]).filter((id) => markOf(r.cs, l, id)).length, 0) + (seenLooks(r.cs).height ? 1 : 0);
+
 const noteCount = (r: Run) => papers(r.cs).length + r.observations.length + r.rumors.length;
 
 // ---------- Header ----------
@@ -50,6 +53,9 @@ export function DeskTabs({ r, tab, onTab, fits }: { r: Run; tab: DeskTab; onTab:
     <nav class="jd-tabs" role="tablist">
       <button type="button" role="tab" aria-selected={tab === 'board'} class={`jd-tab${tab === 'board' ? ' jd-tab--on' : ''}`} onClick={() => onTab('board')}>
         ПОДОЗРЕВАЕМЫЕ <b>{fits}/{r.cs.suspects.length}</b>
+      </button>
+      <button type="button" role="tab" aria-selected={tab === 'signs'} class={`jd-tab${tab === 'signs' ? ' jd-tab--on' : ''}`} onClick={() => onTab('signs')}>
+        ПРИЗНАКИ <b>{marked(r)}</b>
       </button>
       <button type="button" role="tab" aria-selected={tab === 'notes'} class={`jd-tab${tab === 'notes' ? ' jd-tab--on' : ''}`} onClick={() => onTab('notes')}>
         ЗАМЕТКИ <b>{noteCount(r)}</b>
@@ -112,6 +118,50 @@ export function DeskSigns({ r }: { r: Run }) {
         </div>
       ))}
     </div>
+  );
+}
+
+// ---------- Signs in full: a sheet per layer, each line what he does and what that's called ----------
+export function DeskSignSheets({ r }: { r: Run }) {
+  const { cs } = r;
+  const looks = seenText(r);
+  return (
+    <section class="journal__signs jd-board-bg jd-sheets">
+      {LAYERS.map((l, k) => {
+        const locked = isLocked(cs, l);
+        return (
+          <div key={l} class={`jd-sheet jd-ss${l === 'tool' ? ' jd-ss--tool' : ''}`} style={{ '--tilt': `${[-0.6, 0.4, -0.3, 0.5][k % 4]}deg` }}>
+            <span class="jd-pin" />
+            <h4>{LAYER_NAMES[l]}{locked && <span class="jd-ss__fact">ФАКТ</span>}</h4>
+            {(r.pool[l] as readonly string[]).map((id) => {
+              const m = markOf(cs, l, id);
+              const def = traitDef(l, id);
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  class={`jd-line${m ? ` jd-line--${m}` : ''}${locked ? ' jd-line--locked' : ''}`}
+                  disabled={locked}
+                  aria-label={`${cap(def.desc)}: ${m === 'yes' ? 'видел' : m === 'no' ? 'исключено' : 'не отмечено'}`}
+                  onClick={() => toggleMark(l, id)}
+                >
+                  <span class="jd-line__box">{m === 'yes' ? '✓' : m === 'no' ? '✗' : ''}</span>
+                  <span class="jd-line__text">{cap(def.desc)}</span>
+                  <span class="jd-line__name">{def.name}</span>
+                </button>
+              );
+            })}
+          </div>
+        );
+      })}
+      {looks && (
+        <div class="jd-sheet jd-ss jd-ss--looks" style={{ '--tilt': '0.7deg' }}>
+          <span class="jd-pin" />
+          <h4>Облик<span class="jd-ss__fact">ВИДЕЛ САМ</span></h4>
+          <span class="jd-line jd-line--yes jd-line--locked"><span class="jd-line__box">✓</span><span class="jd-line__text">{looks}</span></span>
+        </div>
+      )}
+    </section>
   );
 }
 

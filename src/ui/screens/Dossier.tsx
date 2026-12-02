@@ -16,7 +16,7 @@ import { Observations } from '../components/Observations';
 import { Screen } from '../components/Screen';
 import { back, reset, route } from '../router';
 import { useDesktop } from '../useDesktop';
-import { DeskAlert, DeskBoard, DeskNotes, DeskSigns, DeskTabs, SuspectFile, useDeskZoom, type DeskTab } from './journal/DeskJournal';
+import { DeskAlert, DeskBoard, DeskNotes, DeskSigns, DeskSignSheets, DeskTabs, SuspectFile, useDeskZoom, type DeskTab } from './journal/DeskJournal';
 
 const traitDef = (layer: LayerId, id: string): TraitDef => (TRAITS[layer] as Record<string, TraitDef>)[id];
 
@@ -80,7 +80,10 @@ export function Dossier() {
   }, [run.value, coach.value, dayShown]);
   // On phones the journal shows one tab at a time: open the one the tip talks about.
   useEffect(() => {
-    if (coach.value === 'j-signs') setTab('signs');
+    if (coach.value === 'j-signs') {
+      setTab('signs');
+      setDeskTab('signs');
+    }
     else if (coach.value && ['j-board', 'j-arrest', 'j-alibi', 'j-note', 'd-day', 'd-ask', 'd-statements', 'd-search', 'd-empty'].includes(coach.value)) {
       setTab('board');
       setDeskTab('board');
@@ -248,7 +251,7 @@ export function Dossier() {
     return (
       <Screen
         desk="board"
-        className={`screen--jdesk${deskTab === 'notes' ? ' screen--jdesk-notes' : ''}`}
+        className={`screen--jdesk screen--jdesk-${deskTab}`}
         title="ЖУРНАЛ"
         footer={deskFooter}
         headerRight={
@@ -259,8 +262,8 @@ export function Dossier() {
           </>
         }
       >
-        <DeskSigns r={r} />
-        {deskTab === 'notes' ? <DeskNotes r={r} /> : (
+        {deskTab !== 'signs' && <DeskSigns r={r} />}
+        {deskTab === 'signs' ? <DeskSignSheets r={r} /> : deskTab === 'notes' ? <DeskNotes r={r} /> : (
           <div class={`jd-row${picked ? ' jd-row--file' : ''}`}>
             <DeskBoard r={r} sel={sel} picking={Boolean(mode)} onCard={onSuspect} onStrike={(s) => toggleSuspect(s.index)} />
             {picked && <SuspectFile r={r} s={picked} onClose={() => setSel(null)} onStrike={() => toggleSuspect(picked.index)} />}
