@@ -13,6 +13,7 @@ const PALETTE: Record<string, string | null> = {
   k: '#000000',
   d: '#3a3a3a', // the current cloth
   D: '#2c2a33', // folds
+  h: '#4a3828', // hair
 };
 
 interface Eye { x: number; y: number; w?: number; h?: number }
@@ -75,11 +76,67 @@ const CLOAKS: Cloak[] = [
   },
 ];
 
+/**
+ * A plain killer — no robe, an amateur: knit mask with the same slit, jacket or coat, legs.
+ * Parts stretch to the height: extra rows go to the torso and the legs.
+ */
+/** A part of the figure: fixed rows, or one row repeated to take a share of the extra height. */
+type Part = string[] | { row: string; grow: number };
+interface Plain { name: string; note: string; parts: Part[]; eyeY: number }
+function plain(p: Plain, rows: number): string[] {
+  const fixed = p.parts.reduce((n, part) => n + (Array.isArray(part) ? part.length : 0), 0);
+  const growing = p.parts.filter((part) => !Array.isArray(part)) as { row: string; grow: number }[];
+  let left = rows - fixed;
+  const counts = growing.map((g, i) => {
+    const n = i === growing.length - 1 ? left : Math.max(1, Math.round((rows - fixed) * g.grow));
+    left -= n;
+    return n;
+  });
+  let gi = 0;
+  return p.parts.flatMap((part) => (Array.isArray(part) ? part : Array(counts[gi++]).fill(part.row)));
+}
+const full = (half: string) => sym([half])[0];
+
+const PLAINS: Plain[] = [
+  {
+    name: 'IV. Мужчина',
+    note: 'Тело нынешнего — руки врозь, стойка буквой А, — но без капюшона: вязаная маска с прорезью.',
+    parts: [
+      ['....kkkk....', '...kddddk...', '...kddddk...', '...kkkkkk...', '...kddddk...', '....kddk....'],
+      ['..kddddddk..', '.kddddddddk.'],
+      { row: '.kddkddkddk.', grow: 0.4 },
+      ['kdddkddkdddk', 'kdd.kddk.ddk', 'kk..kddk..kk', '....kddk....'],
+      { row: '...kk..kk...', grow: 0.6 },
+      ['..kkk..kkk..'],
+    ],
+    eyeY: 3,
+  },
+  {
+    name: 'V. Женщина',
+    note: 'Без балахона. Волосы из-под маски до плеч, узкие плечи, талия, пальто расходится к подолу.',
+    parts: [
+      ['....kk', '...khh', '..khhh', '..hkkk', '..hkdd', '..hhkd', '..hkdd', '..hdkd'].map(full),
+      { row: full('..kdkd'), grow: 0.35 },
+      ['..kkkd', '...kdd'].map(full),
+      { row: full('..kddd'), grow: 0.35 },
+      ['.kkkkk'].map(full),
+      { row: full('....k.'), grow: 0.3 },
+      [full('...kk.')],
+    ],
+    eyeY: 3,
+  },
+];
+
 const looks = new Map<string, Look>();
 looks.set('now', { name: 'Сейчас', note: 'Нынешний спрайт, для сравнения.', rows: CURRENT, eyes: eyesAt(4) });
 for (const c of CLOAKS) {
   for (const h of HEIGHTS) {
     looks.set(`${c.name}|${h.key}`, { name: `${c.name.split(' ')[1]} · ${h.key}`, note: c.note, rows: cloak(c, h.rows), eyes: eyesAt(c.eyeY) });
+  }
+}
+for (const p of PLAINS) {
+  for (const h of HEIGHTS) {
+    looks.set(`${p.name}|${h.key}`, { name: `${p.name.split(' ')[1]} · ${h.key}`, note: p.note, rows: plain(p, h.rows), eyes: eyesAt(p.eyeY) });
   }
 }
 const get = (key: string) => looks.get(key)!;
@@ -216,13 +273,14 @@ function poses(list: Look[]): HTMLElement {
   return wrap;
 }
 
-const all = [get('now'), ...CLOAKS.flatMap((c) => HEIGHTS.map((h) => get(`${c.name}|${h.key}`)))];
+const SHOWN = [...CLOAKS.slice(0, 2), ...PLAINS];
+const all = [get('now'), ...SHOWN.flatMap((c) => HEIGHTS.map((h) => get(`${c.name}|${h.key}`)))];
 document.getElementById('lineup')!.append(lineup(all));
-document.getElementById('anim')!.append(poses([get('now'), ...CLOAKS.map((c) => get(`${c.name}|средний`)), get('II. Козырёк|низкий'), get('II. Козырёк|высокий')]));
+document.getElementById('anim')!.append(poses([get('now'), ...SHOWN.map((c) => get(`${c.name}|средний`))]));
 
 const house = generateHouse(new Rng(new URLSearchParams(location.search).get('seed') ?? 'lab-7'), 'landscape');
 const base = renderHouse(house);
 const room = [...house.rooms].sort((a, b) => b.w * b.h - a.w * a.h)[0];
 const at = { x: room.x + Math.floor(room.w * 0.6), y: room.y + Math.floor(room.h / 2) };
 const bodies = document.getElementById('bodies')!;
-for (const l of [get('now'), ...CLOAKS.map((c) => get(`${c.name}|средний`))]) bodies.append(card(l, house, base, at));
+for (const l of [get('now'), ...SHOWN.map((c) => get(`${c.name}|средний`))]) bodies.append(card(l, house, base, at));

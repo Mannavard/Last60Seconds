@@ -9,6 +9,7 @@ const PALETTE: Record<string, string | null> = {
   g: '#7d7a72',
   d: '#3a3a3a',
   D: '#2c2a33',
+  h: '#4a3828',
   r: '#e0262b',
   R: '#6e0d10',
   y: '#e8b23a',
@@ -50,6 +51,13 @@ const SPRITES = {
   cloakBrimLow: ['....kkkk....', '...kddddk...', '..kddddddk..', '.kkkkkkkkkk.', '...kkkkkk...', '...kkkkkk...', '..kddddddk..', '.kddddddddk.', 'kdddDddDdddk', 'kdddDddDdddk', 'kdddDddDdddk', 'kdddDddDdddk', 'kdddDddDdddk', 'kdddDddDdddk', '.kkkkkkkkkk.'],
   cloakBrim: ['....kkkk....', '...kddddk...', '..kddddddk..', '.kkkkkkkkkk.', '...kkkkkk...', '...kkkkkk...', '..kddddddk..', '.kddddddddk.', 'kdddDddDdddk', 'kdddDddDdddk', 'kdddDddDdddk', 'kdddDddDdddk', 'kdddDddDdddk', 'kdddDddDdddk', 'kdddDddDdddk', 'kdddDddDdddk', 'kdddDddDdddk', 'kdddDddDdddk', '.kkkkkkkkkk.'],
   cloakBrimTall: ['....kkkk....', '...kddddk...', '..kddddddk..', '.kkkkkkkkkk.', '...kkkkkk...', '...kkkkkk...', '..kddddddk..', '.kddddddddk.', 'kdddDddDdddk', 'kdddDddDdddk', 'kdddDddDdddk', 'kdddDddDdddk', 'kdddDddDdddk', 'kdddDddDdddk', 'kdddDddDdddk', 'kdddDddDdddk', 'kdddDddDdddk', 'kdddDddDdddk', 'kdddDddDdddk', 'kdddDddDdddk', 'kdddDddDdddk', 'kdddDddDdddk', '.kkkkkkkkkk.'],
+  // The plain killers — no robe: a man in a knit mask, a woman with her hair out. Three heights each.
+  plainManLow: ['....kkkk....', '...kddddk...', '...kddddk...', '...kkkkkk...', '...kddddk...', '....kddk....', '..kddddddk..', '.kddddddddk.', '.kddkddkddk.', 'kdddkddkdddk', 'kdd.kddk.ddk', 'kk..kddk..kk', '....kddk....', '...kk..kk...', '..kkk..kkk..'],
+  plainMan: ['....kkkk....', '...kddddk...', '...kddddk...', '...kkkkkk...', '...kddddk...', '....kddk....', '..kddddddk..', '.kddddddddk.', '.kddkddkddk.', '.kddkddkddk.', 'kdddkddkdddk', 'kdd.kddk.ddk', 'kk..kddk..kk', '....kddk....', '...kk..kk...', '...kk..kk...', '...kk..kk...', '...kk..kk...', '..kkk..kkk..'],
+  plainManTall: ['....kkkk....', '...kddddk...', '...kddddk...', '...kkkkkk...', '...kddddk...', '....kddk....', '..kddddddk..', '.kddddddddk.', '.kddkddkddk.', '.kddkddkddk.', '.kddkddkddk.', '.kddkddkddk.', 'kdddkddkdddk', 'kdd.kddk.ddk', 'kk..kddk..kk', '....kddk....', '...kk..kk...', '...kk..kk...', '...kk..kk...', '...kk..kk...', '...kk..kk...', '...kk..kk...', '..kkk..kkk..'],
+  plainWomanLow: ['....kkkk....', '...khhhhk...', '..khhhhhhk..', '..hkkkkkkh..', '..hkddddkh..', '..hhkddkhh..', '..hkddddkh..', '..hdkddkdh..', '..kdkddkdk..', '..kkkddkkk..', '...kddddk...', '..kddddddk..', '.kkkkkkkkkk.', '....k..k....', '...kk..kk...'],
+  plainWoman: ['....kkkk....', '...khhhhk...', '..khhhhhhk..', '..hkkkkkkh..', '..hkddddkh..', '..hhkddkhh..', '..hkddddkh..', '..hdkddkdh..', '..kdkddkdk..', '..kdkddkdk..', '..kkkddkkk..', '...kddddk...', '..kddddddk..', '..kddddddk..', '.kkkkkkkkkk.', '....k..k....', '....k..k....', '....k..k....', '...kk..kk...'],
+  plainWomanTall: ['....kkkk....', '...khhhhk...', '..khhhhhhk..', '..hkkkkkkh..', '..hkddddkh..', '..hhkddkhh..', '..hkddddkh..', '..hdkddkdh..', '..kdkddkdk..', '..kdkddkdk..', '..kdkddkdk..', '..kdkddkdk..', '..kkkddkkk..', '...kddddk...', '..kddddddk..', '..kddddddk..', '..kddddddk..', '..kddddddk..', '.kkkkkkkkkk.', '....k..k....', '....k..k....', '....k..k....', '...kk..kk...'],
   // The same figure with the eye slit dark: during the hunt the eyes are drawn live on top (HouseMap).
   maniacBody: ['....kkkk....', '...kddddk...', '..kddddddk..', '.kkkkkkkkkk.', '...kkkkkk...', '...kkkkkk...', '..kddddddk..', '.kddddddddk.', '.kddkddkddk.', 'kdddkddkdddk', 'kdd.kddk.ddk', 'kk..kddk..kk', '....kddk....', '....kk.kk...', '...kkk.kkk..', '..kkkk.kkkk.'],
   face: ['..gggggggg..', '.gwwwwwwwwg.', '.gwwwwwwwwg.', '.gwkwwwwkwg.', '.gwwwwwwwwg.', '.gwwwggwwwg.', '.gwwwwwwwwg.', '.gwwkkkkwwg.', '..gwwwwwwg..', '...gggggg...', '..dddddddd..', '.dddddddddd.'],

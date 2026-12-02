@@ -124,6 +124,8 @@ export function createRun(info: CaseInfo, seed: string, basePool: TraitPool = BA
     me.name = 'Ты';
     me.job = 'агент Отдела 60';
     me.she = false;
+    // You're the one in the robe: nothing of you shows but your height.
+    cs2.plain = false;
     cs2.night = 1;
     cs2.maxNights = auth.nights;
     return base(cs2);

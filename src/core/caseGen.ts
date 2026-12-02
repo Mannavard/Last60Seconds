@@ -101,6 +101,8 @@ export interface CaseOptions {
   revealed?: readonly LayerId[];
   /** Traits killers and suspects are built from (more unlock as cases get solved). */
   pool?: TraitPool;
+  /** He comes without a robe (the case story may fix it); by default a roll of `plainChance`. */
+  plain?: boolean;
 }
 
 /** Shares both his open traits: the file alone can't set this person apart. */
@@ -154,6 +156,7 @@ export function generateCase(rng: Rng, opts: CaseOptions = {}): CaseState {
   return {
     killer, killerIndex, suspects, phobiaKnown: [], fearNotes, notesFound: 0, revealed, struck: [], marks: {}, night: 0, maxNights: BALANCE.maxNights, deck, found: [], notes: [],
     cleared: [], ...dayStatements(rng.fork('alibis'), suspects, killerIndex), weapon: WEAPON_FOUND[killer.tool] ?? SEARCH_EMPTY,
+    plain: opts.plain ?? rng.fork('plain').chance(BALANCE.evidence.plainChance),
   };
 }
 

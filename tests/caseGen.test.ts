@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { consistentSuspects, cycleMark, fitsJournal, generateCase, hintsAt, inPlay, isClose, isCleared, isDouble, isKiller, knownTrait, looksWrong, markOf, noteLeft, takeNote, pickedTrait, proofAgainst, revealClues, seePhobia, takeEvidence, toggleStruck } from '../src/core/caseGen';
 import { looksSeen } from '../src/core/observe';
+import { lookFor } from '../src/render/killerLook';
 import { Rng } from '../src/core/rng';
 import { BALANCE } from '../src/data/balance';
 import { FULL_POOL, OPEN_LAYERS, profileOf, SUSPECT_LAYERS } from '../src/data/traits';
@@ -265,5 +266,14 @@ describe('what the player makes out of him: height, man or woman', () => {
   it('a cloak tells only the height; without it, man or woman too', () => {
     expect(looksSeen({ height: 'tall', she: true, plain: false })).toEqual({ kind: 'looks', text: 'Силуэт в балахоне: высокий.' });
     expect(looksSeen({ height: 'tall', she: true, plain: true })).toMatchObject({ sex: true, text: 'Без балахона: высокая, похоже, женщина.' });
+  });
+
+  it('some killers come without a robe; then the hunt shows a man or a woman of his height', () => {
+    const plain = many.filter(({ cs }) => cs.plain).length / many.length;
+    expect(plain).toBeGreaterThan(BALANCE.evidence.plainChance - 0.1);
+    expect(plain).toBeLessThan(BALANCE.evidence.plainChance + 0.1);
+    expect(lookFor('x', { height: 'tall', she: true, plain: true })).toMatchObject({ sprite: 'plainWomanTall', rows: 23 });
+    expect(lookFor('x', { height: 'low', she: false, plain: true })).toMatchObject({ sprite: 'plainManLow', rows: 15 });
+    expect(lookFor('x', { height: 'mid', she: true }).sprite).toMatch(/^cloak(Pointed|Brim)$/);
   });
 });
