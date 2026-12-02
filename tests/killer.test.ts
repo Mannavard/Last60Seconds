@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checksFor, planPurge, randomKiller, rankSpots, spotWeight, weightBreakdown } from '../src/core/killer';
+import { planPurge, randomKiller, rankSpots, spotWeight, weightBreakdown } from '../src/core/killer';
 import { generateCase } from '../src/core/caseGen';
 import { CASES } from '../src/data/cases';
 import { ARCHIVE_CASES } from '../src/data/archive';
@@ -70,7 +70,7 @@ describe('planPurge', () => {
     for (const { killer, night } of scenarios()) {
       const plan = planPurge(night.spots, killer, { house: night.house });
       // The returner comes back for his last spot on purpose.
-      const walked = plan.targets.filter((t) => t !== plan.throughWall).slice(0, killer.pattern === 'returner' ? -1 : undefined);
+      const walked = plan.targets.filter((t) => !plan.rage?.spots.includes(t)).slice(0, killer.pattern === 'returner' ? -1 : undefined);
       const parts = killer.pattern === 'brawler'
         ? [walked.filter((i) => night.spots[i].nearDoor), walked.filter((i) => !night.spots[i].nearDoor)]
         : [walked];
@@ -94,11 +94,11 @@ describe('planPurge', () => {
     expect(differs / total).toBeGreaterThan(0.3);
   });
 
-  it('targets the heaviest spots (except the sadist wall hit)', () => {
+  it('targets the heaviest spots (except what the sadist smashes in his rage)', () => {
     for (const { killer, night } of scenarios()) {
       const plan = planPurge(night.spots, killer);
       const w = new Map(plan.ranking.map((r) => [r.index, r.weight]));
-      const forced = (i: number) => i === plan.throughWall || (killer.pattern === 'brawler' && night.spots[i].nearDoor);
+      const forced = (i: number) => Boolean(plan.rage && [plan.rage.at, ...plan.rage.spots].includes(i)) || (killer.pattern === 'brawler' && night.spots[i].nearDoor);
       const chosen = plan.targets.filter((t) => !forced(t));
       const skipped = plan.ranking.map((r) => r.index).filter((i) => !plan.targets.includes(i));
       if (!chosen.length) continue;
@@ -141,18 +141,44 @@ describe('planPurge', () => {
     }
   });
 
-  it('sadist hits through the wall second, at the first target’s neighbour when possible', () => {
+  it('the sadist flies into a rage once a night: the spots close by in the same room, one after another', () => {
+    let sadists = 0;
+    let raged = 0;
+    let feared = 0;
     for (const { killer, night } of scenarios()) {
-      const plan = planPurge(night.spots, killer);
+      const plan = planPurge(night.spots, killer, { house: night.house });
       if (killer.pattern !== 'sadist') {
-        expect(plan.throughWall).toBeNull();
+        expect(plan.rage).toBeNull();
         continue;
       }
-      expect(plan.targets[1]).toBe(plan.throughWall);
-      const nb = night.spots[plan.targets[0]].neighbour;
-      const topRest = rankSpots(night.spots, killer).slice(0, checksFor(killer) - 1).map((r) => r.index);
-      if (!topRest.includes(nb)) expect(plan.throughWall).toBe(nb);
+      sadists++;
+      if (!plan.rage) continue;
+      raged++;
+      const { at, spots } = plan.rage;
+      expect(spots.length).toBeGreaterThanOrEqual(1);
+      expect(spots.length).toBeLessThanOrEqual(BALANCE.rage.max - 1);
+      // One right after the other, starting where it broke out.
+      const k = plan.targets.indexOf(at);
+      expect(plan.targets.slice(k, k + 1 + spots.length)).toEqual([at, ...spots]);
+      const a = night.spots[at];
+      for (const i of spots) {
+        const b = night.spots[i];
+        expect(b.roomId).toBe(a.roomId);
+        const gap = Math.max(0, b.x - (a.x + a.w), a.x - (b.x + b.w), b.y - (a.y + a.h), a.y - (b.y + b.h));
+        expect(gap).toBeLessThanOrEqual(BALANCE.rage.reach);
+      }
+      // It breaks out at the most wanted spot that has others close by.
+      const first = plan.ranking.find((r) => night.spots.some((s) => s.index !== r.index && s.roomId === night.spots[r.index].roomId
+        && Math.max(0, s.x - (night.spots[r.index].x + night.spots[r.index].w), night.spots[r.index].x - (s.x + s.w),
+          s.y - (night.spots[r.index].y + night.spots[r.index].h), night.spots[r.index].y - (s.y + s.h)) <= BALANCE.rage.reach));
+      expect(at).toBe(first?.index);
+      const fear = TRAITS.phobia[killer.phobia].effect!.tags;
+      if (spots.some((i) => fear.some((t) => night.spots[i].tags.has(t)))) feared++;
     }
+    // Almost every house has a few hiding places standing close together.
+    expect(raged / sadists).toBeGreaterThan(0.95);
+    // Sometimes his rage takes a spot he'd otherwise keep away from.
+    expect(feared).toBeGreaterThan(0);
   });
 
   it('nextInLine is the best spot he did not reach', () => {

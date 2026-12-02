@@ -173,6 +173,15 @@ export async function playPurge(): Promise<void> {
 
   let bloody = false;
   let steps = 0;
+  let rageLine = false;
+  /** Is the next blow after step k part of his fit of rage? */
+  const rageNext = (k: number): boolean => {
+    for (const st of p.script.slice(k + 1)) {
+      if (st.kind === 'strike') return Boolean(st.rage);
+      if (st.kind !== 'walk') return false;
+    }
+    return false;
+  };
   if (killer.phobia === 'nycto') {
     const first = p.script[0];
     if (first.kind === 'enter' || first.kind === 'emerge') litRooms.value = [roomAt(first.at)];
@@ -392,7 +401,15 @@ export async function playPurge(): Promise<void> {
         break;
       }
       case 'strike': {
-        if (!(await stopAt(step.spot, true))) return;
+        if (step.rage) {
+          // His fit of rage: no standing and listening — he swings at once.
+          sniffing.value = step.spot;
+          const c = centre(step.spot);
+          face({ x: Math.round(c.x), y: Math.round(c.y) });
+          hunterPose.value = 'raise';
+          targeting.value = step.spot;
+          if (!(await wait(gait.windup, my))) return;
+        } else if (!(await stopAt(step.spot, true))) return;
         sfx.stab();
         vibrate(step.spot === n.playerSpot ? 400 : 60);
         struck.value = [...struck.value, step.spot];
@@ -401,7 +418,8 @@ export async function playPurge(): Promise<void> {
         hunterPose.value = '';
         bloody = true;
         if (!seen(step.spot)) say('Удар где-то в доме.');
-        else if (step.throughWall) say(`Удар сквозь стену — укрытие ${step.spot + 1}!`);
+        else if (step.rage) say(rageLine ? `…и №${step.spot + 1}!` : `Он в ярости — крушит всё подряд: и №${step.spot + 1}!`);
+        if (step.rage) rageLine = true;
         if (step.spot === n.playerSpot && !ghost.value) {
           ghost.value = true;
           flash.value++;
@@ -412,7 +430,8 @@ export async function playPurge(): Promise<void> {
           }
         }
         if (cut) break script;
-        if (!(await wait(320, my))) return;
+        // In a rage the next blow comes almost at once.
+        if (!(await wait(step.rage || rageNext(k) ? 120 : 320, my))) return;
         if (!(await tidy())) return;
         break;
       }

@@ -87,4 +87,10 @@ export const BALANCE = {
    * The sadist stops more often (`sadist`): he plays with the house.
    */
   detour: { max: 2, chance: 0.35, sadist: 0.6, playerBias: 0.55, maxExtra: 6 },
+
+  /**
+   * The sadist's fit of rage, once a night: at most `max` spots in a row (the one he came for
+   * and the nearest others in the same room), each no more than `reach` tiles of floor away.
+   */
+  rage: { max: 3, reach: 3 },
 } as const;

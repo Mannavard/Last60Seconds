@@ -56,8 +56,6 @@ export interface PlacedSpot {
   /** Steps from the entry to the nearest adjacent tile. */
   doorDistance: number;
   nearDoor: boolean;
-  /** Index of the physically closest other spot (used by the sadist). */
-  neighbour: number;
 }
 
 export type Side = 'N' | 'S' | 'W' | 'E';

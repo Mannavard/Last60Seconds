@@ -104,7 +104,7 @@ describe('buildPurgeScript', () => {
         }
         if (step.kind === 'strike') {
           strikes.push(step.spot);
-          if (!step.throughWall) expect(night.spots[step.spot].adj).toContainEqual(pos);
+          expect(night.spots[step.spot].adj).toContainEqual(pos);
         }
       }
       expect(strikes).toEqual(plan.targets);
@@ -135,10 +135,10 @@ describe('how he moves (suspense beats)', () => {
             expect(Math.abs(p.x - pos.x) + Math.abs(p.y - pos.y)).toBe(1);
             pos = p;
           }
-          if (st.rush) expect(killer.pattern).toBe('brawler');
+          if (st.rush) expect(['brawler', 'sadist']).toContain(killer.pattern);
         }
         if (st.kind === 'out' || st.kind === 'back') expect(pos).toEqual(night.house.entry);
-        if (st.kind === 'strike' && !st.throughWall) expect(night.spots[st.spot].adj).toContainEqual(pos);
+        if (st.kind === 'strike') expect(night.spots[st.spot].adj).toContainEqual(pos);
         if (st.kind === 'walk') for (const b of st.beats ?? []) if (b.what === 'light') expect(killer.phobia).toBe('nycto');
       }
       expect(script.flatMap((s) => (s.kind === 'strike' ? [s.spot] : []))).toEqual(plan.targets);

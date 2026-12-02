@@ -65,10 +65,18 @@ export interface PurgePlan {
   ranking: RankedSpot[];
   /** Spot indices in the order the killer strikes them. */
   targets: number[];
-  /** Sadist only: the spot hit through the wall. */
-  throughWall: number | null;
+  /**
+   * Sadist only: his fit of rage. At spot `at` he loses it and smashes `spots` right after —
+   * the hiding places standing close by in the same room, wanted or not (even the ones he fears).
+   */
+  rage: Rage | null;
   /** Highest-ranked spot he did NOT reach ("he'd have been next"). */
   nextInLine: number | null;
+}
+
+export interface Rage {
+  at: number;
+  spots: number[];
 }
 
 export interface PurgeOptions {
@@ -91,7 +99,8 @@ export function checksFor(killer: Killer, base: number = BALANCE.clearCount, spo
  *  - pedant (organised): one careful round of the house, clockwise from the entry, room by room,
  *    along the walls of each room — one extra check;
  *  - brawler (blitz attack): everything at the door first, then rushes — one check fewer;
- *  - sadist (plays with the victim): hits through a wall next to his first strike;
+ *  - sadist (plays with the victim): once a night flies into a rage at a spot and smashes the ones
+ *    standing close to it in that room as well — even the ones he would otherwise keep away from;
  *  - returner: walks his round, leaves — and comes back for one more spot;
  *  - arson: a quick round (one check fewer) — then sets the house on fire on his way out (fire.ts).
  * Others walk room by room, never zig-zagging across the house.
@@ -101,30 +110,48 @@ export function planPurge(spots: readonly NightSpot[], killer: Killer, opts: Pur
   const ranking = rankSpots(spots.filter((s) => !skip.has(s.index)), killer);
   const n = checksFor(killer, opts.clearCount ?? BALANCE.clearCount, spots.length - skip.size);
   let targets: number[];
-  let throughWall: number | null = null;
+  let rage: Rage | null = null;
 
   if (killer.pattern === 'brawler') {
     const door = spots.filter((s) => s.nearDoor && !skip.has(s.index)).map((s) => s.index);
     const rest = ranking.map((r) => r.index).filter((i) => !door.includes(i));
     targets = [...door, ...rest].slice(0, n);
   } else if (killer.pattern === 'sadist') {
-    targets = ranking.slice(0, n - 1).map((r) => r.index);
-    let wall = spots[targets[0]].neighbour;
-    if (targets.includes(wall) || skip.has(wall)) wall = ranking.find((r) => !targets.includes(r.index))!.index;
-    throughWall = wall;
-    targets.push(wall);
+    // The rage breaks out where he wants to be most: the highest spot that has others close by.
+    const free = spots.filter((s) => !skip.has(s.index));
+    const near = (i: number) => rageAround(spots[i], free).slice(0, Math.min(BALANCE.rage.max - 1, n - 1));
+    const at = n > 1 ? ranking.find((r) => near(r.index).length) : undefined;
+    if (at) rage = { at: at.index, spots: near(at.index) };
+    const fury = rage ? [rage.at, ...rage.spots] : [];
+    targets = [...fury, ...ranking.map((r) => r.index).filter((i) => !fury.includes(i))].slice(0, n);
   } else {
     targets = ranking.slice(0, n).map((r) => r.index);
   }
 
-  targets = order(spots, killer, targets, throughWall, opts.house);
+  targets = order(spots, killer, targets, rage, opts.house);
   const rest = ranking.find((r) => !targets.includes(r.index));
-  return { ranking, targets, throughWall, nextInLine: rest ? rest.index : null };
+  return { ranking, targets, rage, nextInLine: rest ? rest.index : null };
 }
 
-function order(spots: readonly NightSpot[], killer: Killer, set: number[], wall: number | null, house?: PurgeOptions['house']): number[] {
+/** Tiles of empty floor between two pieces of furniture (0 = they touch). */
+function gap(a: NightSpot, b: NightSpot): number {
+  const gx = Math.max(0, b.x - (a.x + a.w), a.x - (b.x + b.w));
+  const gy = Math.max(0, b.y - (a.y + a.h), a.y - (b.y + b.h));
+  return Math.max(gx, gy);
+}
+
+/** What stands close to a spot in the same room, nearest first: what he smashes along with it. */
+function rageAround(spot: NightSpot, spots: readonly NightSpot[]): number[] {
+  return spots
+    .filter((s) => s.index !== spot.index && s.roomId === spot.roomId && gap(spot, s) <= BALANCE.rage.reach)
+    .sort((a, b) => gap(spot, a) - gap(spot, b) || a.index - b.index)
+    .map((s) => s.index);
+}
+
+function order(spots: readonly NightSpot[], killer: Killer, set: number[], rage: Rage | null, house?: PurgeOptions['house']): number[] {
   if (killer.pattern === 'pedant') return round(spots, set, house);
-  const walked = set.filter((i) => i !== wall);
+  // The fury is one stop on his way: he walks to where it breaks out, the rest follows right away.
+  const walked = set.filter((i) => !rage?.spots.includes(i));
   let out: number[];
   if (killer.pattern === 'returner') {
     // The least wanted spot of his set is the one he comes back for, at the very end.
@@ -136,7 +163,7 @@ function order(spots: readonly NightSpot[], killer: Killer, set: number[], wall:
   } else {
     out = walk(spots, walked, house);
   }
-  if (wall !== null) out.splice(1, 0, wall);
+  if (rage) out.splice(out.indexOf(rage.at) + 1, 0, ...rage.spots);
   return out;
 }
 

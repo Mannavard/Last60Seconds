@@ -65,14 +65,8 @@ describe.each<Orientation>(['landscape', 'portrait'])('generateHouse (%s)', (ori
     }
   });
 
-  it('marks 3 spots near the door and a neighbour for each spot', () => {
-    for (const h of houses) {
-      expect(h.spots.filter((s) => s.nearDoor)).toHaveLength(BALANCE.nearDoorCount);
-      for (const s of h.spots) {
-        expect(s.neighbour).not.toBe(s.index);
-        expect(s.neighbour).toBeGreaterThanOrEqual(0);
-      }
-    }
+  it('marks 3 spots near the door', () => {
+    for (const h of houses) expect(h.spots.filter((s) => s.nearDoor)).toHaveLength(BALANCE.nearDoorCount);
   });
 
   it('furnishes every house without blocking anything', () => {

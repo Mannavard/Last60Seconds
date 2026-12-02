@@ -220,7 +220,8 @@ export type PurgeStep =
   | { kind: 'out' }
   /** …and comes back in. */
   | { kind: 'back'; at: Point }
-  | { kind: 'strike'; spot: number; order: number; throughWall: boolean }
+  /** `rage`: the sadist's fit — this blow follows the one before it without a pause. */
+  | { kind: 'strike'; spot: number; order: number; rage?: boolean }
   /** `tick`: on the fire clock, when there is a fire. */
   | { kind: 'leave'; tick?: number };
 
@@ -312,14 +313,23 @@ export function buildPurgeScript(rng: Rng, night: NightState, plan: PurgePlan, o
   };
 
   plan.targets.forEach((t, k) => {
-    const throughWall = t === plan.throughWall;
+    const rage = plan.rage?.spots.includes(t) ?? false;
     // The returner walks his round, leaves the house — and comes back for the last one.
-    const comeback = pattern === 'returner' && k === plan.targets.length - 1 && k > 0 && !throughWall;
+    const comeback = pattern === 'returner' && k === plan.targets.length - 1 && k > 0 && !rage;
     if (comeback) {
       walkTo([house.entry], 'exit');
       steps.push({ kind: 'out' }, { kind: 'back', at: pos });
     }
-    if (!throughWall) {
+    if (rage) {
+      // In his fury he goes straight from one to the next: no looking around, no stops.
+      const path = findPath(house, pos, spots[t].adj);
+      if (path === null) throw new Error(`buildPurgeScript: unreachable ${t}`);
+      if (path.length) {
+        steps.push({ kind: 'walk', path, toward: t, rush: true });
+        pos = path[path.length - 1];
+        if (clock !== null) clock += path.length;
+      }
+    } else {
       const { max, chance: base, sadist, playerBias, maxExtra } = BALANCE.detour;
       // The sadist plays: he stops at more spots he isn't going to hit.
       const chance = pattern === 'sadist' ? sadist : base;
@@ -351,7 +361,7 @@ export function buildPurgeScript(rng: Rng, night: NightState, plan: PurgePlan, o
       }
       walkTo(spots[t].adj, t);
     }
-    steps.push({ kind: 'strike', spot: t, order: k + 1, throughWall });
+    steps.push({ kind: 'strike', spot: t, order: k + 1, ...(rage ? { rage } : {}) });
   });
 
   if (opts.arson) {
@@ -465,11 +475,11 @@ function fireOf(night: NightState, plan: PurgePlan, script: readonly PurgeStep[]
 function ambush(night: NightState, killer: Killer) {
   const lair = night.lair!;
   const s = night.spots[lair];
-  const plan: PurgePlan = { ranking: [], targets: [lair], throughWall: null, nextInLine: null };
+  const plan: PurgePlan = { ranking: [], targets: [lair], rage: null, nextInLine: null };
   night.playerSpot = lair;
   const steps: PurgeStep[] = [
     { kind: 'emerge', spot: lair, at: s.adj[0] },
-    { kind: 'strike', spot: lair, order: 1, throughWall: false },
+    { kind: 'strike', spot: lair, order: 1 },
   ];
   const back = findPath(night.house, s.adj[0], [night.house.entry]);
   if (back?.length) steps.push({ kind: 'walk', path: back, toward: 'exit' });

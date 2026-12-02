@@ -368,7 +368,6 @@ function finaliseSpots(g: G, raw: Piece[], entry: Point, W: number, H: number): 
       adj,
       doorDistance: Math.min(...adj.map((p) => dist[p.y][p.x])),
       nearDoor: false,
-      neighbour: -1,
     };
   });
 
@@ -377,19 +376,6 @@ function finaliseSpots(g: G, raw: Piece[], entry: Point, W: number, H: number): 
     .slice(0, BALANCE.nearDoorCount)
     .forEach((s) => (s.nearDoor = true));
 
-  for (const s of spots) {
-    let best = -1;
-    let bestD = Infinity;
-    for (const o of spots) {
-      if (o === s) continue;
-      const d = Math.hypot(mid(o).x - mid(s).x, mid(o).y - mid(s).y);
-      if (d < bestD) {
-        bestD = d;
-        best = o.index;
-      }
-    }
-    s.neighbour = best;
-  }
   return spots;
 }
 

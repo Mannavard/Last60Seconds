@@ -101,11 +101,13 @@ function patternObs(killer: Killer, plan: PurgePlan, spots: readonly NightSpot[]
     return { kind: 'pattern', pattern, text: `Уже уходил — и вернулся. Последним проверил ${label(last)}.` };
   }
   if (pattern === 'arson') return { kind: 'pattern', pattern, text: 'Уходя, облил мебель из канистры и чиркнул спичкой.' };
-  const wall = plan.throughWall !== null ? spots[plan.throughWall] : null;
+  const rage = plan.rage ? [plan.rage.at, ...plan.rage.spots].map((i) => label(spots[i])) : null;
   return {
     kind: 'pattern',
     pattern,
-    text: wall ? `Ударил сквозь стену — прямо в ${label(wall)}.` : 'Колотил кулаком по стенам.',
+    text: rage
+      ? `Впал в ярость и разнёс подряд ${rage.slice(0, -1).join(', ')} и ${rage[rage.length - 1]} — всё, что стояло рядом.`
+      : 'Дёргался, стучал по укрытиям и ждал — не дрогнет ли кто.',
   };
 }
 
