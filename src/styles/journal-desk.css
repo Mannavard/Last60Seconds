@@ -114,7 +114,9 @@
 .jd-g--red { --g: #b0182c; } .jd-g--cyan { --g: #1a8a9a; } .jd-g--blue { --g: #3a5ab0; } .jd-g--grey { --g: #9a94a8; } .jd-g--violet { --g: #6a3ab0; } .jd-g--warn { --g: #c08000; }
 .jd-g ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .jd-e { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 5px; color: #2a2433; }
-.jd-e__n { font: 7px var(--font-head); color: #fff; background: #6a6478; padding: 2px 3px; align-self: center; }
+.jd-night { display: flex; align-items: center; gap: 6px; margin-top: 4px; font: 9px var(--font-head); color: #6a6478; text-transform: uppercase; }
+.jd-night::after { content: ''; flex: 1; height: 1px; background: #c9c2b3; }
+.jd-night:first-child { margin-top: 0; }
 .jd-e__spot { color: #15121c; } .jd-e__spot b { font-weight: 600; }
 .jd-e__tags { display: flex; flex-wrap: wrap; gap: 3px; }
 .jd-e--text .jd-e__tags { flex-basis: 100%; }

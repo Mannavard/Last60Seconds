@@ -4,6 +4,7 @@
  * Two tabs: the suspects on a cork board (with the picked person's file beside it) and the notes,
  * one card per kind of note, every night together.
  */
+import { Fragment } from 'preact';
 import { useEffect } from 'preact/hooks';
 import { contradicts, fitsJournal, hintsAt, isCleared, isLocked, knownTrait, looksWrong, markOf, papers, pickedTrait, seenLooks, weaponAt, type Evidence, type Suspect } from '../../../core/caseGen';
 import { statementOf } from '../../../core/day';
@@ -308,13 +309,12 @@ function itemsOf(r: Run): Item[] {
 const Tag = ({ t }: { t: TagId }) => <span class="jd-tag">{TAG_NAMES[t]}</span>;
 
 function Entry({ it }: { it: Item }) {
-  const n = <span class="jd-e__n">н{it.night}</span>;
   if (it.spots) {
     return (
       <>
         {it.spots.map((s) => (
           <li key={s.num} class="jd-e" title={it.text}>
-            {n}<span class="jd-e__spot"><b>№{s.num}</b> {s.name}</span>
+            <span class="jd-e__spot"><b>№{s.num}</b> {s.name}</span>
             <span class="jd-e__tags">{s.tags.map((t) => <Tag key={t} t={t} />)}</span>
           </li>
         ))}
@@ -323,7 +323,7 @@ function Entry({ it }: { it: Item }) {
   }
   return (
     <li class="jd-e jd-e--text">
-      {n}<span>{it.text}</span>
+      <span>{it.text}</span>
       {it.tags && it.tags.length > 0 && <span class="jd-e__tags">{it.tags.map((t) => <Tag key={t} t={t} />)}</span>}
     </li>
   );
@@ -351,7 +351,14 @@ export function DeskNotes({ r }: { r: Run }) {
                   <div key={g.id} class={`jd-sheet jd-g jd-g--${g.tone}`} style={{ '--tilt': `${k % 2 ? 0.6 : -0.5}deg` }}>
                     <span class="jd-pin" />
                     <h5>{g.head}{g.id !== 'looks' && list.length > 1 && <i> · {list.reduce((m, i) => m + (i.spots?.length ?? 1), 0)}</i>}</h5>
-                    <ul>{list.map((it, j) => <Entry key={j} it={it} />)}</ul>
+                    <ul>
+                      {list.map((it, j) => (
+                        <Fragment key={j}>
+                          {(j === 0 || list[j - 1].night !== it.night) && <li class="jd-night">Ночь {it.night}</li>}
+                          <Entry it={it} />
+                        </Fragment>
+                      ))}
+                    </ul>
                   </div>
                 ))}
               </div>
