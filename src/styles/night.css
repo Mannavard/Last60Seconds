@@ -147,7 +147,7 @@
 .map--ghost .map__canvas { filter: grayscale(0.85) brightness(0.85); }
 .night--ghost .hud__phase { color: #9ad; animation: none; }
 .hunter { position: absolute; z-index: 4; transition: left var(--step) linear, top var(--step) linear; pointer-events: none; }
-.hunter__body { display: block; transition: transform 0.12s; transform-origin: 50% 90%; }
+.hunter__body { display: block; transform-origin: 50% 90%; }
 .hunter__body--left { transform: scaleX(-1); }
 .hunter img { display: block; width: 100%; height: auto; filter: drop-shadow(0 0 3px rgba(255, 61, 85, 0.6)); transform-origin: 50% 90%; transition: transform 0.1s; }
 /* Standing still at a spot: the same whether he strikes or walks on. A slow breath. */

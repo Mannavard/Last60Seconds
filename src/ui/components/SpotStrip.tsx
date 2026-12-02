@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'preact/hooks';
 import { hasSprite, spriteUrl } from '../../render/sprites';
 import { choose, chosen, hovered, night, phase, purge, searchTick, searching, uvRoom } from '../../state/night';
-import { finished, struck } from '../../state/purgePlayer';
+import { revealed, struck } from '../../state/purgePlayer';
 import { PaperIcon } from './PaperIcon';
 import { TagChip } from './TagChip';
 import { coach, safeHint } from '../../state/tutorial';
@@ -12,7 +12,8 @@ export function SpotStrip() {
   const n = night.value!;
   const ref = useRef<HTMLDivElement>(null);
   const inPurge = phase.value === 'purge' && purge.value !== null;
-  const done = inPurge && finished.value;
+  // Dead on normal / hard: what he did after the dark stays unknown.
+  const done = inPurge && revealed.value;
   const marks = coach.value ? COACH[coach.value].tags : undefined;
 
   // Keep the chosen card visible on phones, where the strip scrolls sideways.

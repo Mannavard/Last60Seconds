@@ -258,6 +258,17 @@ export const TRAITS: { [L in LayerId]: Record<Killer[L], TraitDef> } = {
   },
 };
 
+/**
+ * A fear can't sit with what draws him to the very same places: afraid of water yet hunting
+ * the wet spots with a shocker, afraid of the dark yet seeing in it. Such a person doesn't exist.
+ */
+export function clashes(k: Partial<Pick<Killer, 'sense' | 'phobia' | 'tool'>>): boolean {
+  if (!k.phobia) return false;
+  const fear = TRAITS.phobia[k.phobia].effect?.tags ?? [];
+  const drawn = [...(k.sense ? TRAITS.sense[k.sense].effect?.tags ?? [] : []), ...(k.tool ? TRAITS.tool[k.tool].effect?.tags ?? [] : [])];
+  return fear.some((t) => drawn.includes(t));
+}
+
 /** Which traits killers can be built from. */
 export type TraitPool = { [L in LayerId]: readonly Killer[L][] };
 

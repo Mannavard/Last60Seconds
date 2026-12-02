@@ -1,16 +1,24 @@
 import { BALANCE } from '../data/balance';
-import { BASE_POOL, LAYERS, TRAITS, type Killer, type TraitDef, type TraitPool } from '../data/traits';
+import { BASE_POOL, clashes, LAYERS, TRAITS, type Killer, type TraitDef, type TraitPool } from '../data/traits';
 import type { Rng } from './rng';
 import { distanceMap } from './path';
 import type { Grid, NightSpot, Point } from './types';
 
-export function randomKiller(rng: Rng, pool: TraitPool = BASE_POOL): Killer {
-  return {
-    sense: rng.pick(pool.sense),
-    phobia: rng.pick(pool.phobia),
-    pattern: rng.pick(pool.pattern),
-    tool: rng.pick(pool.tool),
-  };
+/**
+ * A killer from the pool, never a contradiction (`clashes`: afraid of water with a shocker).
+ * `fixed` traits (the case story) are kept as they are and the rest fit around them.
+ * One pick per layer whatever is fixed, so a fixed trait doesn't shift the rest of the case.
+ */
+export function randomKiller(rng: Rng, pool: TraitPool = BASE_POOL, fixed: Partial<Killer> = {}): Killer {
+  const k: Partial<Killer> = {};
+  for (const layer of LAYERS) {
+    const others = { ...k, ...fixed };
+    const ids = pool[layer] as readonly string[];
+    const fine = ids.filter((id) => !clashes({ ...others, [layer]: id }));
+    const picked = rng.pick(fine.length ? fine : ids);
+    (k as Record<string, string>)[layer] = (fixed[layer] as string | undefined) ?? picked;
+  }
+  return k as Killer;
 }
 
 export function killerKey(k: Killer): string {

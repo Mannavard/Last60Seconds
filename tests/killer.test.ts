@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { checksFor, planPurge, rankSpots, spotWeight, weightBreakdown } from '../src/core/killer';
+import { checksFor, planPurge, randomKiller, rankSpots, spotWeight, weightBreakdown } from '../src/core/killer';
+import { generateCase } from '../src/core/caseGen';
+import { CASES } from '../src/data/cases';
+import { ARCHIVE_CASES } from '../src/data/archive';
 import { createNight } from '../src/core/night';
 import { Rng } from '../src/core/rng';
 import { BALANCE } from '../src/data/balance';
-import { LAYERS, TRAITS, traitIds, type Killer } from '../src/data/traits';
+import { clashes, FULL_POOL, LAYERS, TRAITS, traitIds, type Killer } from '../src/data/traits';
 
 /** Every one of the 256 killers, each on two different nights (built once, shared by all tests). */
 const SCENARIOS = (() => {
@@ -167,6 +170,39 @@ describe('layers', () => {
       const t = (TRAITS[l] as Record<string, (typeof TRAITS)['sense']['ear']>)[id];
       expect(t.name && t.desc && t.clue).toBeTruthy();
       expect(t.rumors.length).toBeGreaterThanOrEqual(2);
+    }
+  });
+});
+
+describe('no contradictions', () => {
+  it('afraid of water never carries a shocker; afraid of the dark never sees in it', () => {
+    expect(clashes({ phobia: 'hydro', tool: 'shock' })).toBe(true);
+    expect(clashes({ phobia: 'nycto', sense: 'night' })).toBe(true);
+    expect(clashes({ phobia: 'lame', tool: 'shock', sense: 'night' })).toBe(false);
+  });
+
+  it('a random killer never clashes, also around the traits a case fixes', () => {
+    const rng = new Rng(31);
+    for (let i = 0; i < 3000; i++) expect(clashes(randomKiller(rng, FULL_POOL))).toBe(false);
+    for (let i = 0; i < 500; i++) {
+      const k = randomKiller(rng, FULL_POOL, { phobia: 'hydro' });
+      expect(k.tool).not.toBe('shock');
+      expect(randomKiller(rng, FULL_POOL, { tool: 'shock' }).phobia).not.toBe('hydro');
+      expect(randomKiller(rng, FULL_POOL, { sense: 'night' }).phobia).not.toBe('nycto');
+    }
+  });
+
+  it('no suspect on the board sees in the dark and fears it', () => {
+    for (let i = 0; i < 300; i++) {
+      const cs = generateCase(new Rng(`clash-${i}`), { pool: FULL_POOL, suspectCount: 12 });
+      for (const s of cs.suspects) expect(clashes(s.traits), JSON.stringify(s.traits)).toBe(false);
+    }
+  });
+
+  it('no authored case fixes a contradiction', () => {
+    for (const c of [...CASES, ...ARCHIVE_CASES]) {
+      const fixed = { ...(c.fixed ?? {}), ...(c.hint ? { [c.hint.layer]: c.hint.trait } : {}) };
+      expect(clashes(fixed), String(c.id)).toBe(false);
     }
   });
 });

@@ -7,7 +7,7 @@ import { spriteUrl } from '../../render/sprites';
 import { run } from '../../state/run';
 import { bubble, canSearch, choose, chosen, startSearch, hovered, limitedViewRooms, night, phase, purge, searchTick, searching, timeLeft, uvRoom } from '../../state/night';
 import {
-  blackout, facing, finished, fireTick, ghost, hunter, hunterPose, lairOpen, limp, litRooms, petrol, runner, sniffing, speed, stepMs, struck, sway, targeting, trail,
+  blackout, bodyLeft, facing, finished, revealed, fireTick, ghost, hunter, hunterPose, lairOpen, limp, litRooms, petrol, runner, sniffing, speed, stepMs, struck, sway, targeting, trail,
 } from '../../state/purgePlayer';
 
 const pct = (v: number, of: number) => `${(v / of) * 100}%`;
@@ -67,6 +67,8 @@ export function HouseMap() {
   const inPurge = phase.value === 'purge' && purge.value !== null;
   const hits = inPurge ? struck.value : [];
   const done = inPurge && finished.value;
+  // Dead on normal / hard: nothing he did after the dark is shown.
+  const reveal = inPurge && revealed.value;
   const pickable = phase.value !== 'purge';
   const rumor = bubble.value;
   const h = hunter.value;
@@ -78,7 +80,6 @@ export function HouseMap() {
   const wide = killer?.sense === 'sharp';
   const sw = sway.value;
   const heading = facing.value;
-  const leftward = Math.cos((heading * Math.PI) / 180) < -0.1;
   const glide = `${stepMs.value / 1000 / speed.value}s`;
 
   // The house goes dark when he is inside; only his torch and a small halo around him are lit.
@@ -159,19 +160,19 @@ export function HouseMap() {
           if (blind && !view!.has(s.roomId)) cls.push('pin--unseen');
           void searchTick.value;
           const empty = n.searched.includes(s.index) && s.index !== n.evidenceIndex && s.index !== n.noteIndex;
-          const showNote = s.index === n.noteIndex && (n.foundNote || done);
-          const showEvidence = s.index === n.evidenceIndex && (n.foundEvidence || done);
+          const showNote = s.index === n.noteIndex && (n.foundNote || reveal);
+          const showEvidence = s.index === n.evidenceIndex && (n.foundEvidence || reveal);
           if (empty) cls.push('pin--empty');
           if (safeHint.value.includes(s.index) && phase.value === 'door') cls.push('pin--hint');
           if (searching.value?.spot === s.index) cls.push('pin--search');
           if (order >= 0) cls.push('pin--cleared');
-          else if (done) cls.push('pin--safe');
+          else if (reveal) cls.push('pin--safe');
           if (sniffing.value === s.index) cls.push('pin--sniff');
           if (targeting.value === s.index) cls.push('pin--target');
           if (n.odd.includes(s.index)) cls.push('pin--odd');
-          const isDen = s.index === n.lair && (lairOpen.value === s.index || done);
+          const isDen = s.index === n.lair && (lairOpen.value === s.index || reveal);
           if (isDen) cls.push('pin--lair');
-          const burnt = done && purge.value?.fire?.burnedSpots.includes(s.index);
+          const burnt = reveal && purge.value?.fire?.burnedSpots.includes(s.index);
           if (burnt) cls.push('pin--burnt');
           return (
             <button
@@ -196,7 +197,7 @@ export function HouseMap() {
               {searching.value?.spot === s.index && (
                 <span class="pin__search" style={{ width: `${Math.round(searching.value.progress * 100)}%` }} />
               )}
-              {done && order >= 0 && <span class="pin__order" title={`Проверил ${order + 1}-м`}>{order + 1}-й</span>}
+              {reveal && order >= 0 && <span class="pin__order" title={`Проверил ${order + 1}-м`}>{order + 1}-й</span>}
             </button>
           );
         })}
@@ -228,7 +229,7 @@ export function HouseMap() {
             style={{ left: pct(h.x - 0.2 + sw.x, house.w), top: pct(h.y - 0.9 + sw.y, house.h), width: pct(1.4, house.w), '--step': glide }}
             aria-hidden="true"
           >
-            <span class={`hunter__body${leftward ? ' hunter__body--left' : ''}`}>
+            <span class={`hunter__body${bodyLeft.value ? ' hunter__body--left' : ''}`}>
               <img class="px" src={spriteUrl('maniac')} alt="" />
             </span>
           </div>

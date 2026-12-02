@@ -4,7 +4,7 @@ import {
   bubble, uvRoom, beginNight, choose, nightMemories, chosen, endHide, night, nightOf, notice, pauseNight, phase, phaseTotal, purge,
   canSearch, diving, resumeNight, searching, searchTick, startDive, startHide, startSearch, timeLeft, useUv, uvCharges,
 } from '../../state/night';
-import { finished, flash, ghost, log, nightClues, nightSeen, playPurge, resetPurge, speed, toggleSpeed } from '../../state/purgePlayer';
+import { blackout, finished, flash, ghost, log, nightClues, nightSeen, playPurge, resetPurge, speed, toggleSpeed } from '../../state/purgePlayer';
 import { run } from '../../state/run';
 import { nightKey } from '../../core/run';
 import { allFound } from '../../core/night';
@@ -143,7 +143,7 @@ export function Night() {
     </div>
   );
   const hintLine = hint && <p class={`night__hint${notice.value ? ' night__hint--notice' : ''}`} aria-live="polite">{hint}</p>;
-  const showSpots = ph !== 'purge' || (finished.value && ghost.value);
+  const showSpots = ph !== 'purge' || (finished.value && ghost.value && !blackout.value);
 
   if (desk) {
     // Desktop: one control column on the left, the map takes everything else.

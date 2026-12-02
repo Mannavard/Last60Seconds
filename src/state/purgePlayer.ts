@@ -1,4 +1,4 @@
-import { signal } from '@preact/signals';
+import { computed, signal } from '@preact/signals';
 import { sfx } from '../audio/sfx';
 import type { Clue } from '../core/caseGen';
 import type { Observation } from '../core/observe';
@@ -28,6 +28,8 @@ export type Pose = '' | 'stop' | 'raise' | 'look' | 'twitch' | 'match';
 export const hunterPose = signal<Pose>('');
 /** Which way he faces, degrees (0 = right, 90 = down): his torch points there. */
 export const facing = signal(0);
+/** Which way his body faces: turns only when he walks left or right — looking around moves just the torch. */
+export const bodyLeft = signal(false);
 /** How long the current step takes (ms at ×1), so the sprite glides exactly one tile. */
 export const stepMs = signal(110);
 /** The lame leg: the sprite leans on every dragging step. */
@@ -46,6 +48,12 @@ export const ghost = signal(false);
 /** Dead on normal/hard: the screen goes dark until the night is over (Part 38). */
 export const blackout = signal(false);
 export const finished = signal(false);
+/**
+ * After the night, may the map and the list show what he did (checked K-th, left alone, where the
+ * paper was)? Yes if you lived or watched as a ghost; not when the line went dead (normal / hard):
+ * you only know what you saw before the dark.
+ */
+export const revealed = computed(() => finished.value && !blackout.value);
 export const speed = signal(1);
 export const flash = signal(0);
 export const log = signal<string[]>([]);
@@ -81,6 +89,7 @@ export function resetPurge(): void {
   hunter.value = null;
   hunterPose.value = '';
   facing.value = 0;
+  bodyLeft.value = false;
   stepMs.value = 110;
   limp.value = false;
   sway.value = { x: 0, y: 0 };
@@ -341,6 +350,8 @@ export async function playPurge(): Promise<void> {
             sway.value = pt.x !== (hunter.value?.x ?? pt.x) ? { x: 0, y: k } : { x: k, y: 0 };
           }
           stepMs.value = ms;
+          const from = hunter.value;
+          if (from && pt.x !== from.x) bodyLeft.value = pt.x < from.x;
           face(pt);
           hunter.value = pt;
           tickFire();

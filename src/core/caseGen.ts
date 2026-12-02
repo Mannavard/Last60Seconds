@@ -1,7 +1,7 @@
 import { BALANCE } from '../data/balance';
 import { SUSPECTS, SUSPECT_TINTS } from '../data/suspects';
 import { ALIBI_LINES, FEAR_NOTES, HOUSE_ALIBIS, HOUSE_HINTS, NO_ALIBI_LINES, SEARCH_EMPTY, STORIES, WEAPON_FOUND, type StoryDef } from '../data/evidence';
-import { BASE_POOL, isSuspectLayer, LAYERS, OPEN_LAYERS, profileOf, SUSPECT_LAYERS, TRAITS, traitIds, type Killer, type LayerId, type Profile, type TraitDef, type TraitPool } from '../data/traits';
+import { BASE_POOL, clashes, isSuspectLayer, LAYERS, OPEN_LAYERS, profileOf, SUSPECT_LAYERS, TRAITS, traitIds, type Killer, type LayerId, type Profile, type TraitDef, type TraitPool } from '../data/traits';
 import { randomKiller } from './killer';
 import type { Rng } from './rng';
 
@@ -105,22 +105,27 @@ export const closeCount = (n: number, rng: Rng) => Math.max(1, Math.min(n - 2, M
 export function generateCase(rng: Rng, opts: CaseOptions = {}): CaseState {
   const suspectCount = opts.suspectCount ?? BALANCE.suspectCount;
   const pool = opts.pool ?? BASE_POOL;
-  const killer: Killer = { ...randomKiller(rng, pool), ...opts.fixed };
+  const killer: Killer = randomKiller(rng, pool, opts.fixed);
   const other = <L extends keyof Profile>(l: L): Profile[L] => rng.pick((pool[l] as readonly Profile[L][]).filter((t) => t !== killer[l]));
-  const any = <L extends keyof Profile>(l: L): Profile[L] => rng.pick(pool[l] as readonly Profile[L][]);
+  // Nobody on the board is a contradiction either: no one sees in the dark and fears it.
+  const fearFor = (sense: Profile['sense'], not?: Profile['phobia']): Profile['phobia'] => {
+    const ids = pool.phobia.filter((p) => p !== not);
+    const fine = ids.filter((p) => !clashes({ sense, phobia: p }));
+    return rng.pick(fine.length ? fine : ids);
+  };
   const own = profileOf(killer);
   const profiles: Profile[] = [own];
   const close = closeCount(suspectCount, rng);
   const double = rng.chance(BALANCE.evidence.doubleChance);
   for (let i = 0; i < close; i++) {
-    profiles.push({ sense: killer.sense, pattern: killer.pattern, phobia: double && i === 0 ? killer.phobia : other('phobia') });
+    profiles.push({ sense: killer.sense, pattern: killer.pattern, phobia: double && i === 0 ? killer.phobia : fearFor(killer.sense, killer.phobia) });
   }
   while (profiles.length < suspectCount) {
     // One of his open traits at most: the nights set these people apart.
     const roll = rng.next();
     const sense = roll < 0.4 ? killer.sense : other('sense');
     const pattern = roll >= 0.4 && roll < 0.8 ? killer.pattern : other('pattern');
-    profiles.push({ sense, pattern, phobia: any('phobia') });
+    profiles.push({ sense, pattern, phobia: fearFor(sense) });
   }
   const people = rng.shuffle(SUSPECTS);
   const suspects: Suspect[] = rng.shuffle(profiles).map((traits, index) => ({

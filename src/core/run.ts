@@ -1,5 +1,5 @@
 import type { CaseInfo } from '../data/cases';
-import { BASE_POOL, FULL_POOL, profileOf, type Killer, type LayerId, type TraitPool } from '../data/traits';
+import { BASE_POOL, clashes, FULL_POOL, profileOf, type Killer, type LayerId, type TraitPool } from '../data/traits';
 import type { Observation } from './observe';
 import { BALANCE } from '../data/balance';
 import { AGENT } from '../data/memories';
@@ -173,7 +173,7 @@ function setUpLesson(cs: CaseState, rng: Rng, pool: TraitPool): void {
   const [paper, proven, silent, walker, ...rest] = innocents;
   const own = profileOf(cs.killer);
   for (const s of [paper, proven, silent]) s.traits = { ...own };
-  walker.traits = { ...own, phobia: rng.pick(pool.phobia.filter((p) => p !== cs.killer.phobia)) };
+  walker.traits = { ...own, phobia: rng.pick(pool.phobia.filter((p) => p !== cs.killer.phobia && !clashes({ sense: own.sense, phobia: p }))) };
   const otherSense = pool.sense.filter((t) => t !== cs.killer.sense);
   for (const s of rest) if (s.traits.sense === cs.killer.sense) s.traits = { ...s.traits, sense: rng.pick(otherSense) };
   cs.deck = [{ id: 0, ...HOUSE_ALIBI, kind: 'alibi', about: paper.index }];
