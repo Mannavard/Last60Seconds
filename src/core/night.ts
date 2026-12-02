@@ -7,7 +7,7 @@ import { looksSeen, morningTraces, observe, witness, type KillerLooks, type Obse
 import { chooseFires, resolveFire, type FireFate, type FireResult, type Ignition } from './fire';
 import { chooseLair, tellFor } from './intruder';
 import { AMBUSH_SEEN, LAIR_TRACE } from '../data/intruder';
-import { distanceMap, findPath } from './path';
+import { distanceMap, findPath, isWalkable } from './path';
 import type { Rng } from './rng';
 import type { House, NightSpot, Orientation, Point } from './types';
 
@@ -274,10 +274,23 @@ export function buildPurgeScript(rng: Rng, night: NightState, plan: PurgePlan, o
   if (roomAt(pos) >= 0) entered.add(roomAt(pos));
   if (killer && lair === null && pattern === 'brawler') steps.push({ kind: 'block' });
 
-  const beatsOn = (path: Point[]): WalkBeat[] => {
+  /**
+   * Where a stop mid-walk looks natural: he's walking straight (no turn right here) with open floor
+   * ahead — not freezing nose to a wall or in the corner he turns at. He stands on path[i - 1].
+   */
+  const clear = (path: Point[], i: number): boolean => {
+    if (i < 2 || i >= path.length) return false;
+    const a = path[i - 1];
+    const dx = a.x - path[i - 2].x;
+    const dy = a.y - path[i - 2].y;
+    return path[i].x - a.x === dx && path[i].y - a.y === dy && isWalkable(house, a.x + 2 * dx, a.y + 2 * dy);
+  };
+
+  /** `out`: on his way out of the house, done with it — no more looking the rooms over. */
+  const beatsOn = (path: Point[], out = false): WalkBeat[] => {
     if (!killer) return [];
-    const out: WalkBeat[] = [];
-    const listen = killer.sense === 'ear' ? 0.07 : pattern === 'sadist' ? 0.06 : pattern === 'pedant' ? 0 : 0.025;
+    const beats: WalkBeat[] = [];
+    const listen = out ? 0 : killer.sense === 'ear' ? 0.07 : pattern === 'sadist' ? 0.06 : pattern === 'pedant' ? 0 : 0.025;
     let room = roomAt(pos);
     path.forEach((p, i) => {
       const r = roomAt(p);
@@ -288,23 +301,24 @@ export function buildPurgeScript(rng: Rng, night: NightState, plan: PurgePlan, o
           : fear && spots.some((s) => s.roomId === r && s.tags.has(fear)) ? 'balk'
           // Night vision needs no look around: he already sees the room.
           : killer.sense === 'night' ? null
+          : out ? null
           : 'threshold';
-        if (what) out.push({ at: i, what, room: r });
-      } else if (i > 1 && i < path.length - 2 && g.chance(listen)) out.push({ at: i, what: 'listen' });
+        if (what) beats.push({ at: i, what, room: r });
+      } else if (i > 1 && i < path.length - 2 && g.chance(listen) && clear(path, i)) beats.push({ at: i, what: 'listen' });
       if (r >= 0) room = r;
     });
     if (pattern === 'returner' && path.length > 6 && g.chance(0.45)) {
       const at = g.int(2, path.length - 3);
-      if (!out.some((b) => b.at === at)) out.push({ at, what: 'glance' });
+      if (clear(path, at) && !beats.some((b) => b.at === at)) beats.push({ at, what: 'glance' });
     }
-    return out.sort((a, b) => a.at - b.at);
+    return beats.sort((a, b) => a.at - b.at);
   };
 
   const walkTo = (goals: Point[], toward: number | 'exit') => {
     const path = findPath(house, pos, goals);
     if (path === null) throw new Error(`buildPurgeScript: unreachable ${String(toward)}`);
     if (path.length) {
-      const beats = beatsOn(path);
+      const beats = beatsOn(path, toward === 'exit');
       const rush = pattern === 'brawler' && toward !== 'exit' && path.length > 2 && g.chance(0.65);
       steps.push({ kind: 'walk', path, toward, ...(rush ? { rush } : {}), ...(beats.length ? { beats } : {}) });
       pos = path[path.length - 1];

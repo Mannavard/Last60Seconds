@@ -176,6 +176,25 @@ describe('how he moves (suspense beats)', () => {
       if (killer.pattern === 'pedant' && killer.sense !== 'ear') expect(beats.some((b) => b.what === 'listen')).toBe(false);
     }
   });
+
+  it('never freezes nose to a wall or at a turn, and stops looking around once he heads out', () => {
+    let mid = 0;
+    for (const { rng, killer, night, plan } of full) {
+      for (const st of buildPurgeScript(rng.fork('s'), night, plan, { killer })) {
+        if (st.kind !== 'walk') continue;
+        for (const b of st.beats ?? []) {
+          if (st.toward === 'exit') expect(['threshold', 'listen']).not.toContain(b.what);
+          if (b.what !== 'listen' && b.what !== 'glance') continue;
+          mid++;
+          const [p, a, q] = [st.path[b.at - 2], st.path[b.at - 1], st.path[b.at]];
+          const d = { x: a.x - p.x, y: a.y - p.y };
+          expect({ x: q.x - a.x, y: q.y - a.y }).toEqual(d);
+          expect(isWalkable(night.house, a.x + 2 * d.x, a.y + 2 * d.y)).toBe(true);
+        }
+      }
+    }
+    expect(mid).toBeGreaterThan(20);
+  });
 });
 
 describe('fake-out stops', () => {
