@@ -28,8 +28,6 @@ export type Pose = '' | 'stop' | 'raise' | 'look' | 'twitch' | 'match';
 export const hunterPose = signal<Pose>('');
 /** Which way he faces, degrees (0 = right, 90 = down): his torch points there. */
 export const facing = signal(0);
-/** Which way his body faces: turns only when he walks left or right — looking around moves just the torch. */
-export const bodyLeft = signal(false);
 /** How long the current step takes (ms at ×1), so the sprite glides exactly one tile. */
 export const stepMs = signal(110);
 /** The lame leg: the sprite leans on every dragging step. */
@@ -89,7 +87,6 @@ export function resetPurge(): void {
   hunter.value = null;
   hunterPose.value = '';
   facing.value = 0;
-  bodyLeft.value = false;
   stepMs.value = 110;
   limp.value = false;
   sway.value = { x: 0, y: 0 };
@@ -136,7 +133,7 @@ export async function playPurge(): Promise<void> {
   const lookAround = async (ms: number): Promise<boolean> => {
     const base = facing.value;
     hunterPose.value = 'look';
-    for (const turn of [-70, 65, -25, 0]) {
+    for (const turn of [-80, 75, -30, 0]) {
       facing.value = base + turn;
       if (!(await wait(ms / 4, my))) return false;
     }
@@ -350,9 +347,9 @@ export async function playPurge(): Promise<void> {
             sway.value = pt.x !== (hunter.value?.x ?? pt.x) ? { x: 0, y: k } : { x: k, y: 0 };
           }
           stepMs.value = ms;
-          const from = hunter.value;
-          if (from && pt.x !== from.x) bodyLeft.value = pt.x < from.x;
           face(pt);
+          // Passing close by, his eyes (and the torch) drift toward where you are — and move on.
+          if (me && !fast && !ghost.value && dist() < 5 && Math.random() < 0.3) face({ x: Math.round(me.x + me.w / 2 - 0.5), y: Math.round(me.y + me.h / 2 - 0.5) });
           hunter.value = pt;
           tickFire();
           if (cut) break script;

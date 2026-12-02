@@ -147,17 +147,46 @@
 .map--ghost .map__canvas { filter: grayscale(0.85) brightness(0.85); }
 .night--ghost .hud__phase { color: #9ad; animation: none; }
 .hunter { position: absolute; z-index: 4; transition: left var(--step) linear, top var(--step) linear; pointer-events: none; }
-.hunter__body { display: block; transform-origin: 50% 90%; }
-.hunter__body--left { transform: scaleX(-1); }
-.hunter img { display: block; width: 100%; height: auto; filter: drop-shadow(0 0 3px rgba(255, 61, 85, 0.6)); transform-origin: 50% 90%; transition: transform 0.1s; }
+.hunter__body { display: block; position: relative; transform-origin: 50% 90%; transition: transform 0.1s; }
+.hunter img { display: block; width: 100%; height: auto; filter: drop-shadow(0 0 3px rgba(255, 61, 85, 0.6)); }
 /* Standing still at a spot: the same whether he strikes or walks on. A slow breath. */
-.hunter--stop img { animation: breathe 1.2s ease-in-out infinite; }
+.hunter--stop .hunter__body { animation: breathe 1.2s ease-in-out infinite; }
 /* The windup: the only moment that gives the blow away. */
-.hunter--raise img { transform: translateY(-12%) scale(1.08); animation: shake 0.08s steps(2) infinite; filter: drop-shadow(0 0 5px rgba(255, 61, 85, 0.95)); }
-.hunter--twitch img { animation: twitch 0.5s steps(1) infinite; }
-.hunter--look img { animation: breathe 1.6s ease-in-out infinite; }
+.hunter--raise .hunter__body { transform: translateY(-12%) scale(1.08); animation: shake 0.08s steps(2) infinite; }
+.hunter--raise img { filter: drop-shadow(0 0 5px rgba(255, 61, 85, 0.95)); }
+.hunter--twitch .hunter__body { animation: twitch 0.5s steps(1) infinite; }
+.hunter--look .hunter__body { animation: breathe 1.6s ease-in-out infinite; }
 .hunter--match img { filter: drop-shadow(0 0 6px rgba(255, 170, 60, 0.95)); animation: flicker 0.18s steps(2) infinite; }
-.hunter--limp img { transform: rotate(9deg) translateY(4%); }
+.hunter--limp .hunter__body { transform: rotate(9deg) translateY(4%); }
+
+/* His eyes: two live dots in the slit of the hood (sprite cells 5 and 7 of 12, row 4 of 16). */
+.eyes { position: absolute; inset: 0; pointer-events: none; transition: transform 0.28s cubic-bezier(0.3, 0, 0.2, 1); }
+.eye {
+  position: absolute; top: calc(100% * 4 / 16); width: calc(100% * 1.25 / 12); height: calc(100% / 16);
+  background: #f3ecd8; box-shadow: 0 0 3px 1px rgba(255, 70, 80, 0.75);
+  transform-origin: 50% 60%; transition: transform 0.15s, background 0.15s, box-shadow 0.15s;
+  animation: blink 4.2s infinite;
+}
+.eye--l { left: calc(100% * 4.9 / 12); }
+.eye--r { left: calc(100% * 6.85 / 12); animation-delay: 0.02s; }
+/* Narrowed: he is looking hard at one spot. */
+.eyes--squint .eye { transform: scaleY(0.35); animation: none; box-shadow: 0 0 4px 1px rgba(255, 50, 60, 0.9); }
+/* The blow: eyes wide and red. */
+.eyes--wide .eye { transform: scale(1.5, 1.6); background: #ff4d5e; box-shadow: 0 0 6px 2px rgba(255, 30, 50, 1); animation: none; }
+/* Twitch: one eye narrows, the other doesn't. */
+.eyes--twitch .eye--l { animation: wink 0.5s steps(1) infinite; }
+.eyes--twitch .eye--r { transform: scale(1.2); animation: none; }
+.eyes--glint .eye { background: #ffd27a; box-shadow: 0 0 5px 2px rgba(255, 160, 40, 0.95); }
+/* Scanning a room: quick darts as the gaze sweeps. */
+.eyes--scan { transition-duration: 0.18s; }
+/* Night vision: eyeshine, like an animal's in the dark. */
+.eyes--shine .eye { background: #c8ffd8; box-shadow: 0 0 4px 1px rgba(120, 255, 170, 0.8); }
+/* The sadist's eyes never stay still; the pedant's glide slowly and evenly. */
+.eyes--sadist { animation: saccade 0.9s steps(1) infinite; }
+.eyes--pedant { transition: transform 0.45s linear; }
+@keyframes blink { 0%, 93%, 100% { scale: 1 1; } 95%, 97% { scale: 1 0.1; } }
+@keyframes wink { 0%, 49% { scale: 1 0.25; } 50% { scale: 1 1; } }
+@keyframes saccade { 0% { translate: 0 0; } 30% { translate: 4% 0; } 55% { translate: -3% 2%; } 80% { translate: 2% -1%; } }
 @keyframes shake { 0% { translate: -2px 1px; } 100% { translate: 2px -1px; } }
 @keyframes breathe { 50% { scale: 1 1.04; } }
 @keyframes twitch { 0%, 60% { translate: 0 0; rotate: 0deg; } 70% { translate: 2px -1px; rotate: -7deg; } 85% { translate: -1px 0; rotate: 5deg; } }

@@ -7,7 +7,7 @@ import { spriteUrl } from '../../render/sprites';
 import { run } from '../../state/run';
 import { bubble, canSearch, choose, chosen, startSearch, hovered, limitedViewRooms, night, phase, purge, searchTick, searching, timeLeft, uvRoom } from '../../state/night';
 import {
-  blackout, bodyLeft, facing, finished, revealed, fireTick, ghost, hunter, hunterPose, lairOpen, limp, litRooms, petrol, runner, sniffing, speed, stepMs, struck, sway, targeting, trail,
+  blackout, facing, finished, revealed, fireTick, ghost, hunter, hunterPose, lairOpen, limp, litRooms, petrol, runner, sniffing, speed, stepMs, struck, sway, targeting, trail,
 } from '../../state/purgePlayer';
 
 const pct = (v: number, of: number) => `${(v / of) * 100}%`;
@@ -81,6 +81,12 @@ export function HouseMap() {
   const sw = sway.value;
   const heading = facing.value;
   const glide = `${stepMs.value / 1000 / speed.value}s`;
+  // His eyes follow his gaze inside the eye slit: a cell left/right, a little down, barely up (the hood).
+  const rad = (heading * Math.PI) / 180;
+  const gazeX = Math.cos(rad) * 1.1;
+  const gazeY = Math.sin(rad) > 0 ? Math.sin(rad) * 0.9 : Math.sin(rad) * 0.25;
+  const pose = hunterPose.value;
+  const eyeMood = pose === 'stop' ? 'squint' : pose === 'raise' ? 'wide' : pose === 'twitch' ? 'twitch' : pose === 'match' ? 'glint' : pose === 'look' ? 'scan' : '';
 
   // The house goes dark when he is inside; only his torch and a small halo around him are lit.
   const dark =
@@ -229,8 +235,15 @@ export function HouseMap() {
             style={{ left: pct(h.x - 0.2 + sw.x, house.w), top: pct(h.y - 0.9 + sw.y, house.h), width: pct(1.4, house.w), '--step': glide }}
             aria-hidden="true"
           >
-            <span class={`hunter__body${bodyLeft.value ? ' hunter__body--left' : ''}`}>
-              <img class="px" src={spriteUrl('maniac')} alt="" />
+            <span class="hunter__body">
+              <img class="px" src={spriteUrl('maniacBody')} alt="" />
+              <span
+                class={`eyes${eyeMood ? ` eyes--${eyeMood}` : ''}${killer?.sense === 'night' ? ' eyes--shine' : ''} eyes--${killer?.pattern ?? 'pedant'}`}
+                style={{ transform: `translate(${(gazeX * 100) / 12}%, ${(gazeY * 100) / 16}%)` }}
+              >
+                <span class="eye eye--l" />
+                <span class="eye eye--r" />
+              </span>
             </span>
           </div>
         )}

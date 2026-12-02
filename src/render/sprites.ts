@@ -42,6 +42,8 @@ const SPRITES = {
   boxes: ['............', '.ooooo......', '.onnnoooooo.', '.onnnonnnno.', '.ooooonnnno.', 'ooooooooooo.', 'onnnnnonnno.', 'onnnnnonnno.', 'onnnnnonnno.', 'ooooooooooo.', '............', '............'],
   balcony: ['wwwwwwwwwwww', 'wccccwwccccw', 'wccccwwccccw', 'wccccwwccccw', 'wwwwwwwwwwww', '............', 'dddddddddddd', 'd.d.d.d.d.dd', 'd.d.d.d.d.dd', 'd.d.d.d.d.dd', 'dddddddddddd', '............'],
   maniac: ['....kkkk....', '...kddddk...', '..kddddddk..', '.kkkkkkkkkk.', '...kkwkwk...', '...kkkkkk...', '..kddddddk..', '.kddddddddk.', '.kddkddkddk.', 'kdddkddkdddk', 'kdd.kddk.ddk', 'kk..kddk..kk', '....kddk....', '....kk.kk...', '...kkk.kkk..', '..kkkk.kkkk.'],
+  // The same figure with the eye slit dark: during the hunt the eyes are drawn live on top (HouseMap).
+  maniacBody: ['....kkkk....', '...kddddk...', '..kddddddk..', '.kkkkkkkkkk.', '...kkkkkk...', '...kkkkkk...', '..kddddddk..', '.kddddddddk.', '.kddkddkddk.', 'kdddkddkdddk', 'kdd.kddk.ddk', 'kk..kddk..kk', '....kddk....', '....kk.kk...', '...kkk.kkk..', '..kkkk.kkkk.'],
   face: ['..gggggggg..', '.gwwwwwwwwg.', '.gwwwwwwwwg.', '.gwkwwwwkwg.', '.gwwwwwwwwg.', '.gwwwggwwwg.', '.gwwwwwwwwg.', '.gwwkkkkwwg.', '..gwwwwwwg..', '...gggggg...', '..dddddddd..', '.dddddddddd.'],
 } satisfies Record<string, string[]>;
 
