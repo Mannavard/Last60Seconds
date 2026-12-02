@@ -67,7 +67,8 @@ export function HouseMap() {
   const h = hunter.value;
 
   const killer = run.value?.cs.killer;
-  const look = useMemo(() => lookFor(run.value?.seed ?? ''), [run.value?.seed]);
+  const height = run.value ? run.value.cs.suspects[run.value.cs.killerIndex]?.height : undefined;
+  const look = useMemo(() => lookFor(run.value?.seed ?? '', height), [run.value?.seed, height]);
   // A cell of his sprite in tiles; taller looks grow upward, feet stay on his tile.
   const cell = 1.4 / 12;
   const sw = sway.value;

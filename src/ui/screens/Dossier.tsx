@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { coach, coachTry } from '../../state/tutorial';
-import { contradicts, fitsJournal, foundNotes, hintsAt, inPlay, isCleared, isLocked, knownTrait, markOf, pickedTrait, profileMatch, weaponAt, type Suspect } from '../../core/caseGen';
+import { contradicts, fitsJournal, foundNotes, hintsAt, inPlay, isCleared, isLocked, knownTrait, looksWrong, markOf, pickedTrait, profileMatch, seenLooks, weaponAt, type Suspect } from '../../core/caseGen';
+import { looksLine, SILHOUETTE_HEIGHT } from '../../data/suspects';
 import { isLastNight } from '../../core/run';
 import { actionsLeft, alertWord, canAct, fled, statementOf, type DayResult } from '../../core/day';
 import type { Evidence } from '../../core/caseGen';
@@ -136,6 +137,9 @@ export function Dossier() {
   const lesson = Boolean(r.tutorial);
   const act = (m: 'ask' | 'search') => { setMode(m); setTab('board'); };
   const cap = (t: string) => t[0].toUpperCase() + t.slice(1);
+  // What the player made out of him in the hunt: a fact, like the briefing's.
+  const seen = seenLooks(cs);
+  const seenText = seen.height ? `рост: ${SILHOUETTE_HEIGHT[seen.height]}${seen.she === undefined ? '' : seen.she ? ', женщина' : ', мужчина'}` : null;
   /** What speaks against a person: his file against the journal, hints, the weapon. */
   const against = (s: Suspect) => {
     const out: string[] = [];
@@ -222,6 +226,16 @@ export function Dossier() {
               })}
             </div>
           ))}
+          {seenText && (
+            <div class="signs__layer">
+              <span class="signs__head">ПРИМЕТЫ</span>
+              <span class="sign sign--yes sign--locked">
+                <span class="sign__box">✓</span>
+                <span class="sign__text">{cap(seenText)}</span>
+                <span class="sign__name">факт</span>
+              </span>
+            </div>
+          )}
         </section>
 
         <section class={`journal__board dossier__board${arresting ? ' dossier__board--arrest' : ''}`}>
@@ -272,6 +286,9 @@ export function Dossier() {
                   <span class="suspect__info">
                     <span class="suspect__name">{s.name}</span>
                     <span class="suspect__job">{s.job}</span>
+                    {s.height && (
+                      <span class={`suspect__trait${seen.height ? (looksWrong(cs, s) ? ' bad' : ' ok') : ''}`}>{looksLine(s.height, Boolean(s.she))}</span>
+                    )}
                     {cleared && <span class="alibi alibi--clear">алиби подтверждено</span>}
                     {!cleared && statementOf(r, s.index) === 'story' && <span class="alibi alibi--none">допрошен: история, проверить нечем</span>}
                     {!cleared && statementOf(r, s.index) === 'none' && <span class="alibi alibi--none">допрошен: алиби нет</span>}

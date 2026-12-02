@@ -1,7 +1,7 @@
 import { signal } from '@preact/signals';
 import { sfx, rumorSound } from '../audio/sfx';
 import { allFound, createNight, findAt, hide, noticeOdd, runPurge, search, tracesRoom, type NightOutcome, type NightState, type PurgeStep, type Rumor } from '../core/night';
-import { noteLeft } from '../core/caseGen';
+import { killerLooks, noteLeft } from '../core/caseGen';
 import { fearedSafeSpot, type PurgePlan } from '../core/killer';
 import type { Observation } from '../core/observe';
 import type { FireResult } from '../core/fire';
@@ -289,8 +289,11 @@ function ambushNow(): void {
   phase.value = 'purge';
   timeLeft.value = 0;
   uvRoom.value = null;
-  purge.value = runPurge(nightRng(r).fork('purge'), n, r.cs.killer);
+  purge.value = runPurge(nightRng(r).fork('purge'), n, r.cs.killer, looksFor(r));
 }
+
+/** What the player can make out of him: nothing in the lesson, which teaches the file first. */
+const looksFor = (r: NonNullable<typeof run.value>) => (r.tutorial ? undefined : killerLooks(r.cs) ?? undefined);
 
 /** Recon → the door: he's coming up the stairs (also the "next" button). */
 export function startHide(): void {
@@ -332,10 +335,15 @@ export function endHide(): void {
   timeLeft.value = 0;
   // The UV glow fades once he's in the house.
   uvRoom.value = null;
-  const result = runPurge(nightRng(r).fork('purge'), n, r.cs.killer);
+  const result = runPurge(nightRng(r).fork('purge'), n, r.cs.killer, looksFor(r));
   // Hard: from inside a spot you only see your own room (and next door, from an open spot).
   const view = limitedViewRooms();
-  if (view && result.outcome.survived) result.observations = seenFrom(result.observations, n.spots, view);
+  if (view && result.outcome.survived) {
+    result.observations = seenFrom(result.observations, n.spots, view);
+    // His shape only if he ever walked through a room you could see.
+    const passed = result.script.some((st) => st.kind === 'walk' && st.path.some((p) => view.has(n.house.roomOf[p.y]?.[p.x] ?? -1)));
+    if (!passed) result.observations = result.observations.filter((o) => o.kind !== 'looks');
+  }
   purge.value = result;
 }
 

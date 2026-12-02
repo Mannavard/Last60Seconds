@@ -79,7 +79,10 @@ export function recordRumor(r: Rumor): void {
 export function recordObservations(obs: readonly Observation[]): void {
   const cur = run.value;
   if (!cur || !obs.length) return;
-  run.value = { ...cur, observations: [...cur.observations, ...obs.map((o) => ({ ...o, night: cur.cs.night }))] };
+  // His shape, once seen, is a fact in the journal: whoever doesn't look like that is out.
+  const looks = obs.find((o) => o.kind === 'looks');
+  const cs = looks ? { ...cur.cs, seen: { ...cur.cs.seen, height: true as const, ...(looks.sex ? { sex: true as const } : {}) } } : cur.cs;
+  run.value = { ...cur, cs, observations: [...cur.observations, ...obs.map((o) => ({ ...o, night: cur.cs.night }))] };
 }
 
 /** Journal tap on a sign: nothing → ✓ → ✗ → nothing. */

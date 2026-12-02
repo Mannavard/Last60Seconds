@@ -3,7 +3,7 @@ import { BASE_POOL, LAYERS, TRAITS, type Killer, type LayerId, type TraitDef, ty
 import type { TagId } from '../data/tags';
 import { generateHouse } from './house';
 import { planPurge, type PurgePlan } from './killer';
-import { morningTraces, observe, witness, type Observation } from './observe';
+import { looksSeen, morningTraces, observe, witness, type KillerLooks, type Observation } from './observe';
 import { chooseFires, resolveFire, type FireFate, type FireResult, type Ignition } from './fire';
 import { chooseLair, tellFor } from './intruder';
 import { AMBUSH_SEEN, LAIR_TRACE } from '../data/intruder';
@@ -436,7 +436,15 @@ export function resolveNight(night: NightState, plan: PurgePlan, fire: FireResul
  * Survivors keep what he did with the spots, what he was seen doing inside and the morning
  * inspection; the dead keep one thing — the weapon, if it was the last thing they saw.
  */
-export function runPurge(rng: Rng, night: NightState, killer: Killer) {
+export function runPurge(rng: Rng, night: NightState, killer: Killer, looks?: KillerLooks) {
+  const result = purgeOf(rng, night, killer);
+  // Anyone who saw him at all made out his shape: survivors, and the dead at the moment of the blow.
+  const { outcome } = result;
+  if (looks && !outcome.caughtInOpen && (outcome.survived || outcome.seen > 0)) result.observations = [looksSeen(looks), ...result.observations];
+  return result;
+}
+
+function purgeOf(rng: Rng, night: NightState, killer: Killer) {
   if (isAmbush(night)) return ambush(night, killer);
   const lair = night.lair;
   // From his hiding place, his round starts there — not at the front door.

@@ -1,8 +1,9 @@
 import { BALANCE } from '../data/balance';
-import { SUSPECTS, SUSPECT_TINTS } from '../data/suspects';
+import { SUSPECTS, SUSPECT_TINTS, type Height, type PersonDef } from '../data/suspects';
 import { ALIBI_LINES, FEAR_NOTES, HOUSE_ALIBIS, HOUSE_HINTS, NO_ALIBI_LINES, SEARCH_EMPTY, STORIES, WEAPON_FOUND, type StoryDef } from '../data/evidence';
 import { BASE_POOL, clashes, isSuspectLayer, LAYERS, OPEN_LAYERS, profileOf, SUSPECT_LAYERS, TRAITS, traitIds, type Killer, type LayerId, type Profile, type TraitDef, type TraitPool } from '../data/traits';
 import { randomKiller } from './killer';
+import type { KillerLooks } from './observe';
 import type { Rng } from './rng';
 
 export interface Suspect {
@@ -14,6 +15,8 @@ export interface Suspect {
   traits: Profile;
   /** Grammar of lines about this person. Old saves lack it. */
   she?: boolean;
+  /** How tall: what a silhouette gives away. Old saves lack it. */
+  height?: Height;
 }
 
 /**
@@ -77,6 +80,10 @@ export interface CaseState {
   stories?: Record<number, Story>;
   /** What a search of the killer's home finds. */
   weapon: string;
+  /** What the player made out of him in the hunt: his height (always, once seen), and whether man or woman (only without the cloak). */
+  seen?: { height?: true; sex?: true };
+  /** He comes without a cloak: anyone who sees him can tell a man from a woman. */
+  plain?: boolean;
 }
 
 /**
@@ -127,12 +134,14 @@ export function generateCase(rng: Rng, opts: CaseOptions = {}): CaseState {
     const pattern = roll >= 0.4 && roll < 0.8 ? killer.pattern : other('pattern');
     profiles.push({ sense, pattern, phobia: fearFor(sense) });
   }
-  const people = rng.shuffle(SUSPECTS);
-  const suspects: Suspect[] = rng.shuffle(profiles).map((traits, index) => ({
+  const order = rng.shuffle(profiles);
+  const people = castPeople(rng.fork('people'), order, own);
+  const suspects: Suspect[] = order.map((traits, index) => ({
     index,
     name: people[index].name,
     job: people[index].job,
     she: people[index].she,
+    height: people[index].height,
     tint: rng.pick(SUSPECT_TINTS),
     traits,
   }));
@@ -146,6 +155,28 @@ export function generateCase(rng: Rng, opts: CaseOptions = {}): CaseState {
     killer, killerIndex, suspects, phobiaKnown: [], fearNotes, notesFound: 0, revealed, struck: [], marks: {}, night: 0, maxNights: BALANCE.maxNights, deck, found: [], notes: [],
     cleared: [], ...dayStatements(rng.fork('alibis'), suspects, killerIndex), weapon: WEAPON_FOUND[killer.tool] ?? SEARCH_EMPTY,
   };
+}
+
+/**
+ * Who plays whom on the board. At least two innocents look like him — same height, same sex — and
+ * one of them fits his file too: what the player makes out of him in the hunt narrows the board
+ * but never names him by itself.
+ */
+function castPeople(rng: Rng, order: readonly Profile[], own: Profile): PersonDef[] {
+  const [him, ...pool] = rng.shuffle(SUSPECTS);
+  const alike = (p: PersonDef) => p.height === him.height && p.she === him.she;
+  const twins = pool.filter(alike);
+  const others = pool.filter((p) => !alike(p));
+  const killerAt = order.indexOf(own);
+  const innocents = order.map((_, i) => i).filter((i) => i !== killerAt);
+  const close = rng.shuffle(innocents.filter((i) => isClose(order[i], own)));
+  const second = rng.shuffle(innocents.filter((i) => i !== close[0]))[0];
+  const cast: PersonDef[] = [];
+  cast[killerAt] = him;
+  for (const i of [close[0], second]) if (i !== undefined) cast[i] = twins.shift() ?? others.shift()!;
+  const rest = rng.shuffle([...twins, ...others]);
+  for (const i of innocents) cast[i] ??= rest.shift()!;
+  return cast;
 }
 
 /**
@@ -384,8 +415,32 @@ export function contradicts(cs: CaseState, s: Suspect, layer: LayerId): boolean 
   return picked ? own !== picked : markOf(cs, layer, own) === 'no';
 }
 
+/* ---------- What the player made out of him: height, and man or woman ---------- */
+
+/** How he looks in the hunt (null for old saves that don't know his height). */
+export function killerLooks(cs: CaseState): KillerLooks | null {
+  const him = cs.suspects[cs.killerIndex];
+  return him.height ? { height: him.height, she: Boolean(him.she), plain: Boolean(cs.plain) } : null;
+}
+
+/** The killer as the player saw him (only what has been seen; old saves know nothing). */
+export function seenLooks(cs: CaseState): { height?: Height; she?: boolean } {
+  const him = cs.suspects[cs.killerIndex];
+  return {
+    ...(cs.seen?.height && him.height ? { height: him.height } : {}),
+    ...(cs.seen?.sex && him.she !== undefined ? { she: him.she } : {}),
+  };
+}
+
+/** This person can't be the one the player saw: another height, or another sex once that was seen. */
+export function looksWrong(cs: CaseState, s: Suspect): boolean {
+  const seen = seenLooks(cs);
+  if (seen.height && s.height && s.height !== seen.height) return true;
+  return seen.she !== undefined && s.she !== undefined && s.she !== seen.she;
+}
+
 export function fitsJournal(cs: CaseState, s: Suspect): boolean {
-  return LAYERS.every((l) => !contradicts(cs, s, l));
+  return LAYERS.every((l) => !contradicts(cs, s, l)) && !looksWrong(cs, s);
 }
 
 /** Still in the case: fits the journal, no alibi, not crossed out by the player. */

@@ -2,54 +2,67 @@
  * People who end up on a case's board. A late-Soviet city: Russians, Ukrainians, Tatars, Armenians,
  * Georgians, Jews, Germans, Balts — whoever the war and the factories brought here.
  * `en` is the English edition of the same person (the game itself is in Russian for now);
- * `she` decides the grammar of lines about them.
+ * `she` decides the grammar of lines about them; with `height` it is what a witness could make out.
  */
+export type Height = 'low' | 'mid' | 'tall';
+
 export interface PersonDef {
   name: string;
   job: string;
   she: boolean;
+  height: Height;
   en: { name: string; job: string };
 }
 
-const p = (name: string, job: string, she: boolean, enName: string, enJob: string): PersonDef => ({ name, job, she, en: { name: enName, job: enJob } });
+const p = (name: string, job: string, she: boolean, enName: string, enJob: string, height: Height): PersonDef => ({ name, job, she, height, en: { name: enName, job: enJob } });
+
+/** How a person looks on the bureau's card: «высокая женщина», «мужчина среднего роста». */
+export function looksLine(height: Height, she: boolean): string {
+  const who = she ? 'женщина' : 'мужчина';
+  if (height === 'mid') return `${who} среднего роста`;
+  return `${height === 'tall' ? (she ? 'высокая' : 'высокий') : she ? 'невысокая' : 'невысокий'} ${who}`;
+}
+
+/** His height as a silhouette shows it (a silhouette is «он» in Russian whoever is inside). */
+export const SILHOUETTE_HEIGHT: Record<Height, string> = { low: 'невысокий', mid: 'среднего роста', tall: 'высокий' };
 
 export const SUSPECTS: readonly PersonDef[] = [
-  p('А. Воронов', 'сторож морга', false, 'A. Voronov', 'morgue watchman'),
-  p('В. Лисицына', 'медсестра', true, 'V. Lisitsyna', 'nurse'),
-  p('Г. Сомов', 'мясник', false, 'G. Somov', 'butcher'),
-  p('Д. Крылова', 'швея', true, 'D. Krylova', 'seamstress'),
-  p('Е. Панкратов', 'электрик', false, 'Ye. Pankratov', 'electrician'),
-  p('Ж. Ветрова', 'учительница', true, 'Zh. Vetrova', 'schoolteacher'),
-  p('З. Мельник', 'столяр', false, 'Z. Melnik', 'joiner'),
-  p('И. Грач', 'фармацевт', false, 'I. Grach', 'pharmacist'),
-  p('К. Дёмин', 'таксист', false, 'K. Dyomin', 'taxi driver'),
-  p('Л. Ракитин', 'часовщик', false, 'L. Rakitin', 'watchmaker'),
-  p('М. Шаталов', 'сантехник', false, 'M. Shatalov', 'plumber'),
-  p('Н. Орлова', 'библиотекарь', true, 'N. Orlova', 'librarian'),
-  p('О. Бурый', 'охранник', false, 'O. Bury', 'security guard'),
-  p('П. Зимин', 'священник', false, 'P. Zimin', 'priest'),
-  p('Р. Кляйн', 'портниха', true, 'R. Klein', 'dressmaker'),
-  p('С. Тихий', 'звукорежиссёр', false, 'S. Tikhy', 'sound engineer'),
-  p('Т. Гарипова', 'кондуктор трамвая', true, 'T. Garipova', 'tram conductor'),
-  p('А. Саркисян', 'ювелир', false, 'A. Sarkisyan', 'jeweller'),
-  p('Н. Чхеидзе', 'повар столовой', false, 'N. Chkheidze', 'canteen cook'),
-  p('Б. Коган', 'зубной техник', false, 'B. Kogan', 'dental technician'),
-  p('Э. Шмидт', 'киномеханик', false, 'E. Schmidt', 'projectionist'),
-  p('Р. Хабибуллин', 'грузчик на рынке', false, 'R. Khabibullin', 'market porter'),
-  p('Л. Озолиня', 'фотограф', true, 'L. Ozolina', 'photographer'),
-  p('О. Бондаренко', 'проводница', true, 'O. Bondarenko', 'train attendant'),
-  p('Г. Ткаченко', 'почтальон', false, 'H. Tkachenko', 'postman'),
-  p('М. Ахмедова', 'вахтёрша общежития', true, 'M. Akhmedova', 'hostel concierge'),
-  p('Ф. Рябинин', 'истопник котельной', false, 'F. Ryabinin', 'boiler-house stoker'),
-  p('Е. Литвак', 'парикмахер', true, 'Ye. Litvak', 'hairdresser'),
-  p('Ю. Янсонс', 'механик депо', false, 'Yu. Jansons', 'depot mechanic'),
-  p('С. Мирзоева', 'лаборантка', true, 'S. Mirzoyeva', 'lab assistant'),
-  p('Т. Нурланов', 'водитель скорой', false, 'T. Nurlanov', 'ambulance driver'),
-  p('К. Белова', 'продавщица гастронома', true, 'K. Belova', 'grocery clerk'),
-  p('Д. Ерёмин', 'настройщик пианино', false, 'D. Yeryomin', 'piano tuner'),
-  p('И. Вайс', 'дворничиха', true, 'I. Weiss', 'street sweeper'),
-  p('В. Абашидзе', 'санитар', false, 'V. Abashidze', 'hospital orderly'),
-  p('А. Гусейнова', 'телефонистка', true, 'A. Guseinova', 'switchboard operator'),
+  p('А. Воронов', 'сторож морга', false, 'A. Voronov', 'morgue watchman', 'tall'),
+  p('В. Лисицына', 'медсестра', true, 'V. Lisitsyna', 'nurse', 'mid'),
+  p('Г. Сомов', 'мясник', false, 'G. Somov', 'butcher', 'tall'),
+  p('Д. Крылова', 'швея', true, 'D. Krylova', 'seamstress', 'low'),
+  p('Е. Панкратов', 'электрик', false, 'Ye. Pankratov', 'electrician', 'mid'),
+  p('Ж. Ветрова', 'учительница', true, 'Zh. Vetrova', 'schoolteacher', 'tall'),
+  p('З. Мельник', 'столяр', false, 'Z. Melnik', 'joiner', 'mid'),
+  p('И. Грач', 'фармацевт', false, 'I. Grach', 'pharmacist', 'low'),
+  p('К. Дёмин', 'таксист', false, 'K. Dyomin', 'taxi driver', 'mid'),
+  p('Л. Ракитин', 'часовщик', false, 'L. Rakitin', 'watchmaker', 'low'),
+  p('М. Шаталов', 'сантехник', false, 'M. Shatalov', 'plumber', 'mid'),
+  p('Н. Орлова', 'библиотекарь', true, 'N. Orlova', 'librarian', 'low'),
+  p('О. Бурый', 'охранник', false, 'O. Bury', 'security guard', 'tall'),
+  p('П. Зимин', 'священник', false, 'P. Zimin', 'priest', 'tall'),
+  p('Р. Кляйн', 'портниха', true, 'R. Klein', 'dressmaker', 'mid'),
+  p('С. Тихий', 'звукорежиссёр', false, 'S. Tikhy', 'sound engineer', 'low'),
+  p('Т. Гарипова', 'кондуктор трамвая', true, 'T. Garipova', 'tram conductor', 'tall'),
+  p('А. Саркисян', 'ювелир', false, 'A. Sarkisyan', 'jeweller', 'low'),
+  p('Н. Чхеидзе', 'повар столовой', false, 'N. Chkheidze', 'canteen cook', 'mid'),
+  p('Б. Коган', 'зубной техник', false, 'B. Kogan', 'dental technician', 'low'),
+  p('Э. Шмидт', 'киномеханик', false, 'E. Schmidt', 'projectionist', 'mid'),
+  p('Р. Хабибуллин', 'грузчик на рынке', false, 'R. Khabibullin', 'market porter', 'tall'),
+  p('Л. Озолиня', 'фотограф', true, 'L. Ozolina', 'photographer', 'tall'),
+  p('О. Бондаренко', 'проводница', true, 'O. Bondarenko', 'train attendant', 'mid'),
+  p('Г. Ткаченко', 'почтальон', false, 'H. Tkachenko', 'postman', 'mid'),
+  p('М. Ахмедова', 'вахтёрша общежития', true, 'M. Akhmedova', 'hostel concierge', 'low'),
+  p('Ф. Рябинин', 'истопник котельной', false, 'F. Ryabinin', 'boiler-house stoker', 'tall'),
+  p('Е. Литвак', 'парикмахер', true, 'Ye. Litvak', 'hairdresser', 'mid'),
+  p('Ю. Янсонс', 'механик депо', false, 'Yu. Jansons', 'depot mechanic', 'tall'),
+  p('С. Мирзоева', 'лаборантка', true, 'S. Mirzoyeva', 'lab assistant', 'low'),
+  p('Т. Нурланов', 'водитель скорой', false, 'T. Nurlanov', 'ambulance driver', 'mid'),
+  p('К. Белова', 'продавщица гастронома', true, 'K. Belova', 'grocery clerk', 'tall'),
+  p('Д. Ерёмин', 'настройщик пианино', false, 'D. Yeryomin', 'piano tuner', 'low'),
+  p('И. Вайс', 'дворничиха', true, 'I. Weiss', 'street sweeper', 'tall'),
+  p('В. Абашидзе', 'санитар', false, 'V. Abashidze', 'hospital orderly', 'tall'),
+  p('А. Гусейнова', 'телефонистка', true, 'A. Guseinova', 'switchboard operator', 'mid'),
 ];
 
 /** Old shape, [name, job]: kept for anything that only needs the Russian line. */

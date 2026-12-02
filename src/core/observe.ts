@@ -1,4 +1,5 @@
 import { BALANCE } from '../data/balance';
+import { SILHOUETTE_HEIGHT, type Height } from '../data/suspects';
 import { TAG_NAMES, type TagId } from '../data/tags';
 import { TRAITS, type Killer, type PatternId, type TraitDef } from '../data/traits';
 import type { PurgePlan } from './killer';
@@ -30,7 +31,9 @@ export type ObservationKind =
   /** The weapon in his hand: seen only up close and in light (a shocker sparks in the dark). */
   | 'weapon'
   /** What the morning inspection found. */
-  | 'trace';
+  | 'trace'
+  /** What he looked like: his height, and man or woman when no cloak hid it. */
+  | 'looks';
 
 export interface SeenSpot {
   /** Player-facing number (1-based). */
@@ -51,6 +54,22 @@ export interface Observation {
   pattern?: PatternId;
   /** Step of the purge script when it became visible (the animation says it then). */
   moment?: number;
+  /** 'looks': the player could tell man from woman. */
+  sex?: boolean;
+}
+
+/** How the killer looks: his height, his sex, and whether a cloak hides the body (`plain`: it doesn't). */
+export interface KillerLooks {
+  height: Height;
+  she: boolean;
+  plain: boolean;
+}
+
+/** What the player made out of him. A cloak shows only how tall he is. */
+export function looksSeen(l: KillerLooks): Observation {
+  if (!l.plain) return { kind: 'looks', text: `Силуэт в балахоне: ${SILHOUETTE_HEIGHT[l.height]}.` };
+  const h = l.height === 'mid' ? 'среднего роста' : l.height === 'tall' ? (l.she ? 'высокая' : 'высокий') : l.she ? 'невысокая' : 'невысокий';
+  return { kind: 'looks', sex: true, text: `Без балахона: ${h}, похоже, ${l.she ? 'женщина' : 'мужчина'}.` };
 }
 
 const traitDef = (layer: 'sense' | 'phobia' | 'tool', killer: Killer): TraitDef =>

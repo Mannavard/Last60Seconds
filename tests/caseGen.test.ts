@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { consistentSuspects, cycleMark, fitsJournal, generateCase, hintsAt, inPlay, isClose, isCleared, isDouble, isKiller, knownTrait, markOf, noteLeft, takeNote, pickedTrait, proofAgainst, revealClues, seePhobia, takeEvidence, toggleStruck } from '../src/core/caseGen';
+import { consistentSuspects, cycleMark, fitsJournal, generateCase, hintsAt, inPlay, isClose, isCleared, isDouble, isKiller, knownTrait, looksWrong, markOf, noteLeft, takeNote, pickedTrait, proofAgainst, revealClues, seePhobia, takeEvidence, toggleStruck } from '../src/core/caseGen';
+import { looksSeen } from '../src/core/observe';
 import { Rng } from '../src/core/rng';
 import { BALANCE } from '../src/data/balance';
 import { FULL_POOL, OPEN_LAYERS, profileOf, SUSPECT_LAYERS } from '../src/data/traits';
@@ -231,5 +232,38 @@ describe('the file, alibis and hints (part 35)', () => {
 
   it('the killer never has a day alibi', () => {
     for (const cs of cases()) expect(cs.alibis[cs.killerIndex]).toBeUndefined();
+  });
+});
+
+describe('what the player makes out of him: height, man or woman', () => {
+  it('at least two innocents look like him (height and sex), one of them fitting his file too', () => {
+    for (const n of [8, 12, 16]) {
+      for (let i = 0; i < 200; i++) {
+        const cs = generateCase(new Rng(`looks-${n}-${i}`), { suspectCount: n, pool: FULL_POOL });
+        const him = cs.suspects[cs.killerIndex];
+        const twins = cs.suspects.filter((s) => s.index !== cs.killerIndex && s.height === him.height && s.she === him.she);
+        expect(twins.length).toBeGreaterThanOrEqual(2);
+        expect(twins.some((s) => isClose(s.traits, profileOf(cs.killer)))).toBe(true);
+      }
+    }
+  });
+
+  it('once seen, a different height (and, without the cloak, sex) takes a person out of the journal', () => {
+    for (const { cs } of many.slice(0, 50)) {
+      const him = cs.suspects[cs.killerIndex];
+      cs.seen = { height: true };
+      for (const s of cs.suspects) {
+        if (s.height !== him.height) expect(looksWrong(cs, s)).toBe(true);
+        else if (s.she !== him.she) expect(looksWrong(cs, s)).toBe(false);
+      }
+      cs.seen = { height: true, sex: true };
+      for (const s of cs.suspects) expect(looksWrong(cs, s)).toBe(s.height !== him.height || s.she !== him.she);
+      expect(fitsJournal(cs, him)).toBe(true);
+    }
+  });
+
+  it('a cloak tells only the height; without it, man or woman too', () => {
+    expect(looksSeen({ height: 'tall', she: true, plain: false })).toEqual({ kind: 'looks', text: 'Силуэт в балахоне: высокий.' });
+    expect(looksSeen({ height: 'tall', she: true, plain: true })).toMatchObject({ sex: true, text: 'Без балахона: высокая, похоже, женщина.' });
   });
 });

@@ -318,6 +318,7 @@
 .obs__item--behavior { border-left-color: var(--violet); }
 .obs__item--weapon { border-left-color: var(--red); }
 .obs__item--trace { border-left-color: var(--warn); font-style: italic; }
+.obs__item--looks { border-left-color: var(--cyan); }
 
 /* Normal / hard (Part 38): dead — the screen goes dark until morning. */
 .map--blackout .map__canvas, .map--blackout .map__trail, .map--blackout .pin, .map--blackout .hunter { visibility: hidden; }
