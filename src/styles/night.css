@@ -190,7 +190,9 @@
 /* Night vision: eyeshine, like an animal's in the dark. */
 .eyes--shine .eye { background: #c8ffd8; box-shadow: 0 0 4px 1px rgba(120, 255, 170, 0.8); }
 /* The sadist's eyes never stay still; the pedant's glide slowly and evenly. */
-.eyes--sadist { animation: saccade 0.9s steps(1) infinite; }
+.eyes--sadist:not(.eyes--wide):not(.eyes--twitch):not(.eyes--squint) .eye--l { animation: blink 7.5s infinite, tic 8.3s steps(1) infinite; }
+/* Fixed stare, and now and then the left eye jerks: a nervous tic, two quick spasms and quiet again. */
+@keyframes tic { 0%, 41%, 44%, 46%, 77%, 79%, 100% { transform: none; } 42% { transform: translateY(-14%) scaleY(0.35); } 45% { transform: translate(3%, 8%) scaleY(0.5); } 78% { transform: translateY(-12%) scaleY(0.3); } }
 .eyes--pedant { transition: transform 0.45s linear; }
 @keyframes blink { 0%, 93%, 100% { scale: 1 1; } 95%, 97% { scale: 1 0.1; } }
 @keyframes wink { 0%, 49% { scale: 1 0.25; } 50% { scale: 1 1; } }
