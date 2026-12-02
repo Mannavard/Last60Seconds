@@ -79,28 +79,43 @@ function fears(spot: NightSpot, killer: Killer): boolean {
 const seen = (s: NightSpot): SeenSpot => ({ num: s.index + 1, name: s.template.name, tags: [...s.tags] });
 const label = (s: NightSpot) => `№${s.index + 1} «${s.template.name}»`;
 
-function drawn(s: NightSpot, first: boolean): Observation {
+/**
+ * He went for a spot he wanted. Only says "straight to" when it really was his first stop.
+ * `also`: a second such spot in the same report.
+ */
+function drawn(s: NightSpot, firstStop: boolean, also: boolean): Observation {
   return {
     kind: 'drawn',
     spot: seen(s),
-    text: first ? `Не раздумывая, пошёл к ${label(s)}.` : `${label(s)} он тоже проверил без колебаний.`,
+    text: firstStop
+      ? `Не раздумывая, сразу пошёл к ${label(s)}.`
+      : `${label(s)} он ${also ? 'тоже ' : ''}проверил без колебаний.`,
   };
 }
 
-/** His habit, if tonight's purge actually showed it. */
-function patternObs(killer: Killer, plan: PurgePlan, spots: readonly NightSpot[]): Observation | null {
+/**
+ * His habit, if tonight's purge actually showed it before the player's line went dead
+ * (`horizon` = how many of his stops the player saw; `whole` = lived to see him leave).
+ */
+function patternObs(killer: Killer, plan: PurgePlan, spots: readonly NightSpot[], horizon: number, whole: boolean): Observation | null {
   const pattern = killer.pattern;
-  if (pattern === 'pedant') return { kind: 'pattern', pattern, text: 'Обошёл дом по кругу, комнату за комнатой, вдоль стен — ни разу не сбился.' };
+  if (pattern === 'pedant') return whole ? { kind: 'pattern', pattern, text: 'Обошёл дом по кругу, комнату за комнатой, вдоль стен — ни разу не сбился.' } : null;
   if (pattern === 'brawler') {
     return spots[plan.targets[0]]?.nearDoor
       ? { kind: 'pattern', pattern, text: 'Начал с самой двери — с тех, кто ближе к выходу.' }
       : null;
   }
   if (pattern === 'returner') {
+    if (!whole) return null;
     const last = spots[plan.targets[plan.targets.length - 1]];
     return { kind: 'pattern', pattern, text: `Уже уходил — и вернулся. Последним проверил ${label(last)}.` };
   }
-  if (pattern === 'arson') return { kind: 'pattern', pattern, text: 'Уходя, облил мебель из канистры и чиркнул спичкой.' };
+  if (pattern === 'arson') return whole ? { kind: 'pattern', pattern, text: 'Уходя, облил мебель из канистры и чиркнул спичкой.' } : null;
+  const rageSeen = plan.rage && [plan.rage.at, ...plan.rage.spots].every((i) => {
+    const k = plan.targets.indexOf(i);
+    return k >= 0 && k < horizon;
+  });
+  if (plan.rage && !rageSeen) return null;
   const rage = plan.rage ? [plan.rage.at, ...plan.rage.spots].map((i) => label(spots[i])) : null;
   return {
     kind: 'pattern',
@@ -112,30 +127,44 @@ function patternObs(killer: Killer, plan: PurgePlan, spots: readonly NightSpot[]
 }
 
 /**
- * Build `count` observations from the real purge. Survivors see the whole purge;
- * the dead (`count` = 1) only see where he went first.
+ * Build `count` observations from the real purge — only what happened in the first `horizon`
+ * of his stops (the dead saw nothing after their own). Survivors see the whole purge.
  */
-export function observe(rng: Rng, spots: readonly NightSpot[], killer: Killer, plan: PurgePlan, count: number): Observation[] {
+export function observe(
+  rng: Rng,
+  spots: readonly NightSpot[],
+  killer: Killer,
+  plan: PurgePlan,
+  count: number,
+  /** The stop he killed the player at; omitted when the player lived through the whole purge. */
+  diedAt?: number,
+): Observation[] {
   if (count <= 0) return [];
-  const targets = plan.targets.map((i) => spots[i]);
+  const whole = diedAt === undefined;
+  const horizon = diedAt ?? plan.targets.length;
+  const targets = plan.targets.slice(0, Math.max(0, horizon)).map((i) => spots[i]);
   const others = spots.filter((s) => !plan.targets.includes(s.index));
 
-  // Spots he wanted, strongest pull first.
+  // Spots he wanted (among those seen), strongest pull first, then in the order he went.
   const wanted = targets
     .filter((s) => pull(s, killer) > 0)
-    .sort((a, b) => pull(b, killer) - pull(a, killer) || b.noise - a.noise);
+    .sort((a, b) => pull(b, killer) - pull(a, killer) || targets.indexOf(a) - targets.indexOf(b));
 
-  // "Nothing drew him" is only said when it's true of the whole house.
+  // "Nothing drew him" is only said when it's true of the whole house and the player saw it all.
   const first: Observation | null = wanted.length
-    ? drawn(wanted[0], true)
-    : spots.every((s) => pull(s, killer) === 0)
+    ? drawn(wanted[0], wanted[0] === targets[0], false)
+    : whole && spots.every((s) => pull(s, killer) === 0)
       ? { kind: 'aimless', text: 'Ничто в доме его особо не манило — шёл куда попало.' }
       : null;
   const out: Observation[] = first ? [first] : [];
 
-  if (count === 1) {
-    const habit = patternObs(killer, plan, spots);
-    return out.length ? out : habit ? [habit] : [];
+  if (count === 1 || !whole) {
+    // The dead: what he wanted among the spots they saw, then his habit if it already showed.
+    const second = wanted[1];
+    if (second && count > 1) out.push(drawn(second, false, true));
+    const habit = patternObs(killer, plan, spots, horizon, whole);
+    if (habit) out.push(habit);
+    return out.slice(0, count);
   }
 
   // Fear: the spot he avoided, or the scary places he wasn't scared of.
@@ -157,10 +186,10 @@ export function observe(rng: Rng, spots: readonly NightSpot[], killer: Killer, p
   const second =
     (other.length ? rng.pick(other) : undefined) ??
     wanted.find((x, i) => i > 0 && [...x.tags].some((t) => !wanted[0].tags.has(t)));
-  if (second) out.push(drawn(second, false));
+  if (second) out.push(drawn(second, second === targets[0], true));
 
   // His habit, when tonight showed it (sometimes it just doesn't stand out).
-  const habit = patternObs(killer, plan, spots);
+  const habit = patternObs(killer, plan, spots, horizon, whole);
   if (habit && rng.chance(BALANCE.habitObservationChance)) out.push(habit);
 
   // What he left alone: the player saw it on the map, the dossier keeps it.

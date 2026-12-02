@@ -447,14 +447,23 @@ export function runPurge(rng: Rng, night: NightState, killer: Killer) {
   const fire = arson ? fireOf(night, plan, script) : null;
   const outcome = resolveNight(night, plan, fire);
   const seen = witness(rng.fork('witness'), night.spots, killer, plan, script, night.playerSpot);
-  let observations = observe(rng.fork('observe'), night.spots, killer, plan, outcome.seen);
+  // The dead saw his stops up to their own, and nothing after the strike.
+  const deathAt = outcome.killedAtOrder !== null
+    ? script.findIndex((st) => st.kind === 'strike' && st.order === outcome.killedAtOrder)
+    : script.length;
+  let observations = observe(rng.fork('observe'), night.spots, killer, plan, outcome.seen, outcome.killedAtOrder ?? undefined);
   // Where he slept, on a lair night. A fire leaves less to find.
   const traces = morningTraces(rng.fork('traces'), killer, fire ? BALANCE.morningTraces - 1 : BALANCE.morningTraces);
   const den: Observation[] = lair !== null ? [{ kind: 'trace', text: LAIR_TRACE(night.spots[lair].template.name) }] : [];
   if (outcome.survived) observations = [...observations, ...seen, ...traces, ...den];
-  else if (!outcome.caughtInOpen && outcome.seen > 0) {
-    const last = seen.find((o) => o.kind === 'weapon' && o.spot?.num === (night.playerSpot ?? -1) + 1);
-    if (last) observations = [last, ...observations].slice(0, outcome.seen);
+  else if (outcome.caughtInOpen || outcome.seen <= 0) observations = [];
+  else {
+    // Most likely the weapon in his hand (if there was light), then what he did, then a habit seen
+    // before the strike — or nothing at all.
+    const before = (o: Observation) => (o.moment ?? 0) <= deathAt;
+    const weapon = seen.filter((o) => o.kind === 'weapon' && before(o));
+    const behavior = seen.filter((o) => o.kind === 'behavior' && (o.moment ?? 0) < deathAt);
+    observations = [...weapon, ...observations, ...behavior].slice(0, outcome.seen);
   }
   return { plan, script, outcome, observations, fire };
 }

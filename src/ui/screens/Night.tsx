@@ -299,15 +299,16 @@ function NightResult() {
   const lost = !o.survived && ((o.foundEvidence && o.clues === 0) || (Boolean(night.value?.foundNote) && o.notes === 0));
   const den = night.value?.lair ?? null;
   const denName = den !== null ? night.value!.spots[den].template.name : '';
+  const carried = seen.length ? ' С собой ты унёс только одно:' : ' Ты ничего не успел разглядеть.';
   const detail = o.ambushed
-    ? `Ты открыл №${(den ?? 0) + 1} «${denName}» — а там был он. С собой ты унёс только одно:`
+    ? `Ты открыл №${(den ?? 0) + 1} «${denName}» — а там был он.${carried}`
     : o.caughtInOpen
       ? 'Ты не успел спрятаться — он увидел тебя первым. Ты ничего не разглядел.'
       : o.fire === 'burned'
-        ? 'Тебя он не нашёл. Но огонь добрался до тебя раньше, чем ты до выхода. С собой ты унёс только одно:'
+        ? `Тебя он не нашёл. Но огонь добрался до тебя раньше, чем ты до выхода.${carried}`
         : o.survived
           ? `${FIRE_LINE[o.fire ?? ''] ?? ''}Осталось только то, что он оставил после себя:`
-          : `Он нашёл тебя ${o.killedAtOrder}-м по счёту. С собой ты унёс только одно:`;
+          : `Он нашёл тебя ${o.killedAtOrder}-м по счёту.${carried}`;
 
   return (
     <div class={`night-result panel${o.survived ? '' : ' night-result--dead'}`}>

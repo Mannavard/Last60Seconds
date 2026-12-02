@@ -70,6 +70,25 @@ describe('observe', () => {
     }
   });
 
+  it('"straight to" is only said of his real first stop; the dead hear nothing past their own', () => {
+    for (const { killer, nights } of runs) {
+      const { night, plan, obs } = nights[0];
+      const first = `№${plan.targets[0] + 1} `;
+      for (const o of obs) if (o.text.includes('сразу пошёл к')) expect(o.text).toContain(`сразу пошёл к ${first}`);
+      for (let at = 1; at <= plan.targets.length; at++) {
+        const seenSpots = new Set(plan.targets.slice(0, at).map((i) => i + 1));
+        for (const count of [1, 2]) {
+          for (const o of observe(new Rng(at), night.spots, killer, plan, count, at)) {
+            expect(['drawn', 'pattern']).toContain(o.kind);
+            if (o.spot) expect(seenSpots.has(o.spot.num)).toBe(true);
+            if (o.text.includes('сразу пошёл к')) expect(o.text).toContain(`сразу пошёл к ${first}`);
+            for (const m of o.text.matchAll(/№(\d+)/g)) expect(seenSpots.has(Number(m[1]))).toBe(true);
+          }
+        }
+      }
+    }
+  });
+
   /**
    * A reasoner that tries every possible killer against what was seen: hard facts must hold,
    * "left a spot he'd want alone" counts against. A layer is guessed when all best fits agree on it.
