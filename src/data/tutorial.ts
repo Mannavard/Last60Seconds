@@ -120,7 +120,8 @@ export const COACH: Record<string, CoachStep> = {
   'j-next': {
     id: 'j-next',
     text: 'Арестовывать рано: по бумагам их не различить, а виноват из них один. Погрузимся в память следующей жертвы — может, она что-то оставила, и мы это найдём. Кнопка внизу — «Погрузиться».',
-    target: '.screen__foot .btn:last-child',
+    // The footer's own last button (the day steps sit in a group of their own on desktop).
+    target: '.screen__foot > .btn:last-child',
   },
 
   /* ---------- Night 2: items, actions, papers in the house ---------- */
