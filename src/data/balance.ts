@@ -82,6 +82,9 @@ export const BALANCE = {
    */
   inside: { from: 7, chance: 0.3 },
 
-  /** Fake-out stops: only at spots costing at most `maxExtra` extra steps on his way (or noisy ones). */
-  detour: { max: 2, chance: 0.35, playerBias: 0.55, maxExtra: 6 },
+  /**
+   * Fake-out stops: only at spots costing at most `maxExtra` extra steps on his way (or noisy ones).
+   * The sadist stops more often (`sadist`): he plays with the house.
+   */
+  detour: { max: 2, chance: 0.35, sadist: 0.6, playerBias: 0.55, maxExtra: 6 },
 } as const;

@@ -65,7 +65,6 @@ describe('planPurge', () => {
 
   it('with a house he walks room by room (never comes back to a finished room)', () => {
     for (const { killer, night } of scenarios()) {
-      if (killer.pattern === 'pedant') continue;
       const plan = planPurge(night.spots, killer, { house: night.house });
       // The returner comes back for his last spot on purpose.
       const walked = plan.targets.filter((t) => t !== plan.throughWall).slice(0, killer.pattern === 'returner' ? -1 : undefined);
@@ -105,12 +104,27 @@ describe('planPurge', () => {
     }
   });
 
-  it('pedant strikes in number order', () => {
+  it('pedant walks one round of the house from the entry, not by the numbers', () => {
+    let byNumbers = 0;
+    let total = 0;
     for (const { killer, night } of scenarios()) {
       if (killer.pattern !== 'pedant') continue;
-      const { targets } = planPurge(night.spots, killer);
-      expect(targets).toEqual([...targets].sort((a, b) => a - b));
+      const { targets } = planPurge(night.spots, killer, { house: night.house });
+      // Rooms clockwise around the house: the angle from its middle never goes back.
+      const mid = { x: night.house.w / 2, y: night.house.h / 2 };
+      const rooms = [...new Set(targets.map((i) => night.spots[i].roomId))];
+      const centre = (r: number) => {
+        const in_ = night.spots.filter((s) => s.roomId === r);
+        return { x: in_.reduce((a, s) => a + s.x + s.w / 2, 0) / in_.length, y: in_.reduce((a, s) => a + s.y + s.h / 2, 0) / in_.length };
+      };
+      const ang = rooms.map((r) => Math.atan2(centre(r).y - mid.y, centre(r).x - mid.x));
+      const turns = ang.map((a) => (((a - ang[0]) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI));
+      expect(turns).toEqual([...turns].sort((a, b) => a - b));
+      total++;
+      if (targets.every((t, k) => k === 0 || t > targets[k - 1])) byNumbers++;
     }
+    expect(total).toBeGreaterThan(0);
+    expect(byNumbers).toBeLessThan(total);
   });
 
   it('brawler always hits everything at the door, first', () => {

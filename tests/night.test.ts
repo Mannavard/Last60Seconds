@@ -4,7 +4,7 @@ import { buildPurgeScript, createNight, hide, makeRumors, resolveNight, runPurge
 import { distanceMap, isWalkable } from '../src/core/path';
 import { Rng } from '../src/core/rng';
 import { BALANCE } from '../src/data/balance';
-import { LAYERS } from '../src/data/traits';
+import { FULL_POOL, LAYERS } from '../src/data/traits';
 
 const cases = Array.from({ length: 150 }, (_, i) => {
   const rng = new Rng(1000 + i);
@@ -110,6 +110,70 @@ describe('buildPurgeScript', () => {
       expect(strikes).toEqual(plan.targets);
       expect(pos).toEqual(night.house.entry);
       expect(script.filter((s) => s.kind === 'sniff').length).toBeLessThanOrEqual(BALANCE.detour.max);
+    }
+  });
+});
+
+describe('how he moves (suspense beats)', () => {
+  const full = Array.from({ length: 200 }, (_, i) => {
+    const rng = new Rng(9000 + i);
+    const killer = randomKiller(rng, FULL_POOL);
+    const night = createNight(rng, killer, { orientation: i % 2 ? 'portrait' : 'landscape' });
+    hide(night, i % 10);
+    const plan = planPurge(night.spots, killer, { clearCount: night.clearCount, house: night.house });
+    return { rng, killer, night, plan };
+  });
+
+  it('beats sit inside his walks and never change where he goes or whom he hits', () => {
+    for (const { rng, killer, night, plan } of full) {
+      const script = buildPurgeScript(rng.fork('s'), night, plan, { killer, arson: killer.pattern === 'arson' });
+      let pos = night.house.entry;
+      for (const st of script) {
+        if (st.kind === 'walk') {
+          for (const b of st.beats ?? []) expect(b.at).toBeLessThan(st.path.length);
+          for (const p of st.path) {
+            expect(Math.abs(p.x - pos.x) + Math.abs(p.y - pos.y)).toBe(1);
+            pos = p;
+          }
+          if (st.rush) expect(killer.pattern).toBe('brawler');
+        }
+        if (st.kind === 'out' || st.kind === 'back') expect(pos).toEqual(night.house.entry);
+        if (st.kind === 'strike' && !st.throughWall) expect(night.spots[st.spot].adj).toContainEqual(pos);
+        if (st.kind === 'walk') for (const b of st.beats ?? []) if (b.what === 'light') expect(killer.phobia).toBe('nycto');
+      }
+      expect(script.flatMap((s) => (s.kind === 'strike' ? [s.spot] : []))).toEqual(plan.targets);
+      expect(pos).toEqual(night.house.entry);
+      // Without the sadist's extra stops and the returner's exit, the route is the same as with no beats at all.
+      if (killer.pattern !== 'sadist' && killer.pattern !== 'returner') {
+        const bare = buildPurgeScript(rng.fork('s'), night, plan, { arson: killer.pattern === 'arson' });
+        const route = (sc: PurgeStep[]) => sc.flatMap((s) => (s.kind === 'walk' ? s.path : []));
+        expect(route(script)).toEqual(route(bare));
+      }
+    }
+  });
+
+  it('the returner really leaves the house before his last spot; the brawler blocks the door first', () => {
+    let returners = 0;
+    for (const { rng, killer, night, plan } of full) {
+      const script = buildPurgeScript(rng.fork('s'), night, plan, { killer });
+      const kinds = script.map((s) => s.kind);
+      if (killer.pattern === 'returner' && plan.targets.length > 1) {
+        returners++;
+        const out = kinds.indexOf('out');
+        expect(kinds[out + 1]).toBe('back');
+        expect(kinds.slice(out).filter((k) => k === 'strike')).toHaveLength(1);
+      } else expect(kinds).not.toContain('out');
+      expect(kinds.includes('block')).toBe(killer.pattern === 'brawler');
+    }
+    expect(returners).toBeGreaterThan(5);
+  });
+
+  it('night vision never stops to look around a doorway; the pedant never freezes mid-step (unless he listens)', () => {
+    for (const { rng, killer, night, plan } of full) {
+      const beats = buildPurgeScript(rng.fork('s'), night, plan, { killer }).flatMap((s) => (s.kind === 'walk' ? s.beats ?? [] : []));
+      if (killer.sense === 'night') expect(beats.some((b) => b.what === 'threshold')).toBe(false);
+      // (A listener freezes to listen whatever his habit.)
+      if (killer.pattern === 'pedant' && killer.sense !== 'ear') expect(beats.some((b) => b.what === 'listen')).toBe(false);
     }
   });
 });

@@ -96,6 +96,14 @@ export const sfx = {
   whoosh: () => { tone(1800, 0.05, 'square', 0.03); later(120, () => noise(0.6, 0.35, 700)); },
   /** Fire crackling. */
   crackle: () => noise(0.04 + Math.random() * 0.05, 0.12 + Math.random() * 0.1, 1500 + Math.random() * 1500),
+  /** A light switch: one dry click. */
+  click: () => { tone(2400, 0.02, 'square', 0.05); noise(0.03, 0.15, 3000); },
+  /** A long uneasy breath out. */
+  exhale: () => noise(0.55, 0.12, 450),
+  /** A match struck — and no whoosh after it. */
+  match: () => { noise(0.08, 0.3, 4000); later(90, () => noise(0.35, 0.06, 1800)); },
+  /** The pedant setting something straight: a soft wooden knock. */
+  tidy: () => tone(140, 0.06, 'triangle', 0.08),
   lameSteps: () => { sfx.step(); later(260, sfx.drag); later(620, () => sfx.step()); later(880, sfx.drag); },
 };
 

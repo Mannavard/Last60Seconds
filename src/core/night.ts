@@ -208,16 +208,47 @@ export type PurgeStep =
   | { kind: 'emerge'; spot: number; at: Point }
   /** The arsonist splashes a spot and sets it alight; `tick` on the fire clock (fire.ts). */
   | { kind: 'ignite'; spot: number; tick: number }
-  | { kind: 'walk'; path: Point[]; toward: number | 'exit' }
+  /**
+   * `rush`: he runs the last tiles (the brawler). `beats`: where he stops on the way and why —
+   * presentation only, the outcome never depends on them.
+   */
+  | { kind: 'walk'; path: Point[]; toward: number | 'exit'; rush?: boolean; beats?: WalkBeat[] }
   | { kind: 'sniff'; spot: number }
+  /** The brawler stands in the hall first, between you and the door. */
+  | { kind: 'block' }
+  /** The returner walks out of the house… */
+  | { kind: 'out' }
+  /** …and comes back in. */
+  | { kind: 'back'; at: Point }
   | { kind: 'strike'; spot: number; order: number; throughWall: boolean }
   /** `tick`: on the fire clock, when there is a fire. */
   | { kind: 'leave'; tick?: number };
 
+/**
+ * A stop on his way (before tile `at` of the path):
+ *  - threshold: first time into a room — he stands in the doorway and looks around;
+ *  - light: afraid of the dark — he switches the room's light on first;
+ *  - balk: the room holds what he fears (tight places, water) — he hesitates, half a step back;
+ *  - listen: he freezes mid-step (the listener longest; the sadist in short twitches);
+ *  - glance: he looks back over his shoulder (the returner).
+ */
+export type BeatKind = 'threshold' | 'light' | 'balk' | 'listen' | 'glance';
+export interface WalkBeat {
+  at: number;
+  what: BeatKind;
+  /** The room he is stepping into (threshold / light / balk). */
+  room?: number;
+}
+
 export interface ScriptOptions {
   /** He sets the house on fire on his way out. */
   arson?: boolean;
+  /** Who walks: his habits, senses and fears shape the stops on his way. */
+  killer?: Killer;
 }
+
+/** Fears that make him balk at a room's threshold, by the spot tags in it. */
+const BALK_TAGS: Partial<Record<Killer['phobia'], TagId>> = { claustro: 'tight', hydro: 'water' };
 
 /**
  * Turns a plan into concrete movement: walks between spots, fake-out stops ("sniff")
@@ -233,12 +264,48 @@ export function buildPurgeScript(rng: Rng, night: NightState, plan: PurgePlan, o
   let detours = 0;
   // The fire clock starts at the first fire; until then it doesn't run.
   let clock: number | null = null;
+  const killer = opts.killer;
+  const pattern = killer?.pattern;
+  // Its own stream: the stops on his way never change where he goes.
+  const g = rng.fork('gait');
+  const entered = new Set<number>();
+  const roomAt = (p: Point) => house.roomOf[p.y]?.[p.x] ?? -1;
+  if (roomAt(pos) >= 0) entered.add(roomAt(pos));
+  if (killer && lair === null && pattern === 'brawler') steps.push({ kind: 'block' });
+
+  const beatsOn = (path: Point[]): WalkBeat[] => {
+    if (!killer) return [];
+    const out: WalkBeat[] = [];
+    const listen = killer.sense === 'ear' ? 0.07 : pattern === 'sadist' ? 0.06 : pattern === 'pedant' ? 0 : 0.025;
+    let room = roomAt(pos);
+    path.forEach((p, i) => {
+      const r = roomAt(p);
+      if (r >= 0 && r !== room && !entered.has(r)) {
+        entered.add(r);
+        const fear = BALK_TAGS[killer.phobia];
+        const what: BeatKind | null = killer.phobia === 'nycto' ? 'light'
+          : fear && spots.some((s) => s.roomId === r && s.tags.has(fear)) ? 'balk'
+          // Night vision needs no look around: he already sees the room.
+          : killer.sense === 'night' ? null
+          : 'threshold';
+        if (what) out.push({ at: i, what, room: r });
+      } else if (i > 1 && i < path.length - 2 && g.chance(listen)) out.push({ at: i, what: 'listen' });
+      if (r >= 0) room = r;
+    });
+    if (pattern === 'returner' && path.length > 6 && g.chance(0.45)) {
+      const at = g.int(2, path.length - 3);
+      if (!out.some((b) => b.at === at)) out.push({ at, what: 'glance' });
+    }
+    return out.sort((a, b) => a.at - b.at);
+  };
 
   const walkTo = (goals: Point[], toward: number | 'exit') => {
     const path = findPath(house, pos, goals);
     if (path === null) throw new Error(`buildPurgeScript: unreachable ${String(toward)}`);
     if (path.length) {
-      steps.push({ kind: 'walk', path, toward });
+      const beats = beatsOn(path);
+      const rush = pattern === 'brawler' && toward !== 'exit' && path.length > 2 && g.chance(0.65);
+      steps.push({ kind: 'walk', path, toward, ...(rush ? { rush } : {}), ...(beats.length ? { beats } : {}) });
       pos = path[path.length - 1];
       if (clock !== null) clock += path.length;
     }
@@ -246,9 +313,18 @@ export function buildPurgeScript(rng: Rng, night: NightState, plan: PurgePlan, o
 
   plan.targets.forEach((t, k) => {
     const throughWall = t === plan.throughWall;
+    // The returner walks his round, leaves the house — and comes back for the last one.
+    const comeback = pattern === 'returner' && k === plan.targets.length - 1 && k > 0 && !throughWall;
+    if (comeback) {
+      walkTo([house.entry], 'exit');
+      steps.push({ kind: 'out' }, { kind: 'back', at: pos });
+    }
     if (!throughWall) {
-      const { max, chance, playerBias, maxExtra } = BALANCE.detour;
-      if (detours < max && rng.chance(chance)) {
+      const { max, chance: base, sadist, playerBias, maxExtra } = BALANCE.detour;
+      // The sadist plays: he stops at more spots he isn't going to hit.
+      const chance = pattern === 'sadist' ? sadist : base;
+      // Coming back in, he goes straight for it.
+      if (!comeback && detours < max && rng.chance(chance)) {
         // Only a spot on his way (or one that's making noise — he heard it) is worth a look;
         // he never crosses the house just to glance at a spot and walk back.
         const here = distanceMap(house, pos);
@@ -357,7 +433,7 @@ export function runPurge(rng: Rng, night: NightState, killer: Killer) {
   const start = lair !== null ? { ...night.house, entry: night.spots[lair].adj[0] } : night.house;
   const plan = planPurge(night.spots, killer, { clearCount: night.clearCount, house: start, exclude: lair !== null ? [lair] : [] });
   const arson = killer.pattern === 'arson';
-  const script = buildPurgeScript(rng, night, plan, { arson });
+  const script = buildPurgeScript(rng, night, plan, { arson, killer });
   const fire = arson ? fireOf(night, plan, script) : null;
   const outcome = resolveNight(night, plan, fire);
   const seen = witness(rng.fork('witness'), night.spots, killer, plan, script, night.playerSpot);

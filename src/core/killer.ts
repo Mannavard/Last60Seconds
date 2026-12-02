@@ -80,7 +80,8 @@ export function checksFor(killer: Killer, base: number = BALANCE.clearCount, spo
 /**
  * WHICH spots he checks comes from his traits (sense, weapon, fear) and his habit;
  * IN WHAT ORDER comes from how he moves through a house:
- *  - pedant (organised): one careful round by the numbers, one extra check;
+ *  - pedant (organised): one careful round of the house, clockwise from the entry, room by room,
+ *    along the walls of each room — one extra check;
  *  - brawler (blitz attack): everything at the door first, then rushes — one check fewer;
  *  - sadist (plays with the victim): hits through a wall next to his first strike;
  *  - returner: walks his round, leaves — and comes back for one more spot;
@@ -114,7 +115,7 @@ export function planPurge(spots: readonly NightSpot[], killer: Killer, opts: Pur
 }
 
 function order(spots: readonly NightSpot[], killer: Killer, set: number[], wall: number | null, house?: PurgeOptions['house']): number[] {
-  if (killer.pattern === 'pedant') return [...set].sort((a, b) => a - b);
+  if (killer.pattern === 'pedant') return round(spots, set, house);
   const walked = set.filter((i) => i !== wall);
   let out: number[];
   if (killer.pattern === 'returner') {
@@ -128,6 +129,43 @@ function order(spots: readonly NightSpot[], killer: Killer, set: number[], wall:
     out = walk(spots, walked, house);
   }
   if (wall !== null) out.splice(1, 0, wall);
+  return out;
+}
+
+/**
+ * The pedant's round: rooms clockwise around the house starting from the one he comes in by,
+ * and inside each room clockwise along the walls, starting from where he walked in.
+ * Readable from the plan of the house, not from the numbers on it. Without a house: by weight.
+ */
+function round(spots: readonly NightSpot[], todo: number[], house?: PurgeOptions['house']): number[] {
+  if (!house) return todo;
+  const centre = (ids: number[]) => {
+    const pts = ids.map((i) => spots[i]);
+    return { x: pts.reduce((a, s) => a + s.x + s.w / 2, 0) / pts.length, y: pts.reduce((a, s) => a + s.y + s.h / 2, 0) / pts.length };
+  };
+  // Clockwise on screen (y grows downward): the angle grows.
+  const turn = (from: number, to: number) => (((to - from) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+  const angle = (o: Point, p: Point) => Math.atan2(p.y - o.y, p.x - o.x);
+  const mid = { x: house.w / 2, y: house.h / 2 };
+  const rooms = [...new Set(todo.map((i) => spots[i].roomId))];
+  const roomMid = new Map(rooms.map((r) => [r, centre(spots.filter((s) => s.roomId === r).map((s) => s.index))]));
+  // The room he comes in by goes first: the one nearest to the entry.
+  const dist = distanceMap(house, house.entry);
+  const reach = (r: number) => Math.min(...todo.filter((i) => spots[i].roomId === r).flatMap((i) => spots[i].adj.map((p) => (dist[p.y][p.x] < 0 ? Infinity : dist[p.y][p.x]))));
+  const first = [...rooms].sort((a, b) => reach(a) - reach(b) || a - b)[0];
+  const start = angle(mid, roomMid.get(first)!);
+  const ordered = [...rooms].sort((a, b) => turn(start, angle(mid, roomMid.get(a)!)) - turn(start, angle(mid, roomMid.get(b)!)) || a - b);
+  const out: number[] = [];
+  let pos: Point = house.entry;
+  for (const r of ordered) {
+    const c = roomMid.get(r)!;
+    const from = angle(c, pos);
+    const inRoom = todo.filter((i) => spots[i].roomId === r);
+    const at = (i: number) => angle(c, { x: spots[i].x + spots[i].w / 2, y: spots[i].y + spots[i].h / 2 });
+    inRoom.sort((a, b) => turn(from, at(a)) - turn(from, at(b)) || a - b);
+    out.push(...inRoom);
+    pos = spots[inRoom[inRoom.length - 1]].adj[0];
+  }
   return out;
 }
 

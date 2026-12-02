@@ -90,7 +90,7 @@ function drawn(s: NightSpot, first: boolean): Observation {
 /** His habit, if tonight's purge actually showed it. */
 function patternObs(killer: Killer, plan: PurgePlan, spots: readonly NightSpot[]): Observation | null {
   const pattern = killer.pattern;
-  if (pattern === 'pedant') return { kind: 'pattern', pattern, text: 'Шёл по дому строго по номерам, ни разу не сбился.' };
+  if (pattern === 'pedant') return { kind: 'pattern', pattern, text: 'Обошёл дом по кругу, комнату за комнатой, вдоль стен — ни разу не сбился.' };
   if (pattern === 'brawler') {
     return spots[plan.targets[0]]?.nearDoor
       ? { kind: 'pattern', pattern, text: 'Начал с самой двери — с тех, кто ближе к выходу.' }

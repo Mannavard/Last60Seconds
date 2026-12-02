@@ -5,6 +5,8 @@ import type { Observation } from '../core/observe';
 import type { Point } from '../core/types';
 import type { FireResult } from '../core/fire';
 import { BALANCE } from '../data/balance';
+import { BALK_PAUSE, BLOCK_PAUSE, EAR_LISTEN, GAIT, LIGHT_PAUSE, OUT_PAUSE } from '../data/gait';
+import type { BeatKind } from '../core/night';
 import { limitedViewRooms, night, purge } from './night';
 import { awardClues, awardNotes, recordDeath, recordObservations, run } from './run';
 import { difficultyOf, gainShards } from '../core/progress';
@@ -18,7 +20,24 @@ import { nightMemories } from './night';
  * the outcome was decided before the first step.
  */
 export const hunter = signal<Point | null>(null);
-export const hunterMark = signal<'' | '?' | '!'>('');
+/**
+ * What he is doing right now. No marks over his head: a stop at a spot looks the same
+ * whether he strikes or walks on — only the short windup ('raise') gives the blow away.
+ */
+export type Pose = '' | 'stop' | 'raise' | 'look' | 'twitch' | 'match';
+export const hunterPose = signal<Pose>('');
+/** Which way he faces, degrees (0 = right, 90 = down): his torch points there. */
+export const facing = signal(0);
+/** How long the current step takes (ms at ×1), so the sprite glides exactly one tile. */
+export const stepMs = signal(110);
+/** The lame leg: the sprite leans on every dragging step. */
+export const limp = signal(false);
+/** A sideways sway (smell: he goes where his nose leads), in tiles. */
+export const sway = signal<Point>({ x: 0, y: 0 });
+/** Rooms he switched the light on in (afraid of the dark). */
+export const litRooms = signal<number[]>([]);
+/** Petrol dripping from the arsonist's canister. */
+export const petrol = signal<Point[]>([]);
 export const struck = signal<number[]>([]);
 export const sniffing = signal<number | null>(null);
 export const targeting = signal<number | null>(null);
@@ -60,7 +79,13 @@ function say(line: string): void {
 export function resetPurge(): void {
   token++;
   hunter.value = null;
-  hunterMark.value = '';
+  hunterPose.value = '';
+  facing.value = 0;
+  stepMs.value = 110;
+  limp.value = false;
+  sway.value = { x: 0, y: 0 };
+  litRooms.value = [];
+  petrol.value = [];
   struck.value = [];
   sniffing.value = null;
   targeting.value = null;
@@ -88,7 +113,27 @@ export async function playPurge(): Promise<void> {
   if (!n || !p || !r) return;
   resetPurge();
   const my = token;
-  const lame = r.cs.killer.phobia === 'lame';
+  const killer = r.cs.killer;
+  const lame = killer.phobia === 'lame';
+  const gait = GAIT[killer.pattern];
+  const between = (x: readonly [number, number]) => x[0] + Math.random() * (x[1] - x[0]);
+  const roomAt = (pt: Point) => n.house.roomOf[pt.y]?.[pt.x] ?? -1;
+  const centre = (spot: number) => ({ x: n.spots[spot].x + n.spots[spot].w / 2 - 0.5, y: n.spots[spot].y + n.spots[spot].h / 2 - 0.5 });
+  const face = (to: Point) => {
+    const h = hunter.value;
+    if (h && (to.x !== h.x || to.y !== h.y)) facing.value = (Math.atan2(to.y - h.y, to.x - h.x) * 180) / Math.PI;
+  };
+  // Looking around: the torch swings one way, the other, and back.
+  const lookAround = async (ms: number): Promise<boolean> => {
+    const base = facing.value;
+    hunterPose.value = 'look';
+    for (const turn of [-70, 65, -25, 0]) {
+      facing.value = base + turn;
+      if (!(await wait(ms / 4, my))) return false;
+    }
+    hunterPose.value = '';
+    return true;
+  };
   // Experiment: what you can't see from your spot, you only hear.
   const view = limitedViewRooms();
   const seen = (spot: number) => !view || ghost.value || view.has(n.spots[spot].roomId);
@@ -122,6 +167,102 @@ export async function playPurge(): Promise<void> {
 
   let bloody = false;
   let steps = 0;
+  if (killer.phobia === 'nycto') {
+    const first = p.script[0];
+    if (first.kind === 'enter' || first.kind === 'emerge') litRooms.value = [roomAt(first.at)];
+  }
+
+  /** A stop on his way (core decided where; here it's only shown). */
+  const beat = async (what: BeatKind, room?: number): Promise<boolean> => {
+    switch (what) {
+      case 'threshold':
+        return lookAround(between(gait.threshold));
+      case 'light':
+        sfx.click();
+        if (room !== undefined) litRooms.value = [...litRooms.value, room];
+        hunterPose.value = 'stop';
+        if (!(await wait(LIGHT_PAUSE, my))) return false;
+        hunterPose.value = '';
+        return true;
+      case 'balk': {
+        // He stops in the doorway, half turns away — then makes himself go in.
+        const base = facing.value;
+        hunterPose.value = 'stop';
+        sfx.exhale();
+        if (!(await wait(BALK_PAUSE * 0.45, my))) return false;
+        facing.value = base + 180;
+        if (!(await wait(BALK_PAUSE * 0.3, my))) return false;
+        facing.value = base;
+        if (!(await wait(BALK_PAUSE * 0.25, my))) return false;
+        hunterPose.value = '';
+        return true;
+      }
+      case 'listen': {
+        // The listener freezes and turns his head; the sadist only twitches.
+        const ear = killer.sense === 'ear';
+        hunterPose.value = killer.pattern === 'sadist' && !ear ? 'twitch' : 'look';
+        if (ear) facing.value += Math.random() < 0.5 ? -50 : 50;
+        if (!(await wait(between(ear ? EAR_LISTEN : gait.listen), my))) return false;
+        hunterPose.value = '';
+        return true;
+      }
+      case 'glance': {
+        const base = facing.value;
+        facing.value = base + 180;
+        hunterPose.value = 'look';
+        if (!(await wait(750, my))) return false;
+        facing.value = base;
+        hunterPose.value = '';
+        return true;
+      }
+    }
+  };
+
+  /**
+   * He stops at a spot: the same whether he hits it or walks on. Long at yours, always.
+   * Returns false if interrupted.
+   */
+  const stopAt = async (spot: number, strike: boolean): Promise<boolean> => {
+    sniffing.value = spot;
+    hunterPose.value = 'stop';
+    const c = centre(spot);
+    face({ x: Math.round(c.x), y: Math.round(c.y) });
+    const mine = spot === n.playerSpot;
+    holding = mine;
+    const total = between(mine ? gait.mine : gait.stop);
+    // What each of them does while standing there.
+    if (killer.sense === 'smell') sfx.sniff();
+    if (killer.pattern === 'sadist') {
+      sfx.knock();
+      hunterPose.value = 'twitch';
+      if (!(await wait(total * 0.45, my))) return false;
+      hunterPose.value = 'stop';
+      if (Math.random() < 0.6) sfx.knock();
+      if (!(await wait(total * 0.55, my))) return false;
+    } else if (killer.pattern === 'arson') {
+      // He strikes a match, holds it… and shakes it out.
+      sfx.match();
+      hunterPose.value = 'match';
+      if (!(await wait(total * 0.6, my))) return false;
+      hunterPose.value = 'stop';
+      if (!(await wait(total * 0.4, my))) return false;
+    } else if (!(await wait(total, my))) return false;
+    if (strike) {
+      hunterPose.value = 'raise';
+      targeting.value = spot;
+      if (!(await wait(gait.windup, my))) return false;
+    }
+    holding = false;
+    return true;
+  };
+  const tidy = async (): Promise<boolean> => {
+    if (!gait.tidy) return true;
+    hunterPose.value = 'stop';
+    sfx.tidy();
+    if (!(await wait(gait.tidy, my))) return false;
+    hunterPose.value = '';
+    return true;
+  };
   // The fire clock runs one tick per tile he walks, the same as in core (fire.ts).
   const fire = p.fire;
   let clock: number | null = null;
@@ -181,47 +322,75 @@ export async function playPurge(): Promise<void> {
         }
         break;
       }
-      case 'walk':
-        for (const pt of step.path) {
+      case 'walk': {
+        const beats = new Map((step.beats ?? []).map((b) => [b.at, b]));
+        const rushFrom = step.rush ? step.path.length - 4 : Infinity;
+        for (const [i, pt] of step.path.entries()) {
+          const b = beats.get(i);
+          if (b && !(await beat(b.what, b.room))) return;
+          const fast = i >= rushFrom;
+          let ms = fast ? gait.rush : gait.tile * (1 + (Math.random() * 2 - 1) * gait.jitter);
+          steps++;
+          if (lame) {
+            // Step… drag. The dragging step is slow and the body leans.
+            ms = steps % 2 ? ms * 0.85 : ms * 2.1;
+            limp.value = !(steps % 2);
+          }
+          if (killer.sense === 'smell') {
+            const k = Math.sin(steps * 0.9) * 0.22;
+            sway.value = pt.x !== (hunter.value?.x ?? pt.x) ? { x: 0, y: k } : { x: k, y: 0 };
+          }
+          stepMs.value = ms;
+          face(pt);
           hunter.value = pt;
           tickFire();
           if (cut) break script;
           if (bloody && steps % 3 === 0) trail.value = [...trail.value, pt];
-          steps++;
+          if (killer.pattern === 'arson' && steps % 4 === 0) petrol.value = [...petrol.value, pt];
           // Footsteps get louder as he comes closer to you.
           const near = Math.max(0.25, Math.min(1.2, 1.3 - dist() / 12));
-          if (lame) {
-            if (steps % 2) sfx.step(0.8 * near);
-            else sfx.drag();
-            if (!(await wait(steps % 2 ? 100 : 230, my))) return;
-          } else {
-            if (steps % 2) sfx.step(0.8 * near);
-            if (!(await wait(110, my))) return;
-          }
+          if (lame && !(steps % 2)) sfx.drag();
+          else if (fast || steps % 2 || killer.pattern === 'pedant') sfx.step((fast ? 1 : 0.8) * near);
+          if (!(await wait(ms, my))) return;
         }
+        limp.value = false;
+        break;
+      }
+      case 'block':
+        // Between you and the door: he stands in the hall and looks the house over.
+        say('Он встал в прихожей — между тобой и дверью.');
+        if (!(await lookAround(BLOCK_PAUSE))) return;
+        break;
+      case 'out':
+        hunter.value = null;
+        sniffing.value = null;
+        sfx.creak();
+        say('Дверь хлопнула. Тишина.');
+        if (!(await wait(OUT_PAUSE, my))) return;
+        break;
+      case 'back':
+        sfx.creak();
+        hunter.value = step.at;
+        say('Скрип. Он вернулся.');
+        if (!(await wait(800, my))) return;
         break;
       case 'sniff': {
-        sniffing.value = step.spot;
-        hunterMark.value = '?';
-        sfx.sniff();
-        const mine = step.spot === n.playerSpot;
-        holding = mine;
-        if (!(await wait(mine ? 2200 : 900, my))) return;
-        holding = false;
+        if (!(await stopAt(step.spot, false))) return;
         sniffing.value = null;
-        hunterMark.value = '';
+        hunterPose.value = '';
+        const mine = step.spot === n.playerSpot;
         say(mine ? `Он стоял прямо у твоего укрытия… и ушёл.` : seen(step.spot) ? `Он постоял у ${step.spot + 1}… и пошёл дальше.` : 'Шаги стихли где-то в доме… и снова пошли.');
+        if (!(await tidy())) return;
         break;
       }
       case 'strike': {
-        targeting.value = step.spot;
-        hunterMark.value = '!';
-        if (!(await wait(step.throughWall ? 450 : 600, my))) return;
+        if (!(await stopAt(step.spot, true))) return;
         sfx.stab();
         vibrate(step.spot === n.playerSpot ? 400 : 60);
         struck.value = [...struck.value, step.spot];
         targeting.value = null;
-        hunterMark.value = '';
+        sniffing.value = null;
+        hunterPose.value = '';
         bloody = true;
         if (!seen(step.spot)) say('Удар где-то в доме.');
         else if (step.throughWall) say(`Удар сквозь стену — укрытие ${step.spot + 1}!`);
@@ -236,6 +405,7 @@ export async function playPurge(): Promise<void> {
         }
         if (cut) break script;
         if (!(await wait(320, my))) return;
+        if (!(await tidy())) return;
         break;
       }
       case 'leave':

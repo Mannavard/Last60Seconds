@@ -6,7 +6,9 @@ import { safeHint } from '../../state/tutorial';
 import { spriteUrl } from '../../render/sprites';
 import { run } from '../../state/run';
 import { bubble, canSearch, choose, chosen, startSearch, hovered, limitedViewRooms, night, phase, purge, searchTick, searching, timeLeft, uvRoom } from '../../state/night';
-import { blackout, finished, fireTick, ghost, hunter, hunterMark, lairOpen, runner, sniffing, speed, struck, targeting, trail } from '../../state/purgePlayer';
+import {
+  blackout, facing, finished, fireTick, ghost, hunter, hunterPose, lairOpen, limp, litRooms, petrol, runner, sniffing, speed, stepMs, struck, sway, targeting, trail,
+} from '../../state/purgePlayer';
 
 const pct = (v: number, of: number) => `${(v / of) * 100}%`;
 
@@ -18,9 +20,6 @@ export function HouseMap() {
   const fireCanvas = useRef<HTMLCanvasElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const [widthPx, setWidthPx] = useState(0);
-  // Which way he faces: from his last tile to this one (his torch points there).
-  const lastPos = useRef<{ x: number; y: number } | null>(null);
-  const facing = useRef(0);
 
   useEffect(() => {
     const c = canvas.current;
@@ -73,11 +72,14 @@ export function HouseMap() {
   const h = hunter.value;
   const tile = widthPx / house.w;
 
-  if (h) {
-    const prev = lastPos.current;
-    if (prev && (prev.x !== h.x || prev.y !== h.y)) facing.current = (Math.atan2(h.y - prev.y, h.x - prev.x) * 180) / Math.PI;
-    lastPos.current = h;
-  } else lastPos.current = null;
+  const killer = run.value?.cs.killer;
+  // Night vision needs no torch; the sharp-eyed one sweeps a wide bright beam.
+  const torch = killer?.sense !== 'night';
+  const wide = killer?.sense === 'sharp';
+  const sw = sway.value;
+  const heading = facing.value;
+  const leftward = Math.cos((heading * Math.PI) / 180) < -0.1;
+  const glide = `${stepMs.value / 1000 / speed.value}s`;
 
   // The house goes dark when he is inside; only his torch and a small halo around him are lit.
   const dark =
@@ -106,19 +108,30 @@ export function HouseMap() {
     >
       <canvas ref={canvas} class="map__canvas px" aria-hidden="true" />
       <div class="map__trail" aria-hidden="true">
+        {inPurge && petrol.value.map((p, i) => (
+          <span key={`p${i}`} class="petrol" style={{ left: pct(p.x + 0.25 + ((i * 5) % 3) * 0.12, house.w), top: pct(p.y + 0.3 + ((i * 7) % 3) * 0.12, house.h) }} />
+        ))}
         {inPurge && trail.value.map((p, i) => (
           <span key={i} style={{ left: pct(p.x + 0.35 + ((i * 7) % 3) * 0.1, house.w), top: pct(p.y + 0.4 + ((i * 5) % 3) * 0.1, house.h) }} />
         ))}
       </div>
       <div class="map__dark" style={dark} aria-hidden="true" />
+      {inPurge && !done && litRooms.value.map((id) => {
+        const rm = house.rooms[id];
+        return rm ? <span key={id} class="room-lit" style={{ left: pct(rm.x, house.w), top: pct(rm.y, house.h), width: pct(rm.w, house.w), height: pct(rm.h, house.h) }} aria-hidden="true" /> : null;
+      })}
       <canvas ref={fireCanvas} class={`map__fire px${ft !== null ? ' map__fire--on' : ''}`} aria-hidden="true" />
       {blind && house.rooms.filter((rm) => !view!.has(rm.id)).map((rm) => (
         <span key={rm.id} class="fog" style={{ left: pct(rm.x - 0.5, house.w), top: pct(rm.y - 0.5, house.h), width: pct(rm.w + 1, house.w), height: pct(rm.h + 1, house.h) }} aria-hidden="true" />
       ))}
-      {inPurge && h && !done && hunterSeen && (
+      {inPurge && h && !done && hunterSeen && torch && (
         <div
-          class="beam"
-          style={{ left: pct(h.x + 0.5, house.w), top: pct(h.y + 0.5, house.h), width: `${tile * 6}px`, height: `${tile * 4}px`, transform: `translateY(-50%) rotate(${facing.current}deg)` }}
+          class={`beam${wide ? ' beam--wide' : ''}`}
+          style={{
+            left: pct(h.x + 0.5 + sw.x, house.w), top: pct(h.y + 0.5 + sw.y, house.h),
+            width: `${tile * (wide ? 8 : 6)}px`, height: `${tile * (wide ? 6 : 4)}px`,
+            transform: `translateY(-50%) rotate(${heading}deg)`, '--step': glide,
+          }}
           aria-hidden="true"
         />
       )}
@@ -211,12 +224,13 @@ export function HouseMap() {
 
         {inPurge && h && hunterSeen && (
           <div
-            class={`hunter${hunterMark.value === '!' ? ' hunter--strike' : ''}`}
-            style={{ left: pct(h.x - 0.2, house.w), top: pct(h.y - 0.9, house.h), width: pct(1.4, house.w) }}
+            class={`hunter${hunterPose.value ? ` hunter--${hunterPose.value}` : ''}${limp.value ? ' hunter--limp' : ''}`}
+            style={{ left: pct(h.x - 0.2 + sw.x, house.w), top: pct(h.y - 0.9 + sw.y, house.h), width: pct(1.4, house.w), '--step': glide }}
             aria-hidden="true"
           >
-            <span class="hunter__mark">{hunterMark.value}</span>
-            <img class="px" src={spriteUrl('maniac')} alt="" />
+            <span class={`hunter__body${leftward ? ' hunter__body--left' : ''}`}>
+              <img class="px" src={spriteUrl('maniac')} alt="" />
+            </span>
           </div>
         )}
 
