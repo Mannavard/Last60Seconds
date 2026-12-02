@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef } from 'preact/hooks';
 import { ROOM_NAMES } from '../../data/rooms';
 import { PaperIcon } from './PaperIcon';
+import { Pix, VerdictMark } from './Pix';
+import { signsTonight, verdictOf } from '../signs';
 import { HuntLight } from './HuntLight';
 import { renderHouse } from '../../render/mapRenderer';
 import { safeHint } from '../../state/tutorial';
@@ -65,6 +67,7 @@ export function HouseMap() {
   const pickable = phase.value !== 'purge';
   const rumor = bubble.value;
   const h = hunter.value;
+  const signs = signsTonight();
 
   const killer = run.value?.cs.killer;
   const him = run.value ? run.value.cs.suspects[run.value.cs.killerIndex] : undefined;
@@ -135,6 +138,7 @@ export function HouseMap() {
 
         {n.spots.map((s) => {
           const order = hits.indexOf(s.index);
+          const verdict = phase.value === 'door' ? verdictOf(s, signs).kind : null;
           const cls = ['pin'];
           if (pickable) cls.push('pin--pick');
           if (chosen.value === s.index) cls.push('pin--me');
@@ -157,6 +161,7 @@ export function HouseMap() {
           if (isDen) cls.push('pin--lair');
           const burnt = reveal && purge.value?.fire?.burnedSpots.includes(s.index);
           if (burnt) cls.push('pin--burnt');
+          if (verdict) cls.push(`pin--v-${verdict}`);
           return (
             <button
               key={s.index}
@@ -169,10 +174,11 @@ export function HouseMap() {
               onPointerLeave={() => (hovered.value = null)}
             >
               <span class="pin__num">
-                {chosen.value === s.index ? 'ТЫ·' : ''}
+                {chosen.value === s.index && <Pix k="you" size={11} color="#fff" />}
                 {s.index + 1}
                 {order >= 0 ? <em>✕</em> : ''}
               </span>
+              {verdict && <span class="pin__v"><VerdictMark kind={verdict} /></span>}
               {showEvidence && <span class="pin__flag" title="Улика"><PaperIcon size={12} /></span>}
               {showNote && <span class="pin__flag pin__flag--note" title="Записка">✎</span>}
               {n.odd.includes(s.index) && !isDen && <span class="pin__odd" title="Здесь что-то не так">?</span>}
@@ -239,7 +245,7 @@ export function HouseMap() {
           {rumor && (
             <>
               {rumor.text}
-              <small>{rumor.sure ? 'точно' : den ? 'в доме · можно ослышаться' : 'за дверью · можно ослышаться'}</small>
+              <small>{rumor.sure ? 'точно слышал' : den ? 'в доме · не уверен' : 'за дверью · не уверен'}</small>
             </>
           )}
         </div>

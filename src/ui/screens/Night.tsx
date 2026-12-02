@@ -15,6 +15,9 @@ import { Observations } from '../components/Observations';
 import { PaperIcon } from '../components/PaperIcon';
 import { SoundToggle } from '../components/SoundToggle';
 import { SpotStrip } from '../components/SpotStrip';
+import { DeskSounds, DeskTools, RoomList } from '../components/NightDesk';
+import { DIFFICULTIES } from '../../data/difficulty';
+import { progress } from '../../state/progress';
 import { go, reset } from '../router';
 import { useDesktop } from '../useDesktop';
 import { COACH } from '../../data/tutorial';
@@ -116,7 +119,7 @@ export function Night() {
       <div style={{ width: `${ph === 'purge' ? 0 : (timeLeft.value / phaseTotal.value) * 100}%` }} />
     </div>
   );
-  const journal = <Button small disabled={ph === 'purge'} onClick={() => go('dossier', { fromNight: true })}>{desk ? 'ЖУРНАЛ [J]' : 'ЖУРНАЛ'}</Button>;
+  const journal = <Button small disabled={ph === 'purge'} onClick={() => go('dossier', { fromNight: true })}>ЖУРНАЛ</Button>;
   // The very first night of the lesson is only about listening and hiding: no lamp, no searching yet.
   const tools = !lessonOne;
   const searchable = canSearch();
@@ -146,49 +149,47 @@ export function Night() {
   const showSpots = ph !== 'purge' || (finished.value && ghost.value && !blackout.value);
 
   if (desk) {
-    // Desktop: one control column on the left, the map takes everything else.
-    const heard = r.rumors.filter((x) => x.night === r.cs.night);
+    // Desktop: the sounds on the left, the map in the middle, the spots by room on the right, tools along the bottom.
+    const diffName = r.tutorial ? '' : DIFFICULTIES[r.tutorial ? 'easy' : progress.value.difficulty]?.name ?? '';
     return (
-      <div class={`night night--desk${hot ? ' night--hot' : ''}${ph === 'purge' && ghost.value ? ' night--ghost' : ''}`}>
+      <div class={`night night--desk${hot ? ' night--hot' : ''}${ph === 'purge' && finished.value ? ' night--done' : ''}${ph === 'purge' && ghost.value ? ' night--ghost' : ''}`}>
         <Flash />
         {diving.value && <Dive />}
-        <aside class="night-side">
-          <div class="night-side__clock">
-            <header class="night-side__head">
-              <span class="hud__night">НОЧЬ {r.cs.night}/{r.cs.maxNights}</span>
-              <span class="night-side__phase">{ph === 'purge' ? (finished.value ? 'ОН УШЁЛ' : ghost.value ? 'ПРИЗРАК' : 'ОХОТА') : phaseName}</span>
-              <span class="night-side__secs">{ph === 'purge' ? '' : Math.ceil(timeLeft.value)}</span>
-            </header>
-            {timer}
-          </div>
-          {ph !== 'purge' && (
-            <section class="night-side__block">
-              {hintLine}
-              {actions}
-            </section>
-          )}
+        <header class="night-side__clock dsk-top">
+          <span class="hud__night">НОЧЬ {r.cs.night}/{r.cs.maxNights}</span>
+          <span class="night-side__phase">{ph === 'purge' ? (finished.value ? 'УБИЙЦА УШЁЛ' : ghost.value ? 'ПРИЗРАК' : 'ОХОТА') : phaseName}</span>
+          {timer}
+          <span class="night-side__secs">{ph === 'purge' ? '' : Math.ceil(timeLeft.value)}</span>
+          {diffName && <span class="dsk-top__diff">{diffName}</span>}
+        </header>
+        <aside class="dsk-left">
+          {ph !== 'purge' && <DeskSounds inside={inside} />}
           {ph === 'purge' && !finished.value && <PurgeLog />}
-          {ph === 'purge' && finished.value && <NightResult />}
-          {heard.length > 0 && ph === 'door' && (
-            <section class="night-side__block night-side__rumors">
-              <h3>{inside ? 'В ДОМЕ' : 'ЗА ДВЕРЬЮ'}</h3>
-              {heard.map((x, i) => <DoorSign key={i} text={x.text} hint={x.hint} sure={x.sure} />)}
-            </section>
-          )}
-          {showSpots && (
-            <section class="night-side__spots">
-              <h3>УКРЫТИЯ <span class="dim">· клавиши 1–0</span></h3>
-              <SpotStrip />
-            </section>
-          )}
-          <footer class="night-side__foot">
-            {journal}
-            <SoundToggle />
-          </footer>
         </aside>
         <main class="night-mapcol">
           <HouseMap />
         </main>
+        <aside class="dsk-right">
+          {ph === 'purge' && finished.value && <NightResult />}
+          {showSpots && !(ph === 'purge' && finished.value) && (
+            <>
+              <h3>УКРЫТИЯ</h3>
+              <RoomList />
+            </>
+          )}
+        </aside>
+        <footer class="dsk-bar">
+          <div class="night__actions">
+            {tools && ph !== 'purge' && <DeskTools />}
+            {hintLine}
+            <div class="dsk-bar__end">
+              {journal}
+              <SoundToggle />
+              {ph === 'recon' && <Button variant="go" onClick={startHide}>ДАЛЬШЕ ▶</Button>}
+              {ph === 'door' && <Button variant="go" disabled={chosen.value === null} onClick={endHide}>Я ГОТОВ ▶</Button>}
+            </div>
+          </div>
+        </footer>
       </div>
     );
   }
@@ -199,7 +200,7 @@ export function Night() {
       {diving.value && <Dive />}
       <div class={`hud${hot ? ' hud--hot' : ''}`}>
         <span class="hud__night">НОЧЬ {r.cs.night}/{r.cs.maxNights}</span>
-        <span class="hud__phase">{ph === 'purge' ? (finished.value ? 'ОН УШЁЛ' : 'ОХОТА') : phaseName}</span>
+        <span class="hud__phase">{ph === 'purge' ? (finished.value ? 'УБИЙЦА УШЁЛ' : 'ОХОТА') : phaseName}</span>
         {timer}
         <span class="hud__secs">{ph === 'purge' ? '' : Math.ceil(timeLeft.value)}</span>
         <SoundToggle />
@@ -261,7 +262,7 @@ function Dive() {
 function DoorSign({ text, hint, sure }: { text: string; hint: string; sure: boolean }) {
   return (
     <p class="door-sign">
-      «{text}» <span class="dim">{sure ? '· точно' : '· можно ослышаться'}</span>
+      «{text}» <span class="dim">{sure ? '· точно слышал' : '· не уверен'}</span>
       <span class="door-sign__hint">→ {hint}</span>
     </p>
   );
@@ -295,11 +296,11 @@ function NightResult() {
   const clues = nightClues.value;
   // Who he went for and what he skipped the player watched on the map himself: only what was left behind is shown.
   const seen = o.survived ? nightSeen.value.filter((x) => x.kind === 'trace') : nightSeen.value;
-  const title = o.survived ? 'ОН УШЁЛ' : 'СВЯЗЬ ПРЕРВАНА';
+  const title = o.survived ? 'ТЫ ВЫЖИЛ' : 'СВЯЗЬ ПРЕРВАНА';
   const lost = !o.survived && ((o.foundEvidence && o.clues === 0) || (Boolean(night.value?.foundNote) && o.notes === 0));
   const den = night.value?.lair ?? null;
   const denName = den !== null ? night.value!.spots[den].template.name : '';
-  const carried = seen.length ? ' С собой ты унёс только одно:' : ' Ты ничего не успел разглядеть.';
+  const carried = seen.length ? ' Кое-что ты всё же успел заметить.' : ' Ты ничего не успел разглядеть.';
   const detail = o.ambushed
     ? `Ты открыл №${(den ?? 0) + 1} «${denName}» — а там был он.${carried}`
     : o.caughtInOpen
@@ -307,35 +308,47 @@ function NightResult() {
       : o.fire === 'burned'
         ? `Тебя он не нашёл. Но огонь добрался до тебя раньше, чем ты до выхода.${carried}`
         : o.survived
-          ? `${FIRE_LINE[o.fire ?? ''] ?? ''}Осталось только то, что он оставил после себя:`
+          ? `${FIRE_LINE[o.fire ?? ''] ?? ''}Он ушёл. Осталось то, что он оставил после себя.`
           : `Он нашёл тебя ${o.killedAtOrder}-м по счёту.${carried}`;
 
+  const carriedAny = clues.length > 0 || nightMemories.value.length > 0 || lost;
   return (
     <div class={`night-result panel${o.survived ? '' : ' night-result--dead'}`}>
       <h2>{title}</h2>
       <p>{detail}</p>
-      {seen.length > 0 && <Observations items={seen} />}
-      {clues.map((c, i) =>
-        c.kind === 'evidence' ? (
-          <EvidenceCard key={i} evidence={c.evidence} suspects={run.value?.cs.suspects ?? []} />
-        ) : c.kind === 'trait' ? (
-          <div key={i} class="found">
-            <span class="found__tag"><PaperIcon /> НАЙДЕННАЯ УЛИКА</span>
-            <p class="found__title">«{c.trait.clue}»</p>
-            <span class="quote__fact" style="padding: 0 10px">→ {LAYER_NAMES[c.layer]}: <b>{c.trait.name}</b> — {c.trait.desc}</span>
-          </div>
-        ) : (
-          <p key={i} class="dim"><PaperIcon size={12} /> Бумаги по делу уже собраны. Лишнее ушло прессе: +$100.</p>
-        ),
-      )}
-      {lost && <p class="dim"><PaperIcon size={12} /> Найденное осталось в доме — с собой не унести.</p>}
-      {nightMemories.value.map((m) => (
-        <div key={m} class="quote quote--memory">
-          <span class="quote__head">Осколок памяти:</span> {m}
-        </div>
-      ))}
-      {o.survived && <p class="dim">Что это значит — решать тебе. Отметь признаки в журнале.</p>}
-      <Button variant="danger" onClick={() => go('dossier', { fromNight: false })}>В ЖУРНАЛ ▶</Button>
+      <div class="night-result__body">
+        {carriedAny && (
+          <section class="night-result__sec">
+            <h3>С СОБОЙ</h3>
+            {clues.map((c, i) =>
+              c.kind === 'evidence' ? (
+                <EvidenceCard key={i} evidence={c.evidence} suspects={run.value?.cs.suspects ?? []} />
+              ) : c.kind === 'trait' ? (
+                <div key={i} class="found">
+                  <span class="found__tag"><PaperIcon /> НАЙДЕННАЯ УЛИКА</span>
+                  <p class="found__title">«{c.trait.clue}»</p>
+                  <span class="quote__fact" style="padding: 0 10px">→ {LAYER_NAMES[c.layer]}: <b>{c.trait.name}</b> — {c.trait.desc}</span>
+                </div>
+              ) : (
+                <p key={i} class="dim"><PaperIcon size={12} /> Бумаги по делу уже собраны. Лишнее ушло прессе: +$100.</p>
+              ),
+            )}
+            {lost && <p class="dim"><PaperIcon size={12} /> Найденное осталось в доме — с собой не унести.</p>}
+            {nightMemories.value.map((m) => (
+              <div key={m} class="quote quote--memory">
+                <span class="quote__head">Осколок памяти:</span> {m}
+              </div>
+            ))}
+          </section>
+        )}
+        {seen.length > 0 && (
+          <section class="night-result__sec">
+            <h3>ЧТО ТЫ ВИДЕЛ</h3>
+            <Observations items={seen} />
+          </section>
+        )}
+      </div>
+      <Button variant="go" onClick={() => go('dossier', { fromNight: false })}>В ЖУРНАЛ ▶</Button>
     </div>
   );
 }

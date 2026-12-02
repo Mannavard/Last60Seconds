@@ -10,6 +10,7 @@ import type { Orientation } from '../core/types';
 import { BALANCE } from '../data/balance';
 import { TUTORIAL_TIME } from '../data/tutorial';
 import { nightMods, type NightMods } from '../core/mods';
+import type { GadgetId } from '../data/office';
 import { seenFrom, visibleRooms } from '../core/observe';
 import { progress, updateProgress } from './progress';
 import { difficultyOf, gadgetsAtHand, gainShards, spendGadget, talents } from '../core/progress';
@@ -50,6 +51,8 @@ export const searching = signal<{ spot: number; progress: number } | null>(null)
 /** Bumped after each search so the UI re-reads night.searched / foundEvidence. */
 export const searchTick = signal(0);
 export const uvCharges = signal(0);
+/** The gadgets taken into tonight (the lamp, and the passive ones already spent for this night). */
+export const gadgetsTonight = signal<GadgetId[]>([]);
 /** Memories that came back tonight (from dying or an empty search). */
 export const nightMemories = signal<string[]>([]);
 export const purge = signal<PurgeResult | null>(null);
@@ -82,6 +85,7 @@ export function beginNight(): void {
   // Passive gadgets (peephole, camera, baby monitor) work for one night and are spent when it starts;
   // the UV lamp is spent only when switched on.
   const atHand = gadgetsAtHand(progress.value);
+  gadgetsTonight.value = atHand;
   mods = nightMods(progress.value.perks, atHand, talents(progress.value));
   const passive = atHand.filter((g) => g !== 'uv');
   if (passive.length) updateProgress((p) => passive.forEach((g) => spendGadget(p, g)));

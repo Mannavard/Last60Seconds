@@ -13,6 +13,7 @@ import './styles/components.css';
 import './styles/scenes.css';
 import './styles/encyclopedia.css';
 import './styles/night.css';
+import './styles/night-desk.css';
 import './styles/dossier.css';
 import './styles/office.css';
 import './styles/journal-desk.css';
