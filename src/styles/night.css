@@ -167,18 +167,18 @@
 /* No torch, lamps off: in the dark you make out a shape, and his eyes. */
 .hunter--unlit img { filter: brightness(0.38) saturate(0.6); }
 
-/* His eyes: two live dots in the slit of the hood (sprite cells 5 and 7 of 12, row 4 of 16). */
+/* His eyes: two live dots in the slit of the hood. Where the slit is depends on his look (render/killerLook.ts). */
 .eyes { position: absolute; inset: 0; pointer-events: none; transition: transform 0.28s cubic-bezier(0.3, 0, 0.2, 1); }
 .eye {
-  position: absolute; top: calc(100% * 4 / 16); width: calc(100% * 1.25 / 12); height: calc(100% / 16);
+  position: absolute; top: calc(100% * var(--eye-y, 4) / var(--rows, 16)); width: calc(100% * 1.25 / 12); height: calc(100% / var(--rows, 16));
   background: #f3ecd8; box-shadow: 0 0 3px 1px rgba(255, 70, 80, 0.75);
   transform-origin: 50% 60%; transition: transform 0.15s, background 0.15s, box-shadow 0.15s;
-  animation: blink 4.2s infinite;
+  animation: blink 7.5s infinite;
 }
-.eye--l { left: calc(100% * 4.9 / 12); }
-.eye--r { left: calc(100% * 6.85 / 12); animation-delay: 0.02s; }
-/* Narrowed: he is looking hard at one spot. */
-.eyes--squint .eye { transform: scaleY(0.35); animation: none; box-shadow: 0 0 4px 1px rgba(255, 50, 60, 0.9); }
+.eye--l { left: calc(100% * var(--eye-l, 4.9) / 12); }
+.eye--r { left: calc(100% * var(--eye-r, 6.85) / 12); animation-delay: 0.02s; }
+/* Narrowed, now and then: he settles first, then the eyes slowly half-close on one spot. */
+.eyes--squint .eye { transform: scaleY(0.6); animation: none; transition: transform 0.5s ease-in 0.4s; }
 /* The blow: eyes wide and red. */
 .eyes--wide .eye { transform: scale(1.5, 1.6); background: #ff4d5e; box-shadow: 0 0 6px 2px rgba(255, 30, 50, 1); animation: none; }
 /* Twitch: one eye narrows, the other doesn't. */
@@ -328,7 +328,7 @@
 /* The arsonist's fire and the intruder's lair (Part 46) */
 .map__fire { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; image-rendering: pixelated; opacity: 0; transition: opacity 0.3s; }
 .map__fire--on { opacity: 1; filter: drop-shadow(0 0 4px rgba(255, 120, 30, 0.7)); }
-.map--blackout .map__fire, .map--blackout .map__dark, .map--blackout .map__warm { visibility: hidden; }
+.map--blackout .room-label, .map--blackout .map__fire,.map--blackout .map__dark, .map--blackout .map__warm { visibility: hidden; }
 .runner {
   position: absolute; z-index: 4; pointer-events: none;
   transition: left var(--step) linear, top var(--step) linear;

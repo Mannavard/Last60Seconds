@@ -8,6 +8,7 @@ const PALETTE: Record<string, string | null> = {
   w: '#e6e2d6',
   g: '#7d7a72',
   d: '#3a3a3a',
+  D: '#2c2a33',
   r: '#e0262b',
   R: '#6e0d10',
   y: '#e8b23a',
@@ -42,6 +43,9 @@ const SPRITES = {
   boxes: ['............', '.ooooo......', '.onnnoooooo.', '.onnnonnnno.', '.ooooonnnno.', 'ooooooooooo.', 'onnnnnonnno.', 'onnnnnonnno.', 'onnnnnonnno.', 'ooooooooooo.', '............', '............'],
   balcony: ['wwwwwwwwwwww', 'wccccwwccccw', 'wccccwwccccw', 'wccccwwccccw', 'wwwwwwwwwwww', '............', 'dddddddddddd', 'd.d.d.d.d.dd', 'd.d.d.d.d.dd', 'd.d.d.d.d.dd', 'dddddddddddd', '............'],
   maniac: ['....kkkk....', '...kddddk...', '..kddddddk..', '.kkkkkkkkkk.', '...kkwkwk...', '...kkkkkk...', '..kddddddk..', '.kddddddddk.', '.kddkddkddk.', 'kdddkddkdddk', 'kdd.kddk.ddk', 'kk..kddk..kk', '....kddk....', '....kk.kk...', '...kkk.kkk..', '..kkkk.kkkk.'],
+  // Cloaks under test (see render/killerLook.ts): a pointed hood, and the brimmed hood over a floor-length robe.
+  cloakPointed: ['.....kk.....', '....kDDk....', '...kdDDdk...', '..kdkkkkdk..', '..kdkkkkdk..', '..kddkkddk..', '.kddddddddk.', '.kddDddDddk.', 'kddDddddDddk', 'kddDddddDddk', 'kddDddddDddk', 'kddDddddDddk', 'kddDddddDddk', 'kddDddddDddk', 'kddDddddDddk', 'kddDddddDddk', 'kddDddddDddk', 'kddDddddDddk', '.kkkkkkkkkk.'],
+  cloakBrim: ['....kkkk....', '...kddddk...', '..kddddddk..', '.kkkkkkkkkk.', '...kkkkkk...', '...kkkkkk...', '..kddddddk..', '.kddddddddk.', 'kdddDddDdddk', 'kdddDddDdddk', 'kdddDddDdddk', 'kdddDddDdddk', 'kdddDddDdddk', 'kdddDddDdddk', 'kdddDddDdddk', 'kdddDddDdddk', 'kdddDddDdddk', 'kdddDddDdddk', '.kkkkkkkkkk.'],
   // The same figure with the eye slit dark: during the hunt the eyes are drawn live on top (HouseMap).
   maniacBody: ['....kkkk....', '...kddddk...', '..kddddddk..', '.kkkkkkkkkk.', '...kkkkkk...', '...kkkkkk...', '..kddddddk..', '.kddddddddk.', '.kddkddkddk.', 'kdddkddkdddk', 'kdd.kddk.ddk', 'kk..kddk..kk', '....kddk....', '....kk.kk...', '...kkk.kkk..', '..kkkk.kkkk.'],
   face: ['..gggggggg..', '.gwwwwwwwwg.', '.gwwwwwwwwg.', '.gwkwwwwkwg.', '.gwwwwwwwwg.', '.gwwwggwwwg.', '.gwwwwwwwwg.', '.gwwkkkkwwg.', '..gwwwwwwg..', '...gggggg...', '..dddddddd..', '.dddddddddd.'],

@@ -5,6 +5,7 @@ import { HuntLight } from './HuntLight';
 import { renderHouse } from '../../render/mapRenderer';
 import { safeHint } from '../../state/tutorial';
 import { spriteUrl } from '../../render/sprites';
+import { lookFor } from '../../render/killerLook';
 import { run } from '../../state/run';
 import { bubble, canSearch, choose, chosen, startSearch, hovered, limitedViewRooms, night, phase, purge, searchTick, searching, timeLeft, uvRoom } from '../../state/night';
 import {
@@ -19,6 +20,7 @@ export function HouseMap() {
   const { house } = n;
   const canvas = useRef<HTMLCanvasElement>(null);
   const fireCanvas = useRef<HTMLCanvasElement>(null);
+  const squint = useRef({ key: '', on: false });
 
   useEffect(() => {
     const c = canvas.current;
@@ -65,6 +67,9 @@ export function HouseMap() {
   const h = hunter.value;
 
   const killer = run.value?.cs.killer;
+  const look = useMemo(() => lookFor(run.value?.seed ?? ''), [run.value?.seed]);
+  // A cell of his sprite in tiles; taller looks grow upward, feet stay on his tile.
+  const cell = 1.4 / 12;
   const sw = sway.value;
   const heading = facing.value;
   const glide = `${stepMs.value / 1000 / speed.value}s`;
@@ -73,7 +78,10 @@ export function HouseMap() {
   const gazeX = Math.cos(rad) * 1.1;
   const gazeY = Math.sin(rad) > 0 ? Math.sin(rad) * 0.9 : Math.sin(rad) * 0.25;
   const pose = hunterPose.value;
-  const eyeMood = pose === 'stop' ? 'squint' : pose === 'raise' ? 'wide' : pose === 'twitch' ? 'twitch' : pose === 'match' ? 'glint' : pose === 'look' ? 'scan' : '';
+  // At a stop he narrows his eyes only now and then — one stop in four, decided once per stop.
+  if (pose !== 'stop') squint.current.key = '';
+  else if (squint.current.key !== `${h?.x},${h?.y}`) squint.current = { key: `${h?.x},${h?.y}`, on: Math.random() < 0.25 };
+  const eyeMood = pose === 'stop' ? (squint.current.on ? 'squint' : '') : pose === 'raise' ? 'wide' : pose === 'twitch' ? 'twitch' : pose === 'match' ? 'glint' : pose === 'look' ? 'scan' : '';
 
   // Light under the front door in the last seconds before he comes in (not when he's already inside).
   const doorLight = phase.value === 'door' && timeLeft.value <= 3.5 && n.lair === null;
@@ -196,14 +204,14 @@ export function HouseMap() {
         {inPurge && h && hunterSeen && (
           <div
             class={`hunter${hunterPose.value ? ` hunter--${hunterPose.value}` : ''}${limp.value ? ' hunter--limp' : ''}${killer?.sense === 'night' && !done ? ' hunter--unlit' : ''}`}
-            style={{ left: pct(h.x - 0.2 + sw.x, house.w), top: pct(h.y - 0.9 + sw.y, house.h), width: pct(1.4, house.w), '--step': glide }}
+            style={{ left: pct(h.x - 0.2 + sw.x, house.w), top: pct(h.y + 0.967 - look.rows * cell + sw.y, house.h), width: pct(1.4, house.w), '--step': glide }}
             aria-hidden="true"
           >
-            <span class="hunter__body">
-              <img class="px" src={spriteUrl('maniacBody')} alt="" />
+            <span class="hunter__body" style={{ '--rows': look.rows, '--eye-y': look.eyeY, '--eye-l': look.eyeL, '--eye-r': look.eyeR }}>
+              <img class="px" src={spriteUrl(look.sprite)} alt="" />
               <span
                 class={`eyes${eyeMood ? ` eyes--${eyeMood}` : ''}${killer?.sense === 'night' ? ' eyes--shine' : ''} eyes--${killer?.pattern ?? 'pedant'}`}
-                style={{ transform: `translate(${(gazeX * 100) / 12}%, ${(gazeY * 100) / 16}%)` }}
+                style={{ transform: `translate(${(gazeX * 100) / 12}%, ${(gazeY * 100) / look.rows}%)` }}
               >
                 <span class="eye eye--l" />
                 <span class="eye eye--r" />
