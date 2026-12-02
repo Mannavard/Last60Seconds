@@ -16,19 +16,21 @@ export interface DifficultyDef {
   keepEvidence: boolean;
   /** Recon and the door last this many times longer: room to look around while learning the house. */
   timeScale: number;
+  /** More people on the board than the case calls for (8 / 12 / 16 on a plain case). */
+  moreSuspects: number;
 }
 
 export const DIFFICULTIES: Record<Difficulty, DifficultyDef> = {
   easy: {
-    id: 'easy', name: 'ЛЕГКО', allRooms: true, seeAfterDeath: true, keepEvidence: true, timeScale: 2,
+    id: 'easy', name: 'ЛЕГКО', allRooms: true, seeAfterDeath: true, keepEvidence: true, timeScale: 2, moreSuspects: 0,
     desc: 'Времени вдвое больше. Видны все комнаты. Даже погибнув, досматриваешь ночь до конца. Найденная улика остаётся с тобой.',
   },
   normal: {
-    id: 'normal', name: 'СРЕДНЕ', allRooms: true, seeAfterDeath: false, keepEvidence: true, timeScale: 1.5,
+    id: 'normal', name: 'СРЕДНЕ', allRooms: true, seeAfterDeath: false, keepEvidence: true, timeScale: 1.5, moreSuspects: 4,
     desc: 'Времени в полтора раза больше. Видны все комнаты. Погибнешь — экран гаснет. Найденная улика остаётся с тобой.',
   },
   hard: {
-    id: 'hard', name: 'ТЯЖЕЛО', allRooms: false, seeAfterDeath: false, keepEvidence: false, timeScale: 1,
+    id: 'hard', name: 'ТЯЖЕЛО', allRooms: false, seeAfterDeath: false, keepEvidence: false, timeScale: 1, moreSuspects: 8,
     desc: 'Времени в обрез. Видна только комната твоего укрытия (из открытого — и соседние): укрытие — это ещё и обзор. Погибнешь — экран гаснет, а найденная улика остаётся в доме.',
   },
 };

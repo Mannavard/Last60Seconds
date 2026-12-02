@@ -4,7 +4,7 @@ import type { Observation } from './observe';
 import { BALANCE } from '../data/balance';
 import { AGENT } from '../data/memories';
 import type { PactId } from '../data/meta';
-import { FINAL_CASE, TRAINING_CASE } from '../data/cases';
+import { FINAL_CASE, knownHint, TRAINING_CASE } from '../data/cases';
 import { generateCase, type CaseState } from './caseGen';
 import { Rng } from './rng';
 import { ALIBI_LINES, HOUSE_ALIBI, STORIES, WEAPON_FOUND } from '../data/evidence';
@@ -72,6 +72,8 @@ export interface RunContext {
   fugitive?: { killer: Killer; revealed: LayerId[]; marks: Record<string, 'yes' | 'no'> };
   /** He hides inside the houses (Part 46). */
   inside?: boolean;
+  /** Extra people on the board (the difficulty). */
+  moreSuspects?: number;
 }
 
 /** What the bureau lets you do with this many stars. */
@@ -98,6 +100,11 @@ function withCaseTraits(pool: TraitPool, info: CaseInfo): TraitPool {
   const out = { ...pool } as Record<LayerId, readonly string[]>;
   for (const [l, id] of add) if (!out[l].includes(id)) out[l] = [...out[l], id];
   return out as TraitPool;
+}
+
+/** People on a case's board: what the case calls for, plus what the difficulty adds (never more than there are names). */
+export function suspectsFor(info: CaseInfo, more = 0): number {
+  return Math.min(16, (info.suspects ?? BALANCE.suspectCount) + more);
 }
 
 export function createRun(info: CaseInfo, seed: string, basePool: TraitPool = BASE_POOL, pact: PactId[] = [], ctx: RunContext = {}): Run {
@@ -140,9 +147,9 @@ export function createRun(info: CaseInfo, seed: string, basePool: TraitPool = BA
     : { ...(info.fixed ?? {}), ...(info.hint ? { [info.hint.layer]: info.hint.trait } : {}) };
   const cs = generateCase(new Rng(seed).fork('case'), {
     fixed,
-    revealed: info.hint ? [info.hint.layer] : [],
+    revealed: knownHint(info) ? [knownHint(info)!.layer] : [],
     pool,
-    ...(info.suspects ? { suspectCount: info.suspects } : {}),
+    suspectCount: suspectsFor(info, ctx.moreSuspects),
   });
   cs.night = 1;
   if (info.id !== TRAINING_CASE.id) cs.maxNights = auth.nights;

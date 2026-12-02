@@ -2,13 +2,13 @@ import { signal } from '@preact/signals';
 import { cycleMark, revealClues, takeEvidence, toggleStruck, type Clue } from '../core/caseGen';
 import type { Rumor } from '../core/night';
 import type { Observation } from '../core/observe';
-import { markTraitSeen, talents } from '../core/progress';
+import { difficultyOf, markTraitSeen, talents } from '../core/progress';
 import { advanceNight, createRun, nightRng, type Run, type RunContext } from '../core/run';
 import { interrogate, searchHome, type DayCosts, type DayResult } from '../core/day';
 import { dayCosts } from '../core/mods';
 import { settleCase, type Verdict } from '../core/verdict';
 import { buildReport } from '../core/report';
-import { caseById, COPYCAT_BASE, DAILY_MIN, FINAL_CASE, isRevengeCase, isStoryCase, isTestCase, REVENGE_BASE, TRAINING_CASE } from '../data/cases';
+import { knownHint, caseById, COPYCAT_BASE, DAILY_MIN, FINAL_CASE, isRevengeCase, isStoryCase, isTestCase, REVENGE_BASE, TRAINING_CASE } from '../data/cases';
 import { BALANCE } from '../data/balance';
 import { isArchiveCase } from '../data/archive';
 import { Rng } from '../core/rng';
@@ -35,11 +35,13 @@ export function startRun(caseId: number): void {
     const f = p.fugitives.find((x) => x.n === caseId - REVENGE_BASE);
     if (f) ctx.fugitive = { killer: f.killer, revealed: f.revealed, marks: f.marks };
   }
+  if (caseId !== TRAINING_CASE.id && caseId < DAILY_MIN) ctx.moreSuspects = difficultyOf(p).moreSuspects;
   ctx.inside = hidesInside(info, seed, p.solvedCases.length);
   const token = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
   run.value = { ...createRun(info, seed, caseId === TRAINING_CASE.id ? BASE_POOL : pool, pact, ctx), token, tutorial: caseId === TRAINING_CASE.id, coachSeen: [], knew: [...p.seenTraits] };
-  if (info.hint) {
-    const { layer, trait } = info.hint;
+  const known = knownHint(info);
+  if (known) {
+    const { layer, trait } = known;
     updateProgress((p) => markTraitSeen(p, layer, trait));
   }
 }

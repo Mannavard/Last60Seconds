@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'preact/hooks';
 import {
-  allMemories, canChooseDifficulty, dueFugitives, buyGadget, carryTrophy, gadgetPrice, markHeard, markReacted, MAX_STARS, memoriesUnlocked, openSlot, switchSlot, toggleLoadout, togglePact,
+  allMemories, canChooseDifficulty, difficultyOf, dueFugitives, buyGadget, carryTrophy, gadgetPrice, markHeard, markReacted, MAX_STARS, memoriesUnlocked, openSlot, switchSlot, toggleLoadout, togglePact,
 } from '../../core/progress';
 import { CABINET } from '../../data/cabinet';
 import { ARCHIVE_CASES, archiveFlag, archiveOpen } from '../../data/archive';
 import { CASES, FINAL_CASE, TEST_CASES, TRAINING_CASE, caseLabel, copycatCase, dailyCase, dailyId, revengeCase, type CaseInfo } from '../../data/cases';
 import { BALANCE } from '../../data/balance';
 import { DIFFICULTIES, DIFFICULTY_ORDER } from '../../data/difficulty';
-import { authority } from '../../core/run';
+import { authority, suspectsFor } from '../../core/run';
 import { PORTRAITS } from '../../data/hub';
 import { MEMORIES } from '../../data/memories';
 import { GOALS, PACT, PACT_REWARD, TROPHIES, type PactId } from '../../data/meta';
@@ -122,7 +122,7 @@ function ArchiveFolder({ open }: { open: boolean }) {
                 >
                   <CasePhoto info={c} locked={!ready} />
                   <span class="case-card__info">
-                    <span class="case-card__num">{caseLabel(c.id)} · {solved ? 'РАСКРЫТО' : ready ? `ПОДОЗРЕВАЕМЫХ: ${c.suspects ?? BALANCE.suspectCount}` : 'ЗАКРЫТО'}</span>
+                    <span class="case-card__num">{caseLabel(c.id)} · {solved ? 'РАСКРЫТО' : ready ? `ПОДОЗРЕВАЕМЫХ: ${suspectsFor(c, difficultyOf(progress.value).moreSuspects)}` : 'ЗАКРЫТО'}</span>
                     <span class="case-card__title">{ready ? c.title : '???'}</span>
                     <span class="case-card__teaser">{ready ? c.teaser : 'Сначала раскрой предыдущее.'}</span>
                   </span>

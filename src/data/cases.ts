@@ -2,6 +2,15 @@ import type { Killer, LayerId } from './traits';
 import type { PactId } from './meta';
 import { ARCHIVE_BASE, ARCHIVE_CASES, isArchiveCase } from './archive';
 
+/**
+ * What the briefing tells outright: only the weapon (like an autopsy: "killed with an axe") or nothing.
+ * Phobias, senses and habits would show where to hide at once, so a case may still fix them in
+ * secret (the story's theme) but they're never handed over as facts. The one exception is the
+ * arsonist: the case exists to teach that he sets fires, so that stays told.
+ */
+export const knownHint = (info: { hint?: CaseHint }): CaseHint | undefined =>
+  info.hint?.layer === 'tool' || info.hint?.trait === 'arson' ? info.hint : undefined;
+
 /** One authored hint: a trait fixed for this case and shown in the briefing as the first clue. */
 export interface CaseHint<L extends LayerId = LayerId> {
   layer: L;

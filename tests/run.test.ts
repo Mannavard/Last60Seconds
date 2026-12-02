@@ -26,7 +26,7 @@ describe('createRun', () => {
       expect(r.cs.suspects[r.cs.killerIndex].traits).toEqual(r.cs.killer);
       if (info.hint) {
         expect(r.cs.killer[info.hint.layer]).toBe(info.hint.trait);
-        expect(r.cs.revealed).toEqual({ [info.hint.layer]: true });
+        expect(r.cs.revealed).toEqual(info.hint.layer === 'tool' || info.hint.trait === 'arson' ? { [info.hint.layer]: true } : {});
         // The starting clue narrows the board but never solves it.
         expect(consistentSuspects(r.cs).length).toBeGreaterThan(1);
       } else {

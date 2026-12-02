@@ -94,6 +94,8 @@ export async function playPurge(): Promise<void> {
   const seen = (spot: number) => !view || ghost.value || view.has(n.spots[spot].roomId);
   const me = n.playerSpot !== null ? n.spots[n.playerSpot] : null;
   const dark = !difficultyOf(progress.value, r.tutorial).seeAfterDeath;
+  // Dead on normal/hard: the line goes dead — nothing more is seen or heard, the hunt isn't played out.
+  let cut = false;
 
   if (p.outcome.caughtInOpen) {
     ghost.value = true;
@@ -102,7 +104,7 @@ export async function playPurge(): Promise<void> {
     say('Ты не успел спрятаться.');
     if (dark) {
       blackout.value = true;
-      speed.value = 3;
+      cut = true;
     }
   }
 
@@ -133,7 +135,7 @@ export async function playPurge(): Promise<void> {
     say(line);
     if (dark) {
       blackout.value = true;
-      speed.value = 3;
+      cut = true;
     }
   };
   const tickFire = () => {
@@ -150,8 +152,9 @@ export async function playPurge(): Promise<void> {
   const sights = (k: number) => {
     for (const o of p.observations) if (o.moment === k && (o.kind === 'behavior' || o.kind === 'weapon')) say(o.text);
   };
-  for (const [k, step] of p.script.entries()) {
+  script: for (const [k, step] of p.script.entries()) {
     if (my !== token) return;
+    if (cut) break;
     if (k > 0) sights(k - 1);
     switch (step.kind) {
       case 'enter':
@@ -182,6 +185,7 @@ export async function playPurge(): Promise<void> {
         for (const pt of step.path) {
           hunter.value = pt;
           tickFire();
+          if (cut) break script;
           if (bloody && steps % 3 === 0) trail.value = [...trail.value, pt];
           steps++;
           // Footsteps get louder as he comes closer to you.
@@ -227,9 +231,10 @@ export async function playPurge(): Promise<void> {
           say(dark ? 'Связь рвётся. Темнота.' : 'Связь рвётся. Ты — призрак.');
           if (dark) {
             blackout.value = true;
-            speed.value = 3;
+            cut = true;
           }
         }
+        if (cut) break script;
         if (!(await wait(320, my))) return;
         break;
       }
@@ -240,10 +245,13 @@ export async function playPurge(): Promise<void> {
         break;
     }
   }
-  sights(p.script.length - 1);
   beating = false;
-  if (fire?.ignitions.length && !(await playFire(fire, clock ?? fire.leaveTick, tickFire, (t) => (clock = t), die, my))) return;
-  if (!(await wait(700, my))) return;
+  if (!(cut as boolean)) {
+    sights(p.script.length - 1);
+    if (fire?.ignitions.length && !(await playFire(fire, clock ?? fire.leaveTick, tickFire, (t) => (clock = t), die, my))) return;
+  }
+  // A dead line gets a long beat of black before the report.
+  if (!(await wait((cut as boolean) ? 1800 : 700, my))) return;
 
   recordObservations(p.observations);
   if (!p.outcome.survived) {

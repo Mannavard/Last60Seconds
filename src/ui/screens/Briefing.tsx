@@ -1,6 +1,6 @@
 import { BALANCE } from '../../data/balance';
-import { caseById, caseLabel, DAILY_MIN, isRevengeCase, REVENGE_BASE, revengeCase } from '../../data/cases';
-import { authority } from '../../core/run';
+import { knownHint, caseById, caseLabel, DAILY_MIN, isRevengeCase, REVENGE_BASE, revengeCase } from '../../data/cases';
+import { authority, suspectsFor } from '../../core/run';
 import { LAYER_NAMES, TRAITS, type TraitDef } from '../../data/traits';
 import { startRun } from '../../state/run';
 import { clearNight } from '../../state/night';
@@ -9,6 +9,7 @@ import { GADGETS } from '../../data/office';
 import { PACT, TROPHIES } from '../../data/meta';
 import { ARCHIVE_CASES, archiveFlag } from '../../data/archive';
 import { RealStory } from '../components/RealStory';
+import { difficultyOf } from '../../core/progress';
 import { progress } from '../../state/progress';
 import { Button } from '../components/Button';
 import { CasePhoto } from '../components/CasePhoto';
@@ -23,8 +24,9 @@ export function Briefing() {
   const nights = caseId === 0 || caseId >= DAILY_MIN ? BALANCE.maxNights : authority(progress.value.stars).nights;
   // An archive case: the real story behind it, readable once solved.
   const old = ARCHIVE_CASES.find((c) => c.id === info.id);
-  const hintTrait: TraitDef | null = info.hint
-    ? (TRAITS[info.hint.layer] as Record<string, TraitDef>)[info.hint.trait]
+  const known = knownHint(info);
+  const hintTrait: TraitDef | null = known
+    ? (TRAITS[known.layer] as Record<string, TraitDef>)[known.trait]
     : null;
 
   const enter = () => {
@@ -52,11 +54,11 @@ export function Briefing() {
 
           <div class="clue-box">
             <h3>ЧТО ИЗВЕСТНО</h3>
-            {info.hint && hintTrait ? (
+            {known && hintTrait ? (
               <>
-                <p>{info.hint.text}</p>
+                <p>{known.text}</p>
                 <p class="clue-box__fact">
-                  → {LAYER_NAMES[info.hint.layer]}: <b>{hintTrait.name}</b> — {hintTrait.desc}
+                  → {LAYER_NAMES[known.layer]}: <b>{hintTrait.name}</b> — {hintTrait.desc}
                 </p>
                 <p class="dim">Уже отмечено в журнале.</p>
               </>
@@ -87,7 +89,7 @@ export function Briefing() {
           ) : null}
 
           <p class="briefing__facts">
-            <span>Подозреваемых: <b>{info.suspects ?? BALANCE.suspectCount}</b></span>
+            <span>Подозреваемых: <b>{suspectsFor(info, caseId === 0 || caseId >= DAILY_MIN ? 0 : difficultyOf(progress.value).moreSuspects)}</b></span>
             <span>Ночей до отъезда: <b>{nights}</b></span>
             <span>С собой: <b>{[...progress.value.loadout.map((g) => `${GADGETS[g].name} ×${progress.value.stock[g] ?? 0}`), ...TROPHIES.filter((t) => t.id === progress.value.trophy).map((t) => t.name)].join(', ') || 'ничего'}</b></span>
           </p>
