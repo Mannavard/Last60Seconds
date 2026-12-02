@@ -19,13 +19,15 @@ interface Props {
    * blurred, and the content becomes a case folder, an evidence board, an archive or a newspaper desk.
    */
   desk?: 'folder' | 'board' | 'archive' | 'paper';
+  /** Extra class on the frame (a screen's own desktop layout). */
+  className?: string;
   children: ComponentChildren;
 }
 
 /** Standard screen frame: header, scrollable body, sticky-ish footer. */
-export function Screen({ title, canGoBack, onBack, headerRight, footer, center, backLabel, desk, children }: Props) {
+export function Screen({ title, canGoBack, onBack, headerRight, footer, center, backLabel, desk, className, children }: Props) {
   return (
-    <div class={`screen${center ? ' screen--center' : ''}${desk ? ` screen--desk screen--desk-${desk}` : ''}`}>
+    <div class={`screen${center ? ' screen--center' : ''}${desk ? ` screen--desk screen--desk-${desk}` : ''}${className ? ` ${className}` : ''}`}>
       {(title || canGoBack || headerRight) && (
         <header class="screen__head">
           {canGoBack && (

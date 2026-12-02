@@ -15,6 +15,8 @@ import { Modal } from '../components/Modal';
 import { Observations } from '../components/Observations';
 import { Screen } from '../components/Screen';
 import { back, reset, route } from '../router';
+import { useDesktop } from '../useDesktop';
+import { DeskAlert, DeskBoard, DeskNotes, DeskSigns, DeskTabs, SuspectFile, useDeskZoom, type DeskTab } from './journal/DeskJournal';
 
 const traitDef = (layer: LayerId, id: string): TraitDef => (TRAITS[layer] as Record<string, TraitDef>)[id];
 
@@ -35,6 +37,13 @@ export function Dossier() {
   const [confirm, setConfirm] = useState<Suspect | null>(null);
   const [confirmEscape, setConfirmEscape] = useState(false);
   const [tab, setTab] = useState<JTab>('signs');
+  // Desktop: two tabs, and a picked person whose file is open beside the board.
+  const desk = useDesktop();
+  const [deskTab, setDeskTab] = useState<DeskTab>('board');
+  const [sel, setSel] = useState<number | null>(null);
+  /** The cost of the day step under the cursor, ghosted on his alertness. */
+  const [ghost, setGhost] = useState(0);
+  useDeskZoom();
 
   // Opened mid-night: read-only peek, return to the map.
   const fromNight = Boolean(route.value.params?.fromNight);
@@ -72,7 +81,10 @@ export function Dossier() {
   // On phones the journal shows one tab at a time: open the one the tip talks about.
   useEffect(() => {
     if (coach.value === 'j-signs') setTab('signs');
-    else if (coach.value && ['j-board', 'j-arrest', 'j-alibi', 'j-note', 'd-day', 'd-ask', 'd-statements', 'd-search', 'd-empty'].includes(coach.value)) setTab('board');
+    else if (coach.value && ['j-board', 'j-arrest', 'j-alibi', 'j-note', 'd-day', 'd-ask', 'd-statements', 'd-search', 'd-empty'].includes(coach.value)) {
+      setTab('board');
+      setDeskTab('board');
+    }
   }, [coach.value]);
 
   if (!r) {
@@ -96,6 +108,7 @@ export function Dossier() {
     if (m === 'ask') showDay(`ДОПРОС: ${s.name}`, dayAsk(s.index));
     else if (m === 'search') showDay(`ОБЫСК: ${s.name}`, daySearch(s.index));
     else if (m === 'arrest') setConfirm(s);
+    else if (desk) setSel(sel === s.index ? null : s.index);
     else toggleSuspect(s.index);
   };
 
@@ -150,6 +163,113 @@ export function Dossier() {
     if (weaponAt(cs, s.index)) out.push('найдено орудие');
     return out;
   };
+
+  const modals = (
+    <>
+      {dayShown && (
+        <Modal title={dayShown.title} onClose={() => setDayShown(null)}>
+          {dayShown.error && <p>{dayShown.error}</p>}
+          {!dayShown.error && (dayShown.note ? <EvidenceCard evidence={dayShown.note} suspects={cs.suspects} /> : <p>Ничего нового.</p>)}
+          {dayShown.fled ? (
+            <>
+              <p class="quote quote--memory">До него дошло. Утром его квартира пуста, на вокзале его видели с чемоданом. Он уехал из города.</p>
+              <div class="modal__actions">
+                <Button variant="danger" onClick={() => finish(null)}>ДЕЛО ПРОВАЛЕНО</Button>
+              </div>
+            </>
+          ) : (
+            <>
+              <p class="dim">Настороженность: {Math.min(r.alert, BALANCE.alert.flee)}%. Он {alertWord(r.alert)}.</p>
+              <div class="modal__actions">
+                <Button onClick={() => setDayShown(null)}>ЯСНО</Button>
+              </div>
+            </>
+          )}
+        </Modal>
+      )}
+
+      {confirm && (
+        <Modal title={`АРЕСТ: ${confirm.name}`} onClose={() => setConfirm(null)}>
+          <p>{confirm.job}. {against(confirm).join(' · ') || 'Против этого человека нет ничего, кроме подозрений.'}</p>
+          <p class="dim">
+            {cs.struck.includes(confirm.index) ? 'Ты сам вычеркнул этого человека. ' : ''}
+            Неверный арест — утренняя газета, штраф и минус звезда репутации.
+          </p>
+          <div class="modal__actions">
+            <Button variant="danger" onClick={() => finish(confirm.index)}>АРЕСТОВАТЬ</Button>
+            <Button variant="ghost" onClick={() => setConfirm(null)}>ОТМЕНА</Button>
+          </div>
+        </Modal>
+      )}
+
+      {confirmEscape && (
+        <Modal title="ОТПУСТИТЬ?" onClose={() => setConfirmEscape(false)}>
+          <p>Это была последняя ночь. Утром он уедет в другой город — и там всё начнётся заново.</p>
+          <p class="dim">Минус звезда репутации и штраф.</p>
+          <div class="modal__actions">
+            <Button onClick={() => finish(null)}>ДОЖДАТЬСЯ УТРА</Button>
+            <Button variant="danger" onClick={() => { setConfirmEscape(false); setArresting(true); }}>ВСЁ-ТАКИ АРЕСТОВАТЬ</Button>
+          </div>
+        </Modal>
+      )}
+    </>
+  );
+
+  if (desk) {
+    const picked = sel === null ? null : cs.suspects[sel];
+    const nextBtn = isLastNight(r) ? (
+      <Button onClick={() => setConfirmEscape(true)}>ДОЖДАТЬСЯ УТРА</Button>
+    ) : (
+      <Button onClick={() => { nextNight(); reset('night'); }}>ПОГРУЗИТЬСЯ · НОЧЬ {cs.night + 1} ▶</Button>
+    );
+    // A picked person: the step goes to him at once. Nobody picked: the old way — the step, then his card.
+    const ask = () => (picked ? showDay(`ДОПРОС: ${picked.name}`, dayAsk(picked.index)) : act('ask'));
+    const search = () => (picked ? showDay(`ОБЫСК: ${picked.name}`, daySearch(picked.index)) : act('search'));
+    const arrest = () => (picked ? setConfirm(picked) : (setArresting(true), setDeskTab('board')));
+    const hover = (cost: number) => ({ onMouseEnter: () => setGhost(cost), onMouseLeave: () => setGhost(0), onFocus: () => setGhost(cost), onBlur: () => setGhost(0) });
+    const deskFooter = fromNight || gone || mode ? footer : (
+      <>
+        {deskTab === 'board' && (
+          <div class={`jd-acts${picked ? ' jd-acts--on' : ''}`}>
+            {picked && <span class="jd-acts__who"><img class="px" src={spriteUrl('face', picked.tint)} alt="" />{picked.name}</span>}
+            {dayOpen && (
+              <div class="day__actions">
+                <button type="button" class="btn" disabled={!canAct(r)} onClick={ask} {...hover(costs.ask)}>ДОПРОС <small>+{costs.ask}%</small></button>
+                <button type="button" class="btn" disabled={!canAct(r)} onClick={search} {...hover(costs.search)}>ОБЫСК <small>+{costs.search}%</small></button>
+              </div>
+            )}
+            <Button variant="danger" onClick={arrest}>АРЕСТОВАТЬ</Button>
+          </div>
+        )}
+        <span class="jd-spacer" />
+        {nextBtn}
+      </>
+    );
+    return (
+      <Screen
+        desk="board"
+        className={`screen--jdesk${deskTab === 'notes' ? ' screen--jdesk-notes' : ''}`}
+        title="ЖУРНАЛ"
+        footer={deskFooter}
+        headerRight={
+          <>
+            <DeskTabs r={r} tab={deskTab} onTab={setDeskTab} fits={fits} />
+            {(dayOpen || !lesson) && <DeskAlert r={r} word={alertWord(r.alert)} ghost={ghost} />}
+            <span class="dossier__nights">Ночь {cs.night}/{cs.maxNights}</span>
+          </>
+        }
+      >
+        <DeskSigns r={r} />
+        {deskTab === 'notes' ? <DeskNotes r={r} /> : (
+          <div class={`jd-row${picked ? ' jd-row--file' : ''}`}>
+            <DeskBoard r={r} sel={sel} picking={Boolean(mode)} onCard={onSuspect} onStrike={(s) => toggleSuspect(s.index)} />
+            {picked && <SuspectFile r={r} s={picked} onClose={() => setSel(null)} onStrike={() => toggleSuspect(picked.index)} />}
+          </div>
+        )}
+        {modals}
+      </Screen>
+    );
+  }
 
   return (
     <Screen desk="board" title="ЖУРНАЛ" footer={footer} headerRight={<span class="dossier__nights">Ночь {cs.night}/{cs.maxNights}{lesson && !dayOpen ? '' : ` · он ${alertWord(r.alert)}`}</span>}>
@@ -312,52 +432,7 @@ export function Dossier() {
         </section>
       </div>
 
-      {dayShown && (
-        <Modal title={dayShown.title} onClose={() => setDayShown(null)}>
-          {dayShown.error && <p>{dayShown.error}</p>}
-          {!dayShown.error && (dayShown.note ? <EvidenceCard evidence={dayShown.note} suspects={cs.suspects} /> : <p>Ничего нового.</p>)}
-          {dayShown.fled ? (
-            <>
-              <p class="quote quote--memory">До него дошло. Утром его квартира пуста, на вокзале его видели с чемоданом. Он уехал из города.</p>
-              <div class="modal__actions">
-                <Button variant="danger" onClick={() => finish(null)}>ДЕЛО ПРОВАЛЕНО</Button>
-              </div>
-            </>
-          ) : (
-            <>
-              <p class="dim">Настороженность: {Math.min(r.alert, BALANCE.alert.flee)}%. Он {alertWord(r.alert)}.</p>
-              <div class="modal__actions">
-                <Button onClick={() => setDayShown(null)}>ЯСНО</Button>
-              </div>
-            </>
-          )}
-        </Modal>
-      )}
-
-      {confirm && (
-        <Modal title={`АРЕСТ: ${confirm.name}`} onClose={() => setConfirm(null)}>
-          <p>{confirm.job}. {against(confirm).join(' · ') || 'Против этого человека нет ничего, кроме подозрений.'}</p>
-          <p class="dim">
-            {cs.struck.includes(confirm.index) ? 'Ты сам вычеркнул этого человека. ' : ''}
-            Неверный арест — утренняя газета, штраф и минус звезда репутации.
-          </p>
-          <div class="modal__actions">
-            <Button variant="danger" onClick={() => finish(confirm.index)}>АРЕСТОВАТЬ</Button>
-            <Button variant="ghost" onClick={() => setConfirm(null)}>ОТМЕНА</Button>
-          </div>
-        </Modal>
-      )}
-
-      {confirmEscape && (
-        <Modal title="ОТПУСТИТЬ?" onClose={() => setConfirmEscape(false)}>
-          <p>Это была последняя ночь. Утром он уедет в другой город — и там всё начнётся заново.</p>
-          <p class="dim">Минус звезда репутации и штраф.</p>
-          <div class="modal__actions">
-            <Button onClick={() => finish(null)}>ДОЖДАТЬСЯ УТРА</Button>
-            <Button variant="danger" onClick={() => { setConfirmEscape(false); setArresting(true); }}>ВСЁ-ТАКИ АРЕСТОВАТЬ</Button>
-          </div>
-        </Modal>
-      )}
+      {modals}
     </Screen>
   );
 }
