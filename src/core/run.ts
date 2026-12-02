@@ -5,7 +5,8 @@ import { BALANCE } from '../data/balance';
 import { AGENT } from '../data/memories';
 import type { PactId } from '../data/meta';
 import { FINAL_CASE, knownHint, TRAINING_CASE } from '../data/cases';
-import { generateCase, type CaseState } from './caseGen';
+import { generateCase, type CaseState, type Suspect } from './caseGen';
+import { SUSPECTS } from '../data/suspects';
 import { Rng } from './rng';
 import { ALIBI_LINES, FEAR_NOTES, HOUSE_ALIBI, STORIES, WEAPON_FOUND } from '../data/evidence';
 
@@ -169,6 +170,9 @@ export function createRun(info: CaseInfo, seed: string, basePool: TraitPool = BA
  *  - the day: the interrogation shows each one's fear. One walks straight — not him; one proves
  *    where he was; one limps and has no alibi at all (and is innocent); the killer limps and tells
  *    a smooth story nobody can check — and a search of his place finds the axe.
+ *  - the eye: he comes robed, so the hunt shows only his height. All four who share his file are his
+ *    height too — the sighting never breaks the funnel; of the rest exactly one isn't, and goes out
+ *    the moment the player has seen him.
  */
 function setUpLesson(cs: CaseState, rng: Rng, pool: TraitPool): void {
   const innocents = rng.shuffle(cs.suspects.filter((s) => s.index !== cs.killerIndex));
@@ -186,6 +190,23 @@ function setUpLesson(cs: CaseState, rng: Rng, pool: TraitPool): void {
   cs.alibis = Object.fromEntries([proven, ...rest].map((s, i) => [s.index, lines[i % lines.length]]));
   cs.stories = { [cs.killerIndex]: { claim: STORIES[0].claim } };
   cs.weapon = WEAPON_FOUND[cs.killer.tool];
+  castLesson(cs, rng.fork('looks'), [paper, proven, silent, walker], rest);
+}
+
+/** Who plays whom in the lesson, by height (see setUpLesson): people off the board stand in where needed. */
+function castLesson(cs: CaseState, rng: Rng, alike: Suspect[], rest: Suspect[]): void {
+  cs.plain = false;
+  const him = cs.suspects[cs.killerIndex];
+  const spare = rng.shuffle(SUSPECTS.filter((p) => !cs.suspects.some((s) => s.name === p.name)));
+  const recast = (s: Suspect, same: boolean) => {
+    const i = spare.findIndex((p) => (p.height === him.height) === same);
+    if (i < 0) return;
+    const [p] = spare.splice(i, 1);
+    Object.assign(s, { name: p.name, job: p.job, she: p.she, height: p.height });
+  };
+  const [odd, ...others] = rest;
+  for (const s of [...alike, ...others]) if (s.height !== him.height) recast(s, true);
+  if (odd && odd.height === him.height) recast(odd, false);
 }
 
 /**

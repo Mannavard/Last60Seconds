@@ -292,8 +292,8 @@ function ambushNow(): void {
   purge.value = runPurge(nightRng(r).fork('purge'), n, r.cs.killer, looksFor(r));
 }
 
-/** What the player can make out of him: nothing in the lesson, which teaches the file first. */
-const looksFor = (r: NonNullable<typeof run.value>) => (r.tutorial ? undefined : killerLooks(r.cs) ?? undefined);
+/** What the player can make out of him (in the lesson too: it's robed, and the board is cast around his height). */
+const looksFor = (r: NonNullable<typeof run.value>) => killerLooks(r.cs) ?? undefined;
 
 /** Recon → the door: he's coming up the stairs (also the "next" button). */
 export function startHide(): void {
