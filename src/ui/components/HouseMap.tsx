@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from 'preact/hooks';
 import { ROOM_NAMES } from '../../data/rooms';
 import { PaperIcon } from './PaperIcon';
+import { TagChip } from './TagChip';
 import { Pix, VerdictMark } from './Pix';
 import { signsTonight, verdictOf } from '../signs';
 import { HuntLight } from './HuntLight';
@@ -205,6 +206,42 @@ export function HouseMap() {
             >
               {searching.value ? 'ИЩУ…' : `ОБЫСКАТЬ №${s.index + 1}`}
             </button>
+          );
+        })()}
+
+        {/* Desktop: the chosen spot's card right at the furniture — name, tags as tonight's sounds paint them, what you can do there. */}
+        {pickable && chosen.value !== null && n.spots[chosen.value] && (() => {
+          const s = n.spots[chosen.value!];
+          const v = phase.value === 'door' ? verdictOf(s, signs) : { bad: [], good: [], kind: null };
+          const cx = s.x + s.w / 2;
+          const below = s.y + s.h + 4.5 < house.h;
+          const lesson = Boolean(run.value?.tutorial && run.value.cs.night === 1);
+          const empty = n.searched.includes(s.index) && s.index !== n.evidenceIndex && s.index !== n.noteIndex;
+          const x = cx < 6 ? '0' : cx > house.w - 6 ? '-100%' : '-50%';
+          return (
+            <div
+              class={`spot-card${below ? '' : ' spot-card--up'}`}
+              style={{ left: pct(cx < 6 ? s.x : cx > house.w - 6 ? s.x + s.w : cx, house.w), top: pct(below ? s.y + s.h + 0.45 : s.y - 0.45, house.h), '--x': x }}
+            >
+              <div class="spot-card__head">
+                <span class="spot-card__num"><Pix k="you" size={11} color="#fff" />{s.index + 1}</span>
+                <b>{s.template.name}</b>
+                {v.kind && <VerdictMark kind={v.kind} />}
+              </div>
+              <div class="spot-card__tags">
+                {[...s.tags].map((t) => <TagChip key={t} tag={t} highlight={s.addedTags.has(t)} pull={v.bad.includes(t) ? 'bad' : v.good.includes(t) ? 'good' : null} />)}
+              </div>
+              {phase.value === 'door' || lesson ? (
+                <span class="spot-card__here">ТЫ ЗДЕСЬ</span>
+              ) : empty ? (
+                <span class="spot-card__here spot-card__here--off">ПУСТО</span>
+              ) : (
+                <button type="button" class={`btn btn--small btn--act spot-card__act${searching.value ? ' spot-card__act--on' : ''}`} disabled={!canSearch()} onClick={startSearch}>
+                  {searching.value ? 'ИЩУ…' : 'ОБЫСКАТЬ'}
+                  {searching.value?.spot === s.index && <span class="spot-card__bar" style={{ width: `${Math.round(searching.value.progress * 100)}%` }} />}
+                </button>
+              )}
+            </div>
           );
         })()}
 

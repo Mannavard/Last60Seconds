@@ -118,3 +118,24 @@
 .night-result__sec h3 { margin: 0; font-family: var(--font-head); font-size: 9px; color: var(--dim); letter-spacing: 1px; }
 .dsk-right .night-result .obs { font-size: 14px; }
 .dsk-right .night-result > .btn--go { flex: none; }
+
+/* The chosen spot's card on the map (desktop; phones keep the search button under the spot) */
+.spot-card { display: none; }
+.night--desk .pin-act { display: none; }
+.night--desk .spot-card {
+  position: absolute; z-index: 7; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; width: max-content; min-width: 170px; max-width: 280px;
+  padding: 7px 9px 8px; transform: translate(var(--x, -50%), 0); background: rgba(7, 6, 26, 0.95);
+  border: 2px solid var(--me); box-shadow: 0 0 0 2px #000, 0 6px 16px rgba(0, 0, 0, 0.6); pointer-events: none; animation: rumor-in 0.15s ease-out;
+}
+.night--desk .spot-card--up { transform: translate(var(--x, -50%), -100%); }
+.spot-card__head { display: flex; align-items: center; gap: 7px; width: 100%; white-space: nowrap; }
+.spot-card__head b { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+.spot-card__head .vmark { margin-left: auto; }
+.spot-card__num { display: inline-flex; align-items: center; gap: 3px; padding: 2px 4px; font-family: var(--font-head); font-size: 9px; line-height: 1.2; color: #fff; background: var(--me); border: 1px solid #fff; }
+.spot-card__tags { display: flex; flex-wrap: wrap; gap: 4px; }
+.spot-card__tags .chip { font-size: 11px; line-height: 15px; }
+.spot-card__here { padding: 5px 9px; font-family: var(--font-head); font-size: 8px; color: var(--me); border: 2px solid var(--me); background: #000; }
+.spot-card__here--off { color: #6a6488; border-color: #3a3468; }
+.spot-card__act { position: relative; pointer-events: auto; min-height: 0; padding: 6px 10px; font-size: 8px; overflow: hidden; }
+.spot-card__act:disabled { animation: none; }
+.spot-card__bar { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--warn); }
