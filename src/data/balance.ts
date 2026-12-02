@@ -23,8 +23,12 @@ export const BALANCE = {
   rumorTimes: [0.4, 3, 5.5] as const,
   uvChargesPerNight: 1,
   suspectCount: 8,
-  /** Papers in the houses (Part 35): alibis for his look-alikes, hints at him and false leads. One per night. */
-  evidence: { alibis: 3, trueHints: 1, falseHints: 1 },
+  /**
+   * Papers in the houses (Part 35), one per night: alibis (his double first), a hint at him and a
+   * false lead. Plus a second find per house (Part 47): `fearNotes` notes that give away someone's fear.
+   * `doubleChance`: someone on the board has his very senses, habits and fear.
+   */
+  evidence: { alibis: 2, trueHints: 1, falseHints: 1, fearNotes: 5, doubleChance: 0.5 },
   /**
    * The day (Part 39): what an interrogation turns up. An innocent proves where he was
    * (a record with a time on it) with `provenChance`, tells a story nobody can check with

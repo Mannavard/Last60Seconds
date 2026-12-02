@@ -6,7 +6,7 @@ import type { Point } from '../core/types';
 import type { FireResult } from '../core/fire';
 import { BALANCE } from '../data/balance';
 import { limitedViewRooms, night, purge } from './night';
-import { awardClues, recordDeath, recordObservations, run } from './run';
+import { awardClues, awardNotes, recordDeath, recordObservations, run } from './run';
 import { difficultyOf, gainShards } from '../core/progress';
 import { SHARDS } from '../data/memories';
 import { progress, updateProgress } from './progress';
@@ -262,7 +262,7 @@ export async function playPurge(): Promise<void> {
     });
   }
   nightSeen.value = p.observations;
-  const clues = awardClues(p.outcome.clues);
+  const clues = [...awardClues(p.outcome.clues), ...awardNotes(p.outcome.notes)];
   nightClues.value = clues;
   if (p.outcome.survived) sfx.good();
   else sfx.sting();

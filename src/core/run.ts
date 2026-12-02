@@ -1,5 +1,5 @@
 import type { CaseInfo } from '../data/cases';
-import { BASE_POOL, FULL_POOL, type Killer, type LayerId, type TraitPool } from '../data/traits';
+import { BASE_POOL, FULL_POOL, profileOf, type Killer, type LayerId, type TraitPool } from '../data/traits';
 import type { Observation } from './observe';
 import { BALANCE } from '../data/balance';
 import { AGENT } from '../data/memories';
@@ -123,6 +123,7 @@ export function createRun(info: CaseInfo, seed: string, basePool: TraitPool = BA
     const me = cs2.suspects[cs2.killerIndex];
     me.name = 'Ты';
     me.job = 'агент Отдела 60';
+    me.she = false;
     cs2.night = 1;
     cs2.maxNights = auth.nights;
     return base(cs2);
@@ -158,24 +159,28 @@ export function createRun(info: CaseInfo, seed: string, basePool: TraitPool = BA
 }
 
 /**
- * The lesson's board (Part 41): it ends on three men nobody can tell apart.
- *  - the briefing's axe leaves five people who hold one;
- *  - at the door you hear him limp — one of the five walks fine and goes out;
- *  - the night-2 paper from the house is the alibi of one of the four doubles left;
- *  - the day: of the last three, one proves where he was at the interrogation, one has no alibi
- *    at all (and is innocent), the killer tells a smooth story nobody can check — and a search of
- *    his place finds the axe.
+ * The lesson's board (Part 41): it teaches the funnel — the file, the face, the search.
+ *  - the file: at the door you hear him listen — of eight, five hunt by ear like him
+ *    (and start at the door like him: the file can't tell them apart);
+ *  - the night-2 paper from the house is the alibi of one of the five;
+ *  - the day: the interrogation shows each one's fear. One walks straight — not him; one proves
+ *    where he was; one limps and has no alibi at all (and is innocent); the killer limps and tells
+ *    a smooth story nobody can check — and a search of his place finds the axe.
  */
 function setUpLesson(cs: CaseState, rng: Rng, pool: TraitPool): void {
   const innocents = rng.shuffle(cs.suspects.filter((s) => s.index !== cs.killerIndex));
   const [paper, proven, silent, walker, ...rest] = innocents;
-  for (const s of [paper, proven, silent]) s.traits = { ...cs.killer };
-  walker.traits = { ...cs.killer, phobia: rng.pick(pool.phobia.filter((p) => p !== cs.killer.phobia)) };
-  const otherTools = pool.tool.filter((t) => t !== cs.killer.tool);
-  for (const s of rest) if (s.traits.tool === cs.killer.tool) s.traits = { ...s.traits, tool: rng.pick(otherTools) };
+  const own = profileOf(cs.killer);
+  for (const s of [paper, proven, silent]) s.traits = { ...own };
+  walker.traits = { ...own, phobia: rng.pick(pool.phobia.filter((p) => p !== cs.killer.phobia)) };
+  const otherSense = pool.sense.filter((t) => t !== cs.killer.sense);
+  for (const s of rest) if (s.traits.sense === cs.killer.sense) s.traits = { ...s.traits, sense: rng.pick(otherSense) };
   cs.deck = [{ id: 0, ...HOUSE_ALIBI, kind: 'alibi', about: paper.index }];
+  // No notes about fears in the lesson: the day shows them face to face.
+  cs.fearNotes = [];
   const lines = rng.shuffle(ALIBI_LINES);
-  cs.alibis = Object.fromEntries(innocents.filter((s) => s !== silent).map((s, i) => [s.index, lines[i % lines.length]]));
+  // Only the proven one has a record; the walker and the silent one have nothing to show.
+  cs.alibis = Object.fromEntries([proven, ...rest].map((s, i) => [s.index, lines[i % lines.length]]));
   cs.stories = { [cs.killerIndex]: { claim: STORIES[0].claim } };
   cs.weapon = WEAPON_FOUND[cs.killer.tool];
 }

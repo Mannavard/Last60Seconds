@@ -5,13 +5,14 @@ const STAMP: Partial<Record<Evidence['kind'], { text: string; cls: string }>> = 
   alibi: { text: 'АЛИБИ', cls: '' },
   hint: { text: 'НАМЁК', cls: ' evidence__stamp--hint' },
   proof: { text: 'УЛИКА', cls: ' evidence__stamp--proof' },
+  fact: { text: 'ПРИМЕТА', cls: ' evidence__stamp--hint' },
 };
 
 /** A paper about one person: an alibi clears him, a hint points at him, the weapon proves it. */
 export function EvidenceCard({ evidence, suspects }: { evidence: Evidence; suspects: readonly Suspect[] }) {
   const stamp = STAMP[evidence.kind];
   // Day notes (ids from 1000) are not papers from the house: what he said, what the search turned up.
-  const tag = evidence.id < 1000 ? 'НАЙДЕННАЯ УЛИКА' : evidence.title.startsWith('Допрос') ? 'ПОКАЗАНИЯ' : 'ИТОГ ОБЫСКА';
+  const tag = evidence.kind === 'fact' ? 'ЧУЖАЯ ЗАПИСКА' : evidence.id < 1000 ? 'НАЙДЕННАЯ УЛИКА' : evidence.title.startsWith('Допрос') ? 'ПОКАЗАНИЯ' : 'ИТОГ ОБЫСКА';
   return (
     <div class="found">
       <span class="found__tag"><PaperIcon /> {tag}</span>

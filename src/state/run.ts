@@ -1,5 +1,5 @@
 import { signal } from '@preact/signals';
-import { cycleMark, revealClues, takeEvidence, toggleStruck, type Clue } from '../core/caseGen';
+import { cycleMark, revealClues, takeEvidence, takeNote, toggleStruck, type Clue } from '../core/caseGen';
 import type { Rumor } from '../core/night';
 import type { Observation } from '../core/observe';
 import { difficultyOf, markTraitSeen, talents } from '../core/progress';
@@ -110,6 +110,20 @@ export function awardClues(count: number): Clue[] {
     p.budget += clues.filter((c) => c.kind === 'surplus').length * 100;
   });
   return clues;
+}
+
+/** Found notes about fears (the second find in a house): each makes someone's fear known. */
+export function awardNotes(count: number): Clue[] {
+  const cur = run.value;
+  if (!cur || count <= 0) return [];
+  const cs = structuredClone(cur.cs);
+  const out: Clue[] = [];
+  for (let i = 0; i < count; i++) {
+    const note = takeNote(cs);
+    if (note) out.push({ kind: 'evidence', evidence: note });
+  }
+  run.value = { ...cur, cs };
+  return out;
 }
 
 /** The UV lamp was used in this case (the "without UV" goal). */

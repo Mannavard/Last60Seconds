@@ -1,6 +1,7 @@
 import { signal } from '@preact/signals';
 import { sfx, rumorSound } from '../audio/sfx';
-import { createNight, hide, noticeOdd, runPurge, search, tracesRoom, type NightOutcome, type NightState, type PurgeStep, type Rumor } from '../core/night';
+import { allFound, createNight, findAt, hide, noticeOdd, runPurge, search, tracesRoom, type NightOutcome, type NightState, type PurgeStep, type Rumor } from '../core/night';
+import { noteLeft } from '../core/caseGen';
 import { fearedSafeSpot, type PurgePlan } from '../core/killer';
 import type { Observation } from '../core/observe';
 import type { FireResult } from '../core/fire';
@@ -92,6 +93,7 @@ export function beginNight(): void {
     // The lesson's first night: you hear his limp and his listening — what the tips talk about.
     signLayers: r.tutorial && r.cs.night === 1 ? ['phobia', 'sense'] : undefined,
     keepEvidence: difficultyOf(progress.value, r.tutorial).keepEvidence,
+    note: noteLeft(r.cs),
     sureRumors: mods.sureRumors,
     sureLayers: mods.sureLayers,
     deadSeen: mods.deadSeen,
@@ -203,7 +205,8 @@ function advanceSearch(dt: number): void {
     return;
   }
   searching.value = null;
-  const found = search(n, cur.spot);
+  const what = findAt(n, cur.spot);
+  const found = search(n, cur.spot) || what === 'note';
   // A lair night: you opened his hiding place — he was in there.
   if (n.ambushed) {
     searchTick.value++;
@@ -230,7 +233,10 @@ function advanceSearch(dt: number): void {
     return;
   }
   searchTick.value++;
-  if (found) {
+  if (what === 'note') {
+    sfx.good();
+    say(`№${cur.spot + 1} — чужая записка. Не про убийство, но про кого-то из них.`);
+  } else if (found) {
     sfx.good();
     say(`Улика! В №${cur.spot + 1} что-то есть — бумага твоя.`);
   } else {
@@ -243,7 +249,7 @@ function advanceSearch(dt: number): void {
 export function startSearch(): void {
   const n = night.value;
   const at = chosen.value;
-  if (!n || at === null || phase.value === 'purge' || searching.value || n.foundEvidence) return;
+  if (!n || at === null || phase.value === 'purge' || searching.value || allFound(n)) return;
   if (n.searched.includes(at)) {
     say('Здесь ты уже искал.');
     return;
@@ -383,5 +389,5 @@ export function clearNight(): void {
 export function canSearch(): boolean {
   const n = night.value;
   const c = chosen.value;
-  return Boolean(n) && c !== null && searching.value === null && !n!.foundEvidence && !n!.searched.includes(c);
+  return Boolean(n) && c !== null && searching.value === null && !allFound(n!) && !n!.searched.includes(c);
 }

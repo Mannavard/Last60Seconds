@@ -1,42 +1,67 @@
 import { describe, expect, it } from 'vitest';
-import { consistentSuspects, cycleMark, fitsJournal, generateCase, hintsAt, inPlay, isCleared, isKiller, markOf, pickedTrait, proofAgainst, revealClues, takeEvidence, toggleStruck } from '../src/core/caseGen';
-import { killerKey } from '../src/core/killer';
+import { consistentSuspects, cycleMark, fitsJournal, generateCase, hintsAt, inPlay, isClose, isCleared, isDouble, isKiller, knownTrait, markOf, noteLeft, takeNote, pickedTrait, proofAgainst, revealClues, seePhobia, takeEvidence, toggleStruck } from '../src/core/caseGen';
 import { Rng } from '../src/core/rng';
 import { BALANCE } from '../src/data/balance';
-import { FULL_POOL } from '../src/data/traits';
+import { FULL_POOL, OPEN_LAYERS, profileOf, SUSPECT_LAYERS } from '../src/data/traits';
 
 const fresh = () => Array.from({ length: 300 }, (_, i) => ({ rng: new Rng(500 + i), cs: generateCase(new Rng(500 + i)) }));
 const many = fresh();
 
 describe('generateCase', () => {
-  it('makes 8 suspects with unique trait sets and unique names, one of them the killer', () => {
+  it('makes 8 suspects with unique names, one of them the killer; nobody carries a weapon', () => {
     for (const { cs } of many) {
       expect(cs.suspects).toHaveLength(BALANCE.suspectCount);
-      expect(new Set(cs.suspects.map((s) => killerKey(s.traits))).size).toBe(BALANCE.suspectCount);
       expect(new Set(cs.suspects.map((s) => s.name)).size).toBe(BALANCE.suspectCount);
-      expect(killerKey(cs.suspects[cs.killerIndex].traits)).toBe(killerKey(cs.killer));
+      expect(cs.suspects[cs.killerIndex].traits).toEqual(profileOf(cs.killer));
       expect(isKiller(cs, cs.killerIndex)).toBe(true);
+      for (const s of cs.suspects) expect('tool' in s.traits).toBe(false);
     }
   });
 
-  it('every innocent shares at least one trait with the killer', () => {
+  it('the funnel: 2–3 share his file, at most one of them his fear too; the rest share one open trait at most', () => {
     for (const { cs } of many) {
-      for (const s of cs.suspects) {
-        if (s.index === cs.killerIndex) continue;
-        const shared = (['sense', 'phobia', 'pattern', 'tool'] as const).filter((l) => s.traits[l] === cs.killer[l]);
-        expect(shared.length).toBeGreaterThanOrEqual(1);
-        expect(shared.length).toBeLessThanOrEqual(3);
+      const k = profileOf(cs.killer);
+      const innocents = cs.suspects.filter((s) => s.index !== cs.killerIndex);
+      const close = innocents.filter((s) => isClose(s.traits, k));
+      expect(close.length).toBeGreaterThanOrEqual(2);
+      expect(close.length).toBeLessThanOrEqual(3);
+      expect(close.filter((s) => isDouble(s.traits, k)).length).toBeLessThanOrEqual(1);
+      for (const s of innocents) if (!isClose(s.traits, k)) expect(OPEN_LAYERS.filter((l) => s.traits[l] === k[l]).length).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it('bigger boards get more people sharing his file (12 → 3–4, 16 → 4–5)', () => {
+    for (const [n, lo, hi] of [[12, 3, 4], [16, 4, 5]] as const) {
+      for (let i = 0; i < 100; i++) {
+        const cs = generateCase(new Rng(`big-${n}-${i}`), { suspectCount: n, pool: FULL_POOL });
+        const close = cs.suspects.filter((s) => s.index !== cs.killerIndex && isClose(s.traits, profileOf(cs.killer))).length;
+        expect(close).toBeGreaterThanOrEqual(lo);
+        expect(close).toBeLessThanOrEqual(hi);
       }
+    }
+  });
+
+  it('fears start unknown: the file shows senses and habits only', () => {
+    for (const { cs } of many.slice(0, 20)) {
+      for (const s of cs.suspects) {
+        expect(knownTrait(cs, s, 'phobia')).toBeNull();
+        expect(knownTrait(cs, s, 'tool')).toBeNull();
+        expect(knownTrait(cs, s, 'sense')).toBe(s.traits.sense);
+      }
+      seePhobia(cs, 0);
+      expect(knownTrait(cs, cs.suspects[0], 'phobia')).toBe(cs.suspects[0].traits.phobia);
     }
   });
 });
 
 describe('clues and deduction', () => {
-  it('all 4 clues always leave exactly the killer', () => {
+  it('all clues leave him and at most his double', () => {
     for (const { rng, cs } of fresh()) {
       expect(consistentSuspects(cs)).toHaveLength(BALANCE.suspectCount);
       revealClues(rng, cs, 4);
-      expect(consistentSuspects(cs)).toEqual([cs.killerIndex]);
+      const left = consistentSuspects(cs);
+      expect(left).toContain(cs.killerIndex);
+      expect(left.length).toBeLessThanOrEqual(2);
     }
   });
 
@@ -90,25 +115,32 @@ describe('journal marks', () => {
         expect(markOf(cs, l, cs.killer[l])).toBe('yes');
       }
       expect(fitsJournal(cs, cs.suspects[cs.killerIndex])).toBe(true);
+      for (const s of cs.suspects) seePhobia(cs, s.index);
       const fit = cs.suspects.filter((s) => fitsJournal(cs, s)).map((s) => s.index);
       expect(fit).toEqual(consistentSuspects(cs));
     }
   });
 
-  it('✗ on a trait switches off everyone who has it', () => {
+  it('✗ on a trait switches off everyone who has it — the weapon and unseen fears switch off nobody', () => {
     const { cs } = fresh()[3];
+    cycleMark(cs, 'sense', 'ear');
+    cycleMark(cs, 'sense', 'ear');
+    for (const s of cs.suspects) expect(fitsJournal(cs, s)).toBe(s.traits.sense !== 'ear');
+    cycleMark(cs, 'sense', 'ear');
     cycleMark(cs, 'tool', 'axe');
     cycleMark(cs, 'tool', 'axe');
-    for (const s of cs.suspects) expect(fitsJournal(cs, s)).toBe(s.traits.tool !== 'axe');
+    cycleMark(cs, 'phobia', 'lame');
+    cycleMark(cs, 'phobia', 'lame');
+    for (const s of cs.suspects) expect(fitsJournal(cs, s)).toBe(true);
+    for (const s of cs.suspects) seePhobia(cs, s.index);
+    for (const s of cs.suspects) expect(fitsJournal(cs, s)).toBe(s.traits.phobia !== 'lame');
   });
 });
 
-describe('open dossier, alibis and hints (part 35)', () => {
-  const LAYERS = ['sense', 'phobia', 'pattern', 'tool'] as const;
+describe('the file, alibis and hints (part 35)', () => {
   const cases = () => Array.from({ length: 200 }, (_, i) => generateCase(new Rng(`ev-${i}`), { pool: FULL_POOL }));
-  const shared = (cs: ReturnType<typeof generateCase>, i: number) => LAYERS.filter((l) => cs.suspects[i].traits[l] === cs.killer[l]).length;
 
-  it('papers are only alibis and hints; alibis never clear him, the deck fits into the nights', () => {
+  it('papers are alibis and hints; alibis never clear him, the deck fits into the nights', () => {
     for (const cs of cases()) {
       expect(cs.deck.length).toBeLessThanOrEqual(cs.maxNights);
       for (const e of cs.deck) {
@@ -120,10 +152,41 @@ describe('open dossier, alibis and hints (part 35)', () => {
     }
   });
 
-  it('every look-alike (3 of his 4 traits) has an alibi in the house', () => {
+  it('his double has an alibi in the house', () => {
     for (const cs of cases()) {
+      const k = profileOf(cs.killer);
       const alibied = new Set(cs.deck.filter((e) => e.kind === 'alibi').map((e) => e.about));
-      for (const s of cs.suspects) if (s.index !== cs.killerIndex && shared(cs, s.index) >= 3) expect(alibied.has(s.index)).toBe(true);
+      for (const s of cs.suspects) if (s.index !== cs.killerIndex && isDouble(s.traits, k)) expect(alibied.has(s.index)).toBe(true);
+    }
+  });
+
+  it('notes about fears: one per house, about different people, never about someone the papers clear; half about others', () => {
+    for (const cs of cases()) {
+      const k = profileOf(cs.killer);
+      const notes = cs.fearNotes!;
+      const alibied = new Set(cs.deck.filter((e) => e.kind === 'alibi').map((e) => e.about));
+      expect(notes.length).toBeLessThanOrEqual(cs.maxNights);
+      expect(new Set(notes.map((e) => e.about)).size).toBe(notes.length);
+      for (const e of notes) {
+        expect(e.kind).toBe('fact');
+        expect(alibied.has(e.about)).toBe(false);
+      }
+      const close = notes.filter((e) => isClose(cs.suspects[e.about].traits, k)).length;
+      expect(close).toBeGreaterThanOrEqual(1);
+      expect(close).toBeLessThanOrEqual(3);
+    }
+  });
+
+  it('a found note makes that fear known, and they run out', () => {
+    for (const cs of cases().slice(0, 30)) {
+      const notes = cs.fearNotes!;
+      for (const e of notes) {
+        expect(noteLeft(cs)).toBe(true);
+        expect(takeNote(cs)).toBe(e);
+        expect(knownTrait(cs, cs.suspects[e.about], 'phobia')).toBe(cs.suspects[e.about].traits.phobia);
+      }
+      expect(noteLeft(cs)).toBe(false);
+      expect(takeNote(cs)).toBeNull();
     }
   });
 
@@ -137,14 +200,24 @@ describe('open dossier, alibis and hints (part 35)', () => {
     expect(isCleared(cs, cs.killerIndex)).toBe(false);
   });
 
-  it('three true traits + all the papers leave him alone, and a hint points at him', () => {
+  it('his three traits + all the papers + every fear seen leave him alone, and a hint points at him', () => {
     for (const cs of cases()) {
-      for (const l of LAYERS.slice(0, 3)) cycleMark(cs, l, cs.killer[l]);
+      for (const l of SUSPECT_LAYERS) cycleMark(cs, l, cs.killer[l]);
       while (takeEvidence(cs));
-      const left = cs.suspects.filter((s) => inPlay(cs, s) && LAYERS.filter((l) => s.traits[l] === cs.killer[l]).length >= 3);
+      for (const s of cs.suspects) seePhobia(cs, s.index);
+      const left = cs.suspects.filter((s) => inPlay(cs, s));
       expect(left.map((s) => s.index)).toEqual([cs.killerIndex]);
       expect(hintsAt(cs, cs.killerIndex)).toBeGreaterThan(0);
       expect(proofAgainst(cs, cs.killerIndex)).toBe(2);
+    }
+  });
+
+  it('without his fear seen, his file is no proof', () => {
+    for (const cs of cases().slice(0, 30)) {
+      for (const l of SUSPECT_LAYERS) cycleMark(cs, l, cs.killer[l]);
+      expect(proofAgainst(cs, cs.killerIndex)).toBe(0);
+      seePhobia(cs, cs.killerIndex);
+      expect(proofAgainst(cs, cs.killerIndex)).toBe(1);
     }
   });
 

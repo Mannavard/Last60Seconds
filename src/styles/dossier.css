@@ -98,7 +98,8 @@
 .suspect--off .suspect__name { text-decoration: line-through; }
 .suspect__trait.guess-ok { color: var(--warn); }
 .suspect__trait.guess-bad { color: #6a6488; text-decoration: line-through; }
-.suspect__trait.unknown { color: #6a6488; }
+.suspect__trait.unknown, .suspect__trait--unknown { color: #6a6488; }
+.suspect__trait--unknown { font-style: italic; letter-spacing: .02em; }
 .found { border: 2px solid var(--warn); background: rgba(255, 200, 80, .05); padding: 0 0 8px; width: 100%; box-sizing: border-box; }
 .found__tag { display: flex; align-items: center; gap: 6px; padding: 4px 10px; background: var(--warn); color: #0b0a14; font-family: var(--hd); font-size: 10px; letter-spacing: 1px; }
 .found__tag .paper-icon { color: #0b0a14; }

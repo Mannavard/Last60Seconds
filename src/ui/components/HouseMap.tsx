@@ -145,7 +145,8 @@ export function HouseMap() {
           if (uvRoom.value === s.roomId) cls.push('pin--uv');
           if (blind && !view!.has(s.roomId)) cls.push('pin--unseen');
           void searchTick.value;
-          const empty = n.searched.includes(s.index) && s.index !== n.evidenceIndex;
+          const empty = n.searched.includes(s.index) && s.index !== n.evidenceIndex && s.index !== n.noteIndex;
+          const showNote = s.index === n.noteIndex && (n.foundNote || done);
           const showEvidence = s.index === n.evidenceIndex && (n.foundEvidence || done);
           if (empty) cls.push('pin--empty');
           if (safeHint.value.includes(s.index) && phase.value === 'door') cls.push('pin--hint');
@@ -176,6 +177,7 @@ export function HouseMap() {
                 {order >= 0 ? <em>✕</em> : ''}
               </span>
               {showEvidence && <span class="pin__flag" title="Улика"><PaperIcon size={12} /></span>}
+              {showNote && <span class="pin__flag pin__flag--note" title="Записка">✎</span>}
               {n.odd.includes(s.index) && !isDen && <span class="pin__odd" title="Здесь что-то не так">?</span>}
               {isDen && <span class="pin__lair">ЛОГОВО</span>}
               {searching.value?.spot === s.index && (

@@ -5,7 +5,7 @@ import { cycleMark } from '../src/core/caseGen';
 import { settleCase } from '../src/core/verdict';
 import { buildReport, isWoman, type CaseReport } from '../src/core/report';
 import { CASES } from '../src/data/cases';
-import { SUSPECT_NAMES } from '../src/data/suspects';
+import { SUSPECTS } from '../src/data/suspects';
 import { fillLine, pickReaction, reactionPending, VOICES } from '../src/data/reactions';
 import { TRAITS, LAYERS } from '../src/data/traits';
 
@@ -30,8 +30,8 @@ function withCase(c: CaseReport): Progress {
 
 describe('case report', () => {
   it('tells women from men by surname or job', () => {
-    const women = SUSPECT_NAMES.filter(([n, j]) => isWoman(n, j)).map(([n]) => n);
-    expect(women.sort()).toEqual(['В. Лисицына', 'Д. Крылова', 'Ж. Ветрова', 'Н. Орлова', 'Р. Кляйн'].sort());
+    // Old saves have no `she`: the guess from surname and job must hold for the people they could have (the first 16).
+    for (const s of SUSPECTS.slice(0, 16)) expect(isWoman(s.name, s.job)).toBe(s.she);
   });
 
   it('is built from a real verdict: new traits, journal reading, money', () => {

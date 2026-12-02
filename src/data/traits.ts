@@ -4,6 +4,17 @@ import type { TagId } from './tags';
 export const LAYERS = ['sense', 'phobia', 'pattern', 'tool'] as const;
 export type LayerId = (typeof LAYERS)[number];
 
+/**
+ * What the bureau's file says about a person: his senses and habits are on record, his fear isn't —
+ * it shows only face to face (an interrogation) or on a paper. The weapon is no part of a person at
+ * all: it is a thing, found at his place or not.
+ */
+export const SUSPECT_LAYERS = ['sense', 'pattern', 'phobia'] as const;
+export type SuspectLayer = (typeof SUSPECT_LAYERS)[number];
+/** Open in the file from the start. */
+export const OPEN_LAYERS: readonly SuspectLayer[] = ['sense', 'pattern'];
+export const isSuspectLayer = (l: LayerId): l is SuspectLayer => (SUSPECT_LAYERS as readonly string[]).includes(l);
+
 export type SenseId = 'ear' | 'night' | 'sharp' | 'smell';
 export type PhobiaId = 'lame' | 'claustro' | 'hydro' | 'nycto';
 export type PatternId = 'pedant' | 'brawler' | 'sadist' | 'returner' | 'arson';
@@ -15,6 +26,11 @@ export interface Killer {
   pattern: PatternId;
   tool: ToolId;
 }
+
+/** A person on the board: everything a killer is, but the weapon. */
+export type Profile = Pick<Killer, SuspectLayer>;
+
+export const profileOf = (k: Profile): Profile => ({ sense: k.sense, pattern: k.pattern, phobia: k.phobia });
 
 export interface TraitDef {
   name: string;
@@ -32,6 +48,8 @@ export interface TraitDef {
   trace: string;
   /** What you remember after surviving — confirms this trait. */
   clue: string;
+  /** Phobias: how it shows at an interrogation, face to face (present tense: fits him and her). */
+  interview?: string;
   /** Weight change for spots carrying any of these tags. Patterns have no tag effect. */
   effect?: { tags: readonly TagId[]; kind: 'sense' | 'phobia' | 'tool' };
 }
@@ -100,6 +118,7 @@ export const TRAITS: { [L in LayerId]: Record<Killer[L], TraitDef> } = {
       seen: "Шаркал и волочил ногу. Наверх даже не посмотрел.",
       trace: "На лестнице к чердаку пыль не тронута, на полу — полосы от волочёной ноги.",
       clue: 'Он хромал. Наверх даже не посмотрел.',
+      interview: 'Заметно припадает на ногу: лестницу в отдел одолевает долго, держась за перила.',
       effect: { tags: ['high'], kind: 'phobia' },
     },
     claustro: {
@@ -111,6 +130,7 @@ export const TRAITS: { [L in LayerId]: Record<Killer[L], TraitDef> } = {
       seen: "Дверцы открывал на вытянутую руку, в тесноту не совался.",
       trace: "Все дверцы распахнуты настежь, а в кладовку он так и не вошёл.",
       clue: 'Тесных мест он боялся — пятился от них.',
+      interview: 'В тесной допросной бледнеет, расстёгивает ворот и просит не закрывать дверь.',
       effect: { tags: ['tight'], kind: 'phobia' },
     },
     hydro: {
@@ -122,6 +142,7 @@ export const TRAITS: { [L in LayerId]: Record<Killer[L], TraitDef> } = {
       seen: "У ванной развернулся и пошёл прочь.",
       trace: "Следы у ванной обрываются: на мокрый кафель он не ступил.",
       clue: 'Воды он боялся. Ванную обошёл стороной.',
+      interview: 'Мокрое крыльцо обходит по сухому краю, а стакан воды отодвигает подальше и не трогает.',
       effect: { tags: ['water'], kind: 'phobia' },
     },
     nycto: {
@@ -133,6 +154,7 @@ export const TRAITS: { [L in LayerId]: Record<Killer[L], TraitDef> } = {
       seen: "Прежде чем войти, щёлкал выключателем — свет у него горел везде.",
       trace: "Свет горит во всех комнатах — он щёлкнул каждым выключателем.",
       clue: 'Темноты он боялся — в чёрные углы не лез.',
+      interview: 'Когда в допросной мигает лампа, вскакивает и садится, только когда включают настольную.',
       effect: { tags: ['dark'], kind: 'phobia' },
     },
   },

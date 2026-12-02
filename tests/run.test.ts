@@ -4,7 +4,7 @@ import { Rng } from '../src/core/rng';
 import { advanceNight, createRun, isLastNight, nightRng } from '../src/core/run';
 import { CASES } from '../src/data/cases';
 import { BALANCE } from '../src/data/balance';
-import { traitIds, LAYERS } from '../src/data/traits';
+import { profileOf, traitIds, LAYERS } from '../src/data/traits';
 
 describe('authored cases', () => {
   it('have unique ids and valid hints', () => {
@@ -23,7 +23,7 @@ describe('createRun', () => {
     for (let i = 0; i < 40; i++) {
       const r = createRun(info, `seed-${i}`);
       expect(r.cs.night).toBe(1);
-      expect(r.cs.suspects[r.cs.killerIndex].traits).toEqual(r.cs.killer);
+      expect(r.cs.suspects[r.cs.killerIndex].traits).toEqual(profileOf(r.cs.killer));
       if (info.hint) {
         expect(r.cs.killer[info.hint.layer]).toBe(info.hint.trait);
         expect(r.cs.revealed).toEqual(info.hint.layer === 'tool' || info.hint.trait === 'arson' ? { [info.hint.layer]: true } : {});

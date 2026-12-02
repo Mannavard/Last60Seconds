@@ -294,7 +294,7 @@ function NightResult() {
   // Who he went for and what he skipped the player watched on the map himself: only what was left behind is shown.
   const seen = o.survived ? nightSeen.value.filter((x) => x.kind === 'trace') : nightSeen.value;
   const title = o.survived ? 'ОН УШЁЛ' : 'СВЯЗЬ ПРЕРВАНА';
-  const lost = !o.survived && o.foundEvidence && o.clues === 0;
+  const lost = !o.survived && ((o.foundEvidence && o.clues === 0) || (Boolean(night.value?.foundNote) && o.notes === 0));
   const den = night.value?.lair ?? null;
   const denName = den !== null ? night.value!.spots[den].template.name : '';
   const detail = o.ambushed
@@ -325,7 +325,7 @@ function NightResult() {
           <p key={i} class="dim"><PaperIcon size={12} /> Бумаги по делу уже собраны. Лишнее ушло прессе: +$100.</p>
         ),
       )}
-      {lost && <p class="dim"><PaperIcon size={12} /> Найденная бумага осталась в доме — с тобой её не унести.</p>}
+      {lost && <p class="dim"><PaperIcon size={12} /> Найденное осталось в доме — с собой не унести.</p>}
       {nightMemories.value.map((m) => (
         <div key={m} class="quote quote--memory">
           <span class="quote__head">Осколок памяти:</span> {m}

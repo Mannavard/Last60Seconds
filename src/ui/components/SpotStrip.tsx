@@ -30,7 +30,8 @@ export function SpotStrip() {
         if (hovered.value === s.index) cls.push('spot--hl');
         if (uvRoom.value === s.roomId) cls.push('spot--uv');
         void searchTick.value;
-        const empty = n.searched.includes(s.index) && s.index !== n.evidenceIndex;
+        const empty = n.searched.includes(s.index) && s.index !== n.evidenceIndex && s.index !== n.noteIndex;
+        const showNote = s.index === n.noteIndex && (n.foundNote || done);
         const showEvidence = s.index === n.evidenceIndex && (n.foundEvidence || done);
         const progress = searching.value?.spot === s.index ? searching.value.progress : null;
         if (empty) cls.push('spot--empty');
@@ -64,6 +65,7 @@ export function SpotStrip() {
               )}
             </span>
             {showEvidence && <span class="spot__flag"><PaperIcon size={13} /></span>}
+            {showNote && <span class="spot__flag spot__flag--note">✎</span>}
             {empty && !done && <span class="spot__empty">пусто</span>}
             {progress !== null && <span class="spot__search" style={{ width: `${Math.round(progress * 100)}%` }} />}
           </button>

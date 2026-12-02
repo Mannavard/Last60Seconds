@@ -1,8 +1,8 @@
 import { BALANCE } from '../data/balance';
-import { SUSPECT_NAMES, SUSPECT_TINTS } from '../data/suspects';
-import { ALIBI_LINES, HOUSE_ALIBIS, HOUSE_HINTS, NO_ALIBI_LINES, SEARCH_EMPTY, STORIES, WEAPON_FOUND, type StoryDef } from '../data/evidence';
-import { BASE_POOL, LAYERS, TRAITS, traitIds, type Killer, type LayerId, type TraitDef, type TraitPool } from '../data/traits';
-import { killerKey, randomKiller } from './killer';
+import { SUSPECTS, SUSPECT_TINTS } from '../data/suspects';
+import { ALIBI_LINES, FEAR_NOTES, HOUSE_ALIBIS, HOUSE_HINTS, NO_ALIBI_LINES, SEARCH_EMPTY, STORIES, WEAPON_FOUND, type StoryDef } from '../data/evidence';
+import { BASE_POOL, isSuspectLayer, LAYERS, OPEN_LAYERS, profileOf, SUSPECT_LAYERS, TRAITS, traitIds, type Killer, type LayerId, type Profile, type TraitDef, type TraitPool } from '../data/traits';
+import { randomKiller } from './killer';
 import type { Rng } from './rng';
 
 export interface Suspect {
@@ -10,7 +10,10 @@ export interface Suspect {
   name: string;
   job: string;
   tint: string;
-  traits: Killer;
+  /** His senses, habits and fear (the fear isn't on file: see CaseState.phobiaKnown). No weapon: that's a thing, not a person. */
+  traits: Profile;
+  /** Grammar of lines about this person. Old saves lack it. */
+  she?: boolean;
 }
 
 /**
@@ -18,11 +21,12 @@ export interface Suspect {
  *  - alibi: the person couldn't have done it — out of the case for good;
  *  - hint: points at the person, proves nothing (sometimes a false lead);
  *  - proof: the weapon found at his place;
+ *  - fact: the second find in a house (Part 47) — gives away the person's fear (a prescription, a note);
  *  - note: nothing either way ("no alibi", "the search found nothing").
  */
 export type Story = { claim: string; proof?: string };
 
-export type EvidenceKind = 'alibi' | 'hint' | 'proof' | 'note';
+export type EvidenceKind = 'alibi' | 'hint' | 'proof' | 'fact' | 'note';
 
 export interface Evidence {
   id: number;
@@ -37,8 +41,13 @@ export interface Evidence {
 export interface CaseState {
   killer: Killer;
   killerIndex: number;
-  /** Everyone's traits are open from the start: the bureau's file on each of them. */
+  /** The bureau's file on each of them: senses and habits open from the start, fears not. */
   suspects: Suspect[];
+  /**
+   * Whose fear the player has seen (an interrogation, a paper). Old saves lack it: everyone's then,
+   * as it used to be.
+   */
+  phobiaKnown?: number[];
   /** Layers the player has confirmed (the briefing, the lesson's papers). */
   revealed: Partial<Record<LayerId, true>>;
   /** Suspects the player crossed out — player opinion, not truth. */
@@ -51,6 +60,10 @@ export interface CaseState {
   deck: Evidence[];
   /** Ids of the papers found so far. */
   found: number[];
+  /** The second find in each house: notes that give away someone's fear, in the order they turn up. Old saves lack it. */
+  fearNotes?: Evidence[];
+  /** How many of them were found. */
+  notesFound?: number;
   /** What the days brought: interrogations and searches. */
   notes: Evidence[];
   /** Suspects with a proven alibi: out of the case, whatever the journal says. */
@@ -67,8 +80,11 @@ export interface CaseState {
 }
 
 /**
- * Killer + a board of suspects with unique trait combos. Innocents share 1–3 layers
- * with the killer so one clue is rarely enough; all 4 layers always single him out.
+ * Killer + a board of suspects, built as a funnel:
+ *  - the file (senses, habits) leaves him and a few people who share both — "the close ones";
+ *  - their fears, seen at interrogations or on papers, set all but at most one of them apart;
+ *  - that one ("the double", same profile) has an alibi in the houses, and the search ends it.
+ * Everyone else shares at most one of his senses and habits, so the nights rule them out.
  */
 export interface CaseOptions {
   suspectCount?: number;
@@ -80,46 +96,49 @@ export interface CaseOptions {
   pool?: TraitPool;
 }
 
-const sharedLayers = (a: Killer, b: Killer) => LAYERS.filter((l) => a[l] === b[l]).length;
+/** Shares both his open traits: the file alone can't set this person apart. */
+export const isClose = (s: Profile, killer: Profile) => OPEN_LAYERS.every((l) => s[l] === killer[l]);
+
+/** How many innocents share his file on a board of `n` (2–3 of 8, 3–4 of 12, 4–5 of 16). */
+export const closeCount = (n: number, rng: Rng) => Math.max(1, Math.min(n - 2, Math.round((n - 2) / 4) + rng.int(0, 1)));
 
 export function generateCase(rng: Rng, opts: CaseOptions = {}): CaseState {
   const suspectCount = opts.suspectCount ?? BALANCE.suspectCount;
   const pool = opts.pool ?? BASE_POOL;
   const killer: Killer = { ...randomKiller(rng, pool), ...opts.fixed };
-  const combos: Killer[] = [killer];
-  const seen = new Set([killerKey(killer)]);
-  // Look-alikes (three of his four traits) each need an alibi in the house: never more than the deck holds.
-  let lookAlikes = 0;
-  for (let guard = 0; combos.length < suspectCount && guard < 1000; guard++) {
-    const share = rng.chance(0.6) ? 2 : rng.chance(0.5) ? 1 : 3;
-    const keep = new Set(rng.shuffle(LAYERS).slice(0, share));
-    const c = {
-      sense: keep.has('sense') ? killer.sense : rng.pick(pool.sense),
-      phobia: keep.has('phobia') ? killer.phobia : rng.pick(pool.phobia),
-      pattern: keep.has('pattern') ? killer.pattern : rng.pick(pool.pattern),
-      tool: keep.has('tool') ? killer.tool : rng.pick(pool.tool),
-    };
-    const k = killerKey(c);
-    const look = sharedLayers(c, killer) === 3;
-    if (seen.has(k) || (look && lookAlikes >= BALANCE.evidence.alibis)) continue;
-    seen.add(k);
-    if (look) lookAlikes++;
-    combos.push(c);
+  const other = <L extends keyof Profile>(l: L): Profile[L] => rng.pick((pool[l] as readonly Profile[L][]).filter((t) => t !== killer[l]));
+  const any = <L extends keyof Profile>(l: L): Profile[L] => rng.pick(pool[l] as readonly Profile[L][]);
+  const own = profileOf(killer);
+  const profiles: Profile[] = [own];
+  const close = closeCount(suspectCount, rng);
+  const double = rng.chance(BALANCE.evidence.doubleChance);
+  for (let i = 0; i < close; i++) {
+    profiles.push({ sense: killer.sense, pattern: killer.pattern, phobia: double && i === 0 ? killer.phobia : other('phobia') });
   }
-  const names = rng.shuffle(SUSPECT_NAMES);
-  const suspects = rng.shuffle(combos).map((traits, index) => ({
+  while (profiles.length < suspectCount) {
+    // One of his open traits at most: the nights set these people apart.
+    const roll = rng.next();
+    const sense = roll < 0.4 ? killer.sense : other('sense');
+    const pattern = roll >= 0.4 && roll < 0.8 ? killer.pattern : other('pattern');
+    profiles.push({ sense, pattern, phobia: any('phobia') });
+  }
+  const people = rng.shuffle(SUSPECTS);
+  const suspects: Suspect[] = rng.shuffle(profiles).map((traits, index) => ({
     index,
-    name: names[index][0],
-    job: names[index][1],
+    name: people[index].name,
+    job: people[index].job,
+    she: people[index].she,
     tint: rng.pick(SUSPECT_TINTS),
     traits,
   }));
-  const killerIndex = suspects.findIndex((s) => killerKey(s.traits) === killerKey(killer));
+  // Found by identity, not by value: a double has the same values.
+  const killerIndex = suspects.findIndex((s) => s.traits === own);
   const revealed: CaseState['revealed'] = {};
   for (const l of opts.revealed ?? []) revealed[l] = true;
   const deck = buildDeck(rng.fork('deck'), suspects, killerIndex);
+  const fearNotes = buildFearNotes(rng.fork('fears'), suspects, killerIndex, deck);
   return {
-    killer, killerIndex, suspects, revealed, struck: [], marks: {}, night: 0, maxNights: BALANCE.maxNights, deck, found: [], notes: [],
+    killer, killerIndex, suspects, phobiaKnown: [], fearNotes, notesFound: 0, revealed, struck: [], marks: {}, night: 0, maxNights: BALANCE.maxNights, deck, found: [], notes: [],
     cleared: [], ...dayStatements(rng.fork('alibis'), suspects, killerIndex), weapon: WEAPON_FOUND[killer.tool] ?? SEARCH_EMPTY,
   };
 }
@@ -152,19 +171,21 @@ export function noAlibiLine(index: number): string {
   return NO_ALIBI_LINES[index % NO_ALIBI_LINES.length];
 }
 
+/** Same senses, habits and fear as him: nothing but an alibi or the search sets this person apart. */
+export const isDouble = (s: Profile, killer: Profile) => SUSPECT_LAYERS.every((l) => s[l] === killer[l]);
+
 /**
- * The papers hidden in this case's houses. Alibis go to the innocents who look most like him
- * (every look-alike gets one), a true hint points at him and a false one at someone the
- * profile rules out anyway. So a profile of two or three traits + the papers single him out.
+ * The papers hidden in this case's houses, one per house. Alibis go to his double first (nothing
+ * else could set him apart), the rest to anyone — the close ones are the day's work, not the papers';
+ * a true hint points at him and a false one at someone his file rules out anyway.
  */
 export function buildDeck(rng: Rng, suspects: readonly Suspect[], killerIndex: number): Evidence[] {
   const { alibis, trueHints, falseHints } = BALANCE.evidence;
   const killer = suspects[killerIndex].traits;
   const innocents = rng.shuffle(suspects.filter((s) => s.index !== killerIndex));
-  const close = [...innocents].sort((a, b) => sharedLayers(b.traits, killer) - sharedLayers(a.traits, killer));
-  const lookAlikes = close.filter((s) => sharedLayers(s.traits, killer) >= 3).length;
-  const alibied = close.slice(0, Math.max(alibis, lookAlikes));
-  const far = [...close].reverse().filter((s) => !alibied.includes(s));
+  const doubles = innocents.filter((s) => isDouble(s.traits, killer));
+  const alibied = [...doubles, ...innocents.filter((s) => !doubles.includes(s))].slice(0, Math.max(alibis, doubles.length));
+  const far = innocents.filter((s) => !isClose(s.traits, killer) && !alibied.includes(s));
   const alibiPapers = rng.shuffle(HOUSE_ALIBIS);
   const hintPapers = rng.shuffle(HOUSE_HINTS);
   const items: Omit<Evidence, 'id'>[] = [
@@ -173,6 +194,44 @@ export function buildDeck(rng: Rng, suspects: readonly Suspect[], killerIndex: n
     ...far.slice(0, falseHints).map((s, i) => ({ ...hintPapers[(trueHints + i) % hintPapers.length], kind: 'hint' as const, about: s.index })),
   ];
   return rng.shuffle(items).map((e, id) => ({ id, ...e }));
+}
+
+/**
+ * The second find in each house (Part 47): a note that gives away someone's fear. Mostly about the
+ * people whose file fits (him among them), sometimes about anyone; never about someone the papers clear.
+ */
+export function buildFearNotes(rng: Rng, suspects: readonly Suspect[], killerIndex: number, deck: readonly Evidence[]): Evidence[] {
+  const killer = suspects[killerIndex].traits;
+  const cleared = new Set(deck.filter((e) => e.kind === 'alibi').map((e) => e.about));
+  const open = suspects.filter((s) => !cleared.has(s.index));
+  const close = rng.shuffle(open.filter((s) => isClose(s.traits, killer)));
+  const rest = rng.shuffle(open.filter((s) => !isClose(s.traits, killer)));
+  // Every other note is about someone else: a note is never a pointer in itself, and it never does the day's work alone.
+  const order: Suspect[] = [];
+  const first = rng.chance(0.5) ? [close, rest] : [rest, close];
+  for (let i = 0; order.length < BALANCE.evidence.fearNotes && i < suspects.length; i++) {
+    for (const from of first) if (from[i]) order.push(from[i]);
+  }
+  order.splice(BALANCE.evidence.fearNotes);
+  return order.map((s, i) => {
+    const paper = rng.pick(FEAR_NOTES[s.traits.phobia]);
+    return { id: 500 + i, ...paper, kind: 'fact' as const, about: s.index };
+  });
+}
+
+/** Take the next note about someone's fear (null when there are none left). */
+export function takeNote(cs: CaseState): Evidence | null {
+  const n = cs.notesFound ?? 0;
+  const next = cs.fearNotes?.[n];
+  if (!next) return null;
+  cs.notesFound = n + 1;
+  seePhobia(cs, next.about);
+  return next;
+}
+
+/** The case still has a note to hide in tonight's house. */
+export function noteLeft(cs: CaseState): boolean {
+  return (cs.fearNotes?.length ?? 0) > (cs.notesFound ?? 0);
 }
 
 /** Take the next paper (null when the deck is spent). */
@@ -189,13 +248,34 @@ export function clearSuspect(cs: CaseState, index: number): void {
   cs.cleared = [...cs.cleared.filter((i) => i !== index), index];
 }
 
+/** The player has seen this person's fear. */
+export function seePhobia(cs: CaseState, index: number): void {
+  if (cs.phobiaKnown && !cs.phobiaKnown.includes(index)) cs.phobiaKnown = [...cs.phobiaKnown, index];
+}
+
+export function phobiaSeen(cs: CaseState, index: number): boolean {
+  return !cs.phobiaKnown || cs.phobiaKnown.includes(index);
+}
+
+/** What the player knows of this person in a layer: null for the weapon (no part of a person) and an unseen fear. */
+export function knownTrait(cs: CaseState, s: Suspect, layer: LayerId): string | null {
+  if (!isSuspectLayer(layer)) return null;
+  if (layer === 'phobia' && !phobiaSeen(cs, s.index)) return null;
+  return s.traits[layer];
+}
+
 export function isCleared(cs: CaseState, index: number): boolean {
   return cs.cleared.includes(index);
 }
 
-/** Every paper in hand: found in the houses and brought by the days. */
+/** Every paper in hand: found in the houses (papers and notes) and brought by the days. */
 export function papers(cs: CaseState): Evidence[] {
-  return [...cs.deck.filter((e) => cs.found.includes(e.id)), ...cs.notes];
+  return [...cs.deck.filter((e) => cs.found.includes(e.id)), ...foundNotes(cs), ...cs.notes];
+}
+
+/** Notes about fears found so far. */
+export function foundNotes(cs: CaseState): Evidence[] {
+  return cs.fearNotes?.slice(0, cs.notesFound ?? 0) ?? [];
 }
 
 /** Hints found so far that point at this person. */
@@ -208,14 +288,17 @@ export function weaponAt(cs: CaseState, index: number): boolean {
   return papers(cs).some((e) => e.kind === 'proof' && e.about === index);
 }
 
-/** How many of the journal's traits this person's file matches. */
+/** How many of the journal's traits this person matches, of what is known about him (0..3). */
 export function profileMatch(cs: CaseState, index: number): number {
   const s = cs.suspects[index];
-  return LAYERS.filter((l) => pickedTrait(cs, l) === s.traits[l]).length;
+  return SUSPECT_LAYERS.filter((l) => {
+    const own = knownTrait(cs, s, l);
+    return own !== null && pickedTrait(cs, l) === own;
+  }).length;
 }
 
 /**
- * What holds up in court against this person: his file matches the journal (3+ traits),
+ * What holds up in court against this person: senses, habits and fear all match the journal,
  * a hint points at him, the weapon was found at his place. 0..3.
  */
 export function proofAgainst(cs: CaseState, index: number): number {
@@ -242,10 +325,10 @@ export function revealClues(rng: Rng, cs: CaseState, count: number): Clue[] {
   return clues;
 }
 
-/** Suspects whose real traits match every confirmed layer (truth, not what the player knows). */
+/** Suspects whose real traits match every confirmed layer (truth, not what the player knows; the weapon sets no one apart). */
 export function consistentSuspects(cs: CaseState): number[] {
   return cs.suspects
-    .filter((s) => LAYERS.every((l) => !cs.revealed[l] || s.traits[l] === cs.killer[l]))
+    .filter((s) => SUSPECT_LAYERS.every((l) => !cs.revealed[l] || s.traits[l] === cs.killer[l]))
     .map((s) => s.index);
 }
 
@@ -288,10 +371,11 @@ export function pickedTrait(cs: CaseState, layer: LayerId): string | null {
   return (traitIds(layer) as string[]).find((id) => cs.marks[markKey(layer, id)] === 'yes') ?? null;
 }
 
-/** Does the person's file contradict the journal (facts, ✓ or ✗)? */
+/** Does what's known of the person contradict the journal (facts, ✓ or ✗)? An unknown never does. */
 export function contradicts(cs: CaseState, s: Suspect, layer: LayerId): boolean {
+  const own = knownTrait(cs, s, layer);
+  if (own === null) return false;
   const picked = pickedTrait(cs, layer);
-  const own = s.traits[layer];
   return picked ? own !== picked : markOf(cs, layer, own) === 'no';
 }
 

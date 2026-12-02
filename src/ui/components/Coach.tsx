@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { COACH, type CoachCtx } from '../../data/tutorial';
 import { statementOf } from '../../core/day';
-import { inPlay } from '../../core/caseGen';
+import { contradicts, inPlay, isCleared } from '../../core/caseGen';
 import { run } from '../../state/run';
 import { TAG_IDS, type TagId } from '../../data/tags';
 import { TagChip } from './TagChip';
@@ -187,7 +187,8 @@ function coachCtx(): CoachCtx {
   const left = cs.suspects.filter((s) => inPlay(cs, s));
   const last = cs.cleared?.[cs.cleared.length - 1];
   const said = (kind: 'story' | 'none') => left.find((s) => statementOf(r, s.index) === kind)?.name ?? null;
-  return { left: left.map((s) => s.name), cleared: last === undefined ? null : cs.suspects[last].name, story: said('story'), silent: said('none') };
+  const walker = cs.suspects.find((s) => r.interrogated.includes(s.index) && !isCleared(cs, s.index) && contradicts(cs, s, 'phobia'))?.name ?? null;
+  return { left: left.map((s) => s.name), cleared: last === undefined ? null : cs.suspects[last].name, story: said('story'), silent: said('none'), walker };
 }
 
 /** The tip's text with `{wood}`-style words drawn as the same chips the spot cards show. */

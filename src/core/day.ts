@@ -1,5 +1,6 @@
 import { BALANCE } from '../data/balance';
-import { clearSuspect, isCleared, noAlibiLine, type Evidence } from './caseGen';
+import { clearSuspect, isCleared, noAlibiLine, seePhobia, type Evidence } from './caseGen';
+import { TRAITS } from '../data/traits';
 import { HOUSE_ALIBIS, HOUSE_HINTS, SEARCH_EMPTY } from '../data/evidence';
 import { Rng } from './rng';
 import type { Run } from './run';
@@ -52,15 +53,19 @@ export function interrogate(run: Run, index: number, costs: DayCosts = BASE_COST
   if (isCleared(run.cs, index)) return { ok: false, reason: 'Его алиби уже проверено. Он ни при чём.' };
   if (run.interrogated.includes(index)) return { ok: false, reason: 'Его уже допрашивали. Больше он ничего не скажет.' };
   run.interrogated.push(index);
-  const title = `Допрос: ${run.cs.suspects[index].name}`;
+  const person = run.cs.suspects[index];
+  const title = `Допрос: ${person.name}`;
   const alibi = run.cs.alibis[index];
   const story = run.cs.stories?.[index];
+  // Face to face, his fear shows whatever he says: the one thing the file never has.
+  seePhobia(run.cs, index);
+  const seen = (text: string) => `${text} ${TRAITS.phobia[person.traits.phobia].interview ?? ''}`.trim();
   let note: Evidence;
   if (alibi) {
     clearSuspect(run.cs, index);
-    note = addNote(run, title, { kind: 'alibi', about: index, text: alibi });
-  } else if (story) note = addNote(run, title, { kind: 'note', about: index, text: story.claim });
-  else note = addNote(run, title, { kind: 'note', about: index, text: noAlibiLine(index) });
+    note = addNote(run, title, { kind: 'alibi', about: index, text: seen(alibi) });
+  } else if (story) note = addNote(run, title, { kind: 'note', about: index, text: seen(story.claim) });
+  else note = addNote(run, title, { kind: 'note', about: index, text: seen(noAlibiLine(index)) });
   return { ok: true, note, fled: addNoise(run, costs.ask) };
 }
 

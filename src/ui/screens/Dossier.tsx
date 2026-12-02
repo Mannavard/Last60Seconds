@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'preact/hooks';
 import { coach, coachTry } from '../../state/tutorial';
-import { contradicts, fitsJournal, hintsAt, inPlay, isCleared, isLocked, markOf, pickedTrait, profileMatch, weaponAt, type Suspect } from '../../core/caseGen';
+import { contradicts, fitsJournal, foundNotes, hintsAt, inPlay, isCleared, isLocked, knownTrait, markOf, pickedTrait, profileMatch, weaponAt, type Suspect } from '../../core/caseGen';
 import { isLastNight } from '../../core/run';
 import { actionsLeft, alertWord, canAct, fled, statementOf, type DayResult } from '../../core/day';
 import type { Evidence } from '../../core/caseGen';
 import { BALANCE } from '../../data/balance';
-import { LAYERS, LAYER_NAMES, TRAITS, type LayerId, type TraitDef } from '../../data/traits';
+import { LAYERS, LAYER_NAMES, SUSPECT_LAYERS, TRAITS, type LayerId, type TraitDef } from '../../data/traits';
 import { spriteUrl } from '../../render/sprites';
 import { closeCase, currentDayCosts, dayAsk, daySearch, nextNight, run, toggleMark, toggleSuspect } from '../../state/run';
 import { Button } from '../components/Button';
@@ -139,7 +139,7 @@ export function Dossier() {
   const against = (s: Suspect) => {
     const out: string[] = [];
     const m = profileMatch(cs, s.index);
-    if (m) out.push(`совпадает с журналом: ${m} из 4`);
+    if (m) out.push(`совпадает с журналом: ${m} из ${SUSPECT_LAYERS.length}`);
     const h = hintsAt(cs, s.index);
     if (h) out.push(`намёков: ${h}`);
     if (weaponAt(cs, s.index)) out.push('найдено орудие');
@@ -168,6 +168,12 @@ export function Dossier() {
             <details open>
               <summary>Улики ({cs.found.length} из {cs.deck.length})</summary>
               {cs.deck.filter((e) => cs.found.includes(e.id)).map((e) => <EvidenceCard key={e.id} evidence={e} suspects={cs.suspects} />)}
+            </details>
+          )}
+          {foundNotes(cs).length > 0 && (
+            <details open>
+              <summary>Записки ({foundNotes(cs).length})</summary>
+              {foundNotes(cs).map((e) => <EvidenceCard key={e.id} evidence={e} suspects={cs.suspects} />)}
             </details>
           )}
           {nightsSeen.map((nightNo, i) => (
@@ -222,7 +228,7 @@ export function Dossier() {
           <p class="dim dossier__help">
             {arresting
               ? 'Ошибёшься — газета и минус звезда. Без улик против него даже верный арест почти ничего не принесёт.'
-              : 'Досье Отдела: черты каждого известны. Кто противоречит журналу — погашен сам, алиби вычёркивает навсегда. Тап — вычеркнуть вручную.'}
+              : 'Досье Отдела: чутьё и повадки каждого известны, страхи — нет. Кто противоречит журналу — погашен сам, алиби вычёркивает навсегда. Тап — вычеркнуть вручную.'}
           </p>
           {dayOpen && (
             <div class="day panel">
@@ -239,7 +245,7 @@ export function Dossier() {
                 <Button small disabled={!canAct(r)} onClick={() => act('search')}>ОБЫСК +{costs.search}%</Button>
               </div>
               <p class="dim day__help">
-                Допрос вычеркнет только того, у кого есть бумага: «история» и «алиби нет» бывают и у невиновных, и у него.
+                Допрос покажет страх человека и вычеркнет того, у кого есть бумага: «история» и «алиби нет» бывают и у невиновных, и у него.
                 Обыск у него найдёт орудие, у невиновного — иногда подтверждение его истории.
               </p>
               <p class="dim day__help">
@@ -269,8 +275,9 @@ export function Dossier() {
                     {!cleared && statementOf(r, s.index) === 'story' && <span class="alibi alibi--none">допрошен: история, проверить нечем</span>}
                     {!cleared && statementOf(r, s.index) === 'none' && <span class="alibi alibi--none">допрошен: алиби нет</span>}
                     {!cleared && r.searched.includes(s.index) && <span class="alibi alibi--none">обыскан</span>}
-                    {LAYERS.map((l) => {
-                      const own = s.traits[l];
+                    {SUSPECT_LAYERS.map((l) => {
+                      const own = knownTrait(cs, s, l);
+                      if (own === null) return <span key={l} class="suspect__trait suspect__trait--unknown">{LAYER_NAMES[l]}: ?</span>;
                       const picked = pickedTrait(cs, l);
                       const bad = contradicts(cs, s, l);
                       const fits = picked !== null && own === picked;

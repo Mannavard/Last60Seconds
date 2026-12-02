@@ -247,3 +247,26 @@ describe('gadgets at the door (part 40)', () => {
     for (const r of n.rumors) expect(r.traitId).toBe(killer[r.layer]);
   });
 });
+
+describe('the second find: a note about a fear (Part 47)', () => {
+  it('lies apart from the paper, is found by a search, and only when the case has one', async () => {
+    const { createNight, search, findAt, allFound } = await import('../src/core/night');
+    const { Rng } = await import('../src/core/rng');
+    const killer = { sense: 'ear', phobia: 'lame', pattern: 'pedant', tool: 'axe' } as const;
+    for (let i = 0; i < 50; i++) {
+      const without = createNight(new Rng(`fn-${i}`), killer, { night: 2 });
+      expect(without.noteIndex).toBeNull();
+      const n = createNight(new Rng(`fn-${i}`), killer, { night: 2, note: true });
+      // The note changes nothing else about the night.
+      expect(n.evidenceIndex).toBe(without.evidenceIndex);
+      expect(n.noteIndex).not.toBeNull();
+      expect(n.noteIndex).not.toBe(n.evidenceIndex);
+      expect(findAt(n, n.noteIndex!)).toBe('note');
+      search(n, n.evidenceIndex);
+      expect(allFound(n)).toBe(false);
+      search(n, n.noteIndex!);
+      expect(n.foundNote).toBe(true);
+      expect(allFound(n)).toBe(true);
+    }
+  });
+});

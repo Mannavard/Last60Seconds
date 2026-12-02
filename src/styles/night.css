@@ -50,6 +50,7 @@
 }
 .pin__num em { font-style: normal; color: var(--red); margin-left: 2px; }
 .pin__flag { position: absolute; left: 50%; top: 100%; transform: translateX(-50%); font-size: 12px; color: var(--warn); text-shadow: 1px 1px 0 #000; }
+.pin__flag--note { color: #b9a6ff; }
 .pin--pick { cursor: pointer; }
 .pin--pick:hover::after, .pin--hl::after { border-color: #fff; }
 .pin--hl .pin__num { background: #fff; color: #000; border-color: #fff; }
@@ -112,6 +113,7 @@
 .spot__name { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .spot .chip { font-size: 11px; line-height: 15px; padding: 0 3px; }
 .spot__flag { position: absolute; top: 2px; right: 4px; color: var(--warn); font-size: 13px; }
+.spot__flag--note { color: #b9a6ff; }
 
 .night__actions { display: flex; flex-direction: column; gap: 10px; align-items: stretch; width: 100%; }
 .night__groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }

@@ -32,6 +32,9 @@ export interface NightState {
   /** Spots the player has searched tonight. */
   searched: number[];
   foundEvidence: boolean;
+  /** The second find: a note about someone's fear (Part 47); null when the case has none left. */
+  noteIndex: number | null;
+  foundNote: boolean;
   rumors: Rumor[];
   playerSpot: number | null;
   /** How many spots he checks tonight, before his habit adjusts it. */
@@ -62,6 +65,8 @@ export interface NightOptions {
   signLayers?: readonly LayerId[];
   /** Keep a found paper when killed (default true; lost on hard). */
   keepEvidence?: boolean;
+  /** A second find tonight: a note about someone's fear (only while the case has notes left). */
+  note?: boolean;
   /** Observations kept when killed in a spot (perk). */
   deadSeen?: number;
   /** Traits a lying rumour may name. */
@@ -94,8 +99,12 @@ export function createNight(rng: Rng, killer: Killer, opts: NightOptions = {}): 
   );
   // A fork of its own, so a lair night's house and signs are the same as an ordinary one's.
   const lair = opts.inside ? chooseLair(rng.fork('lair'), spots, killer, evidenceIndex) : null;
+  // Its own fork too: a night with a note keeps the house, the paper and the signs of one without.
+  const noteIndex = opts.note
+    ? rng.fork('note').pick(spots.map((s) => s.index).filter((i) => i !== evidenceIndex && i !== lair))
+    : null;
   return {
-    house, spots, evidenceIndex, rumors, playerSpot: null, clearCount: BALANCE.clearByNight[k] + (opts.extraChecks ?? 0), searched: [], foundEvidence: false,
+    house, spots, evidenceIndex, noteIndex, foundNote: false, rumors, playerSpot: null, clearCount: BALANCE.clearByNight[k] + (opts.extraChecks ?? 0), searched: [], foundEvidence: false,
     deadSeen: opts.deadSeen ?? BALANCE.observationsDead, keepEvidence: opts.keepEvidence ?? true,
     lair, odd: [], houseTold: false, ambushed: false,
   };
@@ -158,7 +167,18 @@ export function search(night: NightState, spotIndex: number): boolean {
   if (!night.searched.includes(spotIndex)) night.searched.push(spotIndex);
   night.spots[spotIndex].touched = true;
   if (spotIndex === night.evidenceIndex) night.foundEvidence = true;
+  if (spotIndex === night.noteIndex) night.foundNote = true;
   return spotIndex === night.evidenceIndex;
+}
+
+/** What lies in a spot: the paper, the note or nothing. */
+export function findAt(night: NightState, spotIndex: number): 'evidence' | 'note' | null {
+  return spotIndex === night.evidenceIndex ? 'evidence' : spotIndex === night.noteIndex ? 'note' : null;
+}
+
+/** Everything hidden in the house tonight is found: nothing left to search for. */
+export function allFound(night: NightState): boolean {
+  return night.foundEvidence && (night.noteIndex === null || night.foundNote);
 }
 
 /**
@@ -288,6 +308,8 @@ export interface NightOutcome {
   foundEvidence: boolean;
   /** Papers earned tonight: the ✉ found in a search (lost on death when `keepEvidence` is off). */
   clues: number;
+  /** Notes about someone's fear earned tonight (kept or lost like the paper). */
+  notes: number;
   /** How many observations the player keeps: the whole purge if alive, his first move if killed in a spot. */
   seen: number;
   /** You opened (or hid in) his hiding place on a lair night. */
@@ -306,19 +328,21 @@ export function resolveNight(night: NightState, plan: PurgePlan, fire: FireResul
   // A paper found during the search is yours even if he gets you afterwards — except on hard.
   const foundEvidence = night.foundEvidence;
   const clues = foundEvidence ? 1 : 0;
+  const notes = night.foundNote ? 1 : 0;
   const deadClues = night.keepEvidence ? clues : 0;
+  const kept = { clues: deadClues, notes: night.keepEvidence ? notes : 0 };
   if (isAmbush(night)) {
-    return { survived: false, caughtInOpen: false, killedAtOrder: 1, foundEvidence, clues: deadClues, seen: night.deadSeen, ambushed: true };
+    return { survived: false, caughtInOpen: false, killedAtOrder: 1, foundEvidence, ...kept, seen: night.deadSeen, ambushed: true };
   }
-  if (p === null) return { survived: false, caughtInOpen: true, killedAtOrder: null, foundEvidence, clues: deadClues, seen: 0 };
+  if (p === null) return { survived: false, caughtInOpen: true, killedAtOrder: null, foundEvidence, ...kept, seen: 0 };
   const at = plan.targets.indexOf(p);
   if (at >= 0) {
-    return { survived: false, caughtInOpen: false, killedAtOrder: at + 1, foundEvidence, clues: deadClues, seen: night.deadSeen };
+    return { survived: false, caughtInOpen: false, killedAtOrder: at + 1, foundEvidence, ...kept, seen: night.deadSeen };
   }
   if (fire?.fate === 'burned') {
-    return { survived: false, caughtInOpen: false, killedAtOrder: null, foundEvidence, clues: deadClues, seen: night.deadSeen, fire: 'burned' };
+    return { survived: false, caughtInOpen: false, killedAtOrder: null, foundEvidence, ...kept, seen: night.deadSeen, fire: 'burned' };
   }
-  return { survived: true, caughtInOpen: false, killedAtOrder: null, foundEvidence, clues, seen: BALANCE.observationsAlive, ...(fire ? { fire: fire.fate } : {}) };
+  return { survived: true, caughtInOpen: false, killedAtOrder: null, foundEvidence, clues, notes, seen: BALANCE.observationsAlive, ...(fire ? { fire: fire.fate } : {}) };
 }
 
 /**

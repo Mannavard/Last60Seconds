@@ -76,36 +76,40 @@ describe('training case', () => {
     expect(again).toMatchObject({ kind: 'solved', reward: 0 });
   });
 
-  it('the lesson ends on three doubles: the axe leaves five, the limp four, the paper three — then the day', async () => {
+  it('the lesson walks the funnel: the ear leaves five, the paper four, the faces two — the search ends it', async () => {
     const { TRAINING_CASE } = await import('../src/data/cases');
-    const { cycleMark, inPlay, takeEvidence, weaponAt } = await import('../src/core/caseGen');
+    const { cycleMark, inPlay, knownTrait, takeEvidence, weaponAt } = await import('../src/core/caseGen');
     const { interrogate, searchHome, statementOf } = await import('../src/core/day');
     const { createNight } = await import('../src/core/night');
     const { Rng } = await import('../src/core/rng');
+    const { profileOf } = await import('../src/data/traits');
     const r = { ...createRun(TRAINING_CASE, 'training'), tutorial: true };
     const { cs } = r;
     const left = () => cs.suspects.filter((s) => inPlay(cs, s)).map((s) => s.index);
-    // The briefing's axe is a fact: only the five who hold one are left.
+    // The briefing's axe is a fact, but nobody's file has a weapon: everyone is still in.
+    expect(left()).toHaveLength(8);
+    // Night 1 at the door: he limps and listens — the lesson makes sure both are heard right.
+    const n = createNight(new Rng('t').fork('n'), cs.killer, { night: 1, signLayers: ['phobia', 'sense'], rumorTruth: 1 });
+    expect(n.rumors.map((x) => x.layer).sort()).toEqual(['phobia', 'sense']);
+    // The limp sets nobody apart yet: fears aren't on file.
+    cycleMark(cs, 'phobia', 'lame');
+    expect(left()).toHaveLength(8);
+    cycleMark(cs, 'sense', 'ear');
     expect(left()).toHaveLength(5);
     expect(left()).toContain(cs.killerIndex);
-    // Night 1 at the door: his limp — the lesson makes sure it is heard, and heard right.
-    const n = createNight(new Rng('t').fork('n'), cs.killer, { night: 1, signLayers: ['phobia', 'sense'], rumorTruth: 1 });
-    expect(n.rumors[0]).toMatchObject({ layer: 'phobia', traitId: 'lame' });
-    cycleMark(cs, 'phobia', 'lame');
-    expect(left()).toHaveLength(4);
-    // Night 2: the paper in the house is one double's alibi.
+    for (const i of left()) expect(knownTrait(cs, cs.suspects[i], 'pattern')).toBe(cs.killer.pattern);
+    // Night 2: the paper in the house is one of them's alibi.
     const paper = takeEvidence(cs)!;
     expect(paper.kind).toBe('alibi');
     expect(paper.about).not.toBe(cs.killerIndex);
-    const three = left();
-    expect(three).toHaveLength(3);
-    expect(three).toContain(cs.killerIndex);
-    // Three men nobody can tell apart by the file.
-    for (const i of three) expect(cs.suspects[i].traits).toEqual(cs.killer);
-    // The day: one proves it, one has no alibi, the killer tells a story.
-    for (const i of three) interrogate(r, i);
-    const said = three.map((i) => statementOf(r, i));
-    expect(said.sort()).toEqual(['alibi', 'none', 'story']);
+    const four = left();
+    expect(four).toHaveLength(4);
+    // Four people nobody can tell apart by the file; one of them walks straight.
+    expect(four.filter((i) => cs.suspects[i].traits.phobia !== cs.killer.phobia)).toHaveLength(1);
+    for (const i of four) expect(profileOf({ ...cs.suspects[i].traits, phobia: cs.killer.phobia })).toEqual(profileOf(cs.killer));
+    // The day: the walker shows he doesn't limp, one proves where he was, one has no alibi, the killer tells a story.
+    for (const i of four) interrogate(r, i);
+    expect(four.map((i) => statementOf(r, i)).sort()).toEqual(['alibi', 'none', 'none', 'story']);
     expect(statementOf(r, cs.killerIndex)).toBe('story');
     expect(left()).toHaveLength(2);
     // The innocent without an alibi: an empty search. His place: the axe.
