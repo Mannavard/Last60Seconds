@@ -98,6 +98,8 @@ export const sfx = {
   crackle: () => noise(0.04 + Math.random() * 0.05, 0.12 + Math.random() * 0.1, 1500 + Math.random() * 1500),
   /** A light switch: one dry click. */
   click: () => { tone(2400, 0.02, 'square', 0.05); noise(0.03, 0.15, 3000); },
+  /** The breaker thrown: a heavy clunk, and the hum of the house stops. */
+  breaker: () => { tone(2000, 0.02, 'square', 0.05); noise(0.09, 0.5, 700); tone(70, 0.18, 'square', 0.07, -30); later(120, () => tone(50, 0.5, 'sine', 0.05, -20)); },
   /** A long uneasy breath out. */
   exhale: () => noise(0.55, 0.12, 450),
   /** A match struck — and no whoosh after it. */
