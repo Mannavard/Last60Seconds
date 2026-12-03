@@ -6,6 +6,7 @@ import { run } from '../../state/run';
 import { chosen, night } from '../../state/night';
 import { TAG_IDS, type TagId } from '../../data/tags';
 import { TagChip } from './TagChip';
+import { VerdictMark } from './Pix';
 import { answerWelcome, coach, coachDone, isTourStep, safeHint, skipTutorial, taskDone } from '../../state/tutorial';
 import { TRAINING_CASE } from '../../data/cases';
 import { go } from '../router';
@@ -358,6 +359,7 @@ function coachText(text: string, marks?: CoachStep['tags']) {
   /* {tag} becomes a chip, **word** becomes bold. */
   return text.split(/(\{\w+\}|\*\*[^*]+\*\*)/).map((part, i) => {
     const tag = /^\{(\w+)\}$/.exec(part)?.[1];
+    if (tag === 'danger' || tag === 'safe') return <VerdictMark key={i} kind={tag === 'danger' ? 'bad' : 'good'} size={16} />;
     if (tag && (TAG_IDS as readonly string[]).includes(tag)) return <TagChip key={i} tag={tag as TagId} mark={marks?.[tag as TagId]} />;
     if (/^\*\*[^*]+\*\*$/.test(part)) return <strong key={i}>{part.slice(2, -2)}</strong>;
     return part;
