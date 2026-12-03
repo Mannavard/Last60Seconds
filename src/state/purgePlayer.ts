@@ -54,7 +54,9 @@ export const finished = signal(false);
 export const revealed = computed(() => finished.value && !blackout.value);
 export const speed = signal(1);
 export const flash = signal(0);
-export const log = signal<string[]>([]);
+/** The hunt's story feed, newest first; each line keeps its id so older ones only slide down and are never redrawn. */
+export const log = signal<{ id: number; text: string }[]>([]);
+let logId = 0;
 export const nightClues = signal<Clue[]>([]);
 export const nightSeen = signal<Observation[]>([]);
 /** The fire clock (fire.ts ticks), or null while nothing burns. */
@@ -87,7 +89,7 @@ function vibrate(ms: number): void {
 
 function say(line: string): void {
   if (blackout.value) return;
-  log.value = [line, ...log.value].slice(0, 4);
+  log.value = [{ id: ++logId, text: line }, ...log.value].slice(0, 8);
 }
 
 export function resetPurge(): void {

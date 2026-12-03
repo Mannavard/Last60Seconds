@@ -213,8 +213,14 @@
 .flash--on { opacity: 0.6; transition: none; }
 
 .purge-log { display: flex; gap: 10px; align-items: center; justify-content: space-between; }
-.purge-log ul { list-style: none; margin: 0; padding: 0; font-size: 15px; color: var(--dim); min-height: 44px; }
-.purge-log li.now { color: var(--fg); }
+.purge-log ul { list-style: none; margin: 0; padding: 0; font-size: 15px; color: var(--dim); min-height: 44px; max-height: 38vh; overflow: hidden; }
+.purge-log li { margin-bottom: 4px; opacity: 0.55; }
+.purge-log li:nth-child(n+4) { opacity: 0.35; }
+.purge-log li:nth-child(n+6) { opacity: 0.2; }
+.purge-log li.now { color: var(--fg); opacity: 1; animation: log-in 0.7s ease-out; }
+/* a fresh line surfaces from a washed-out flash into normal text; the older ones just settle lower */
+@keyframes log-in { from { opacity: 0; color: #fff; filter: brightness(2.2); transform: translateY(-4px); } to { opacity: 1; filter: none; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .purge-log li.now { animation: none; } }
 
 .night-result { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; border-color: var(--ok); }
 .night-result h2 { color: var(--ok); }

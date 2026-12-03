@@ -130,7 +130,10 @@ export function Night() {
       <div style={{ width: `${ph === 'purge' ? 0 : (timeLeft.value / phaseTotal.value) * 100}%` }} />
     </div>
   );
-  const journal = <Button small disabled={ph === 'purge'} onClick={() => go('dossier', { fromNight: true })}>ДОСКА</Button>;
+  // The board is shut during the hunt, so its slot in the bar holds the speed switch instead.
+  const journal = ph === 'purge' && !finished.value
+    ? <Button small onClick={toggleSpeed}>{speed.value === 1 ? 'УСКОРИТЬ ×3' : 'ОБЫЧНО ×1'}</Button>
+    : <Button small disabled={ph === 'purge'} onClick={() => go('dossier', { fromNight: true })}>ДОСКА</Button>;
   // The very first night of the lesson is only about listening and hiding: no lamp, no searching yet.
   const tools = !lessonOne;
   const searchable = canSearch();
@@ -288,9 +291,8 @@ function PurgeLog() {
   return (
     <div class="purge-log panel">
       <ul aria-live="polite">
-        {log.value.map((line, i) => <li key={line + i} class={i === 0 ? 'now' : ''}>{line}</li>)}
+        {log.value.map((line, i) => <li key={line.id} class={i === 0 ? 'now' : ''}>{line.text}</li>)}
       </ul>
-      <Button small onClick={toggleSpeed}>{speed.value === 1 ? 'УСКОРИТЬ ×3' : 'ОБЫЧНО ×1'}</Button>
     </div>
   );
 }
