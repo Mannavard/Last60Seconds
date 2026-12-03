@@ -31,6 +31,8 @@ export interface CoachCtx {
   /** The spot the player stands at, and the one the lesson lights up as safe. */
   spot?: { name: string; tags: TagId[] } | null;
   hint?: { name: string; tags: TagId[] } | null;
+  /** His height as the agent saw it in light, in the journal's words. */
+  height?: string | null;
   /** Whose home the weapon was found in. */
   armed?: string | null;
   /** The day: how many of those in the case are questioned, of how many. */
@@ -38,8 +40,13 @@ export interface CoachCtx {
 }
 
 type Line = string | ((c: CoachCtx) => string | null | undefined);
+/** A page that points somewhere else than the step's target — or, with `at: null`, at nothing: it sits in the middle. */
+interface AtPage { say: Line; at: string | null }
+type Page = Line | AtPage;
 /** One page, or several (a page that comes out empty is skipped). */
-export type Lines = Line | Line[];
+export type Lines = Page | Page[];
+/** A page filled in: its words, and what it points at (null — nothing, the middle of the screen). */
+export interface PageOut { text: string; at: string | null | undefined }
 
 export interface CoachStep {
   id: string;
@@ -56,8 +63,8 @@ export interface CoachStep {
   run?: boolean;
   /** Freezes the hunt while open (the lesson's look at him in light). */
   freeze?: boolean;
-  /** Draws his three possible heights beside the words. */
-  ruler?: boolean;
+  /** A task note that sits low in the middle of the screen, not beside a huge target (the whole map). */
+  low?: boolean;
   /** Own buttons instead of "Понятно": the welcome offer at a new game, the offer of the trial case after the tour. */
   choice?: 'welcome' | 'trial';
 }
@@ -91,13 +98,18 @@ export const COACH: Record<string, CoachStep> = {
     id: 'n1-intro',
     target: '.night-side__clock, .hud',
     text: [
-      'Дышите ровно. Это чужая память: дом жертвы за минуту до того, как он пришёл. Дело старое и закрытое, здесь никто не умрёт.',
-      'Полоса наверху — сколько осталось тишины. Кончится — он поднимется по лестнице, готовы вы или нет. Пока я говорю, она стоит.',
+      { at: null, say: 'Дышите ровно. Это чужая память: дом жертвы за минуту до того, как он пришёл. Дело старое и закрытое, здесь никто не умрёт.' },
+      {
+        at: null,
+        say: 'Ночь идёт в три стадии.\nПодготовка — его ещё нет: осмотрите дом и укрытия.\nТревога — он за дверью: слушайте и прячьтесь.\nОхота — он ищет, а вы смотрите, как.',
+      },
+      'Сейчас подготовка. Полоса наверху — сколько её осталось. Выйдет время — он поднимется, готовы вы или нет. Пока я говорю, оно стоит.',
     ],
   },
   'n1-touch': {
     id: 'n1-touch',
     target: '.map, .spots',
+    low: true,
     task: () => 'Подойдите к любому укрытию',
     text: (c) => `Пройдитесь по дому. Укрытия на карте в пунктирных рамках, ${c.desk ? 'справа' : 'внизу'} — тем же списком.`,
   },
@@ -123,15 +135,16 @@ export const COACH: Record<string, CoachStep> = {
     target: '.night__actions .btn--go',
     run: true,
     task: () => 'Нажмите «Дальше», когда осмотритесь',
-    text: 'Время пошло. Осмотритесь. Не нажмёте сами — он придёт, когда кончится полоса.',
+    text: 'Время пошло. Осмотритесь. Не нажмёте сами — он придёт, когда время выйдет.',
   },
   'n1-limp': {
     id: 'n1-limp',
     target: '.snd--new, .night__rumor',
     tags: { high: 'good' },
     text: [
-      'Слышите? Шарк… тук. Это он на лестнице. Волочит ногу.',
-      'С такой ногой наверх не лезут. Всё, где {high}, для вас безопасно: щит под звуком об этом, и такие же щиты встали на укрытиях.',
+      'Здесь всё, что слышно из-за двери. Одно слышно точно, другое — «не уверен»: могло и почудиться. Сегодня вы всё услышите верно.',
+      'Первое: шаги неровные, он волочит ногу. С такой ногой наверх не лезут.',
+      'Туда, где {high}, он, скорее всего, не сунется: щит под звуком об этом, такие же щиты встали на укрытиях. Но щит — не гарантия: бывает, жгут или крушат всё подряд.',
     ],
   },
   'n1-ear': {
@@ -139,7 +152,7 @@ export const COACH: Record<string, CoachStep> = {
     target: '.snd--new, .night__rumor',
     tags: { noise: 'bad' },
     text: [
-      'Шаги стихли у самой двери. Он стоит и слушает.',
+      'Второе: шаги стихли у самой двери. Он стоит и слушает.',
       'Кто охотится на слух, первым идёт туда, где {noise}: скрипит, звенит, гудит. Треугольник — опасно. Те же треугольники встали на карте.',
     ],
   },
@@ -149,7 +162,7 @@ export const COACH: Record<string, CoachStep> = {
     tags: { wood: 'bad', noise: 'bad', high: 'good' },
     task: () => 'Встаньте в зелёное место и нажмите «Я готов»',
     text: [
-      'Он берётся за ручку. Сложим, что знаем: топор тянет к {wood}, слух — к {noise}, а нога не пустит туда, где {high}.',
+      { at: null, say: 'Он у двери, времени мало. Сложим, что знаем: топор тянет к {wood}, слух — к {noise}, а нога не пустит туда, где {high}.' },
       (c) =>
         `Одно место я отметила зелёным.${
           c.hint?.tags.includes('wood') ? ' Да, там {wood}, и топор туда тянет. Но страх сильнее руки: наверх он не полезет.' : ' Посмотрите на его значки — поймёте, почему он туда не сунется.'
@@ -160,24 +173,20 @@ export const COACH: Record<string, CoachStep> = {
     id: 'n1-purge',
     target: '.map',
     passive: true,
-    text: 'Он вошёл. Смотрите, куда он идёт первым и что обходит стороной — всё это окажется в журнале.',
+    text: 'Он вошёл. Смотрите, куда он идёт первым и что обходит стороной — всё это окажется на доске.',
   },
   'n1-light': {
     id: 'n1-light',
     target: '.hunter',
     freeze: true,
-    ruler: true,
-    text: [
-      'Стоп. Он вышел на свет.',
-      'В темноте он тень, по ней ничего не скажешь. А тут виден рост. Сравните с тремя силуэтами и запомните, какой ближе: в журнале спрошу.',
-    ],
+    text: 'Стоп. Он вышел на свет — теперь его можно рассмотреть. В темноте он тень, а тут виден рост. Запомните его.',
   },
   'n1-result': {
     id: 'n1-result',
     target: '.night-result',
     text: [
-      'Ушёл. Вы живы. Вот что после него осталось: что открыто, что сломано, что выдернуто из розетки.',
-      'Имён тут нет, только следы. Что они значат, решаете вы. Для этого есть журнал.',
+      'Ушёл. Вы живы. Здесь всё, что вы за ночь увидели и услышали, и что он оставил после себя.',
+      'Соберём это и перенесём на доску расследования. Там и решим, кто он.',
     ],
   },
 
@@ -186,7 +195,7 @@ export const COACH: Record<string, CoachStep> = {
     id: 'j-tabs',
     target: '.journal__board',
     text: [
-      'Ваш журнал. Это досье Отдела: восемь человек, кто мог это сделать. У каждого записаны рост, пол, чутьё и повадка.',
+      'Доска расследования. Это досье Отдела: восемь человек, кто мог это сделать. У каждого записаны рост, пол, чутьё и повадка.',
       'Пока под подозрением все — вы о нём ещё ничего не записали. Запишем.',
     ],
   },
@@ -199,19 +208,19 @@ export const COACH: Record<string, CoachStep> = {
   'j-mark': {
     id: 'j-mark',
     target: '[data-layer="sense"], [data-layer="phobia"]',
-    task: () => 'Отметьте: он слушал у двери и хромал',
+    task: () => 'Отметьте «Охотится на звук» и «Не поднимается наверх»',
     text: [
       'Тут вы записываете его. Нажмите на строку — ✓ «видел». Ещё раз — ✗ «точно нет». Третий раз стирает.',
-      'За дверью он слушал и волочил ногу. Это чутьё и фобия.',
+      'Мы слышали, как он прислушивался у двери и как волочил ногу. Давайте это отметим.',
     ],
   },
   'j-height': {
     id: 'j-height',
     target: '.jd-ss--looks, [data-layer="height"]',
-    task: () => 'Отметьте рост, каким вы его видели',
+    task: () => 'Отметьте рост, который видели',
     text: [
       'Рост и пол за дверью не услышишь, их можно только увидеть.',
-      'Вы видели его на свету. Отметьте рост, каким запомнили.',
+      (c) => `Он выходил на свет. Отметьте рост, который видели сами.${c.height ? ` На мой взгляд, он был ${c.height}.` : ''}`,
     ],
   },
   'j-dark': {
@@ -227,7 +236,10 @@ export const COACH: Record<string, CoachStep> = {
     target: '[data-layer="tool"]',
     text: [
       'Топор вписан без вас: его знали ещё до погружения. Такие строки помечены «факт», их не изменить.',
-      'Остальное оставьте пустым. Повадку он сегодня не показал, пол под балахоном не разглядеть. Пустая строка никого не гасит, а ошибка погасит не того.',
+      {
+        at: '[data-layer="pattern"], .jd-ss--looks',
+        say: 'А это оставьте пустым. Повадку он сегодня не показал, пол под балахоном не разглядеть. Пустая строка никого не гасит, а ошибка погасит не того.',
+      },
     ],
   },
   'j-notes': {
@@ -240,7 +252,7 @@ export const COACH: Record<string, CoachStep> = {
     id: 'j-notes2',
     target: '.jd-notes, .journal__notes',
     text: [
-      'Каждая карточка — одна сторона ночи. «Видел из укрытия» — куда он шёл и что обошёл. «Слышал за дверью» — звуки на лестнице. «Нашёл утром» — следы.',
+      'Каждая карточка — одна сторона ночи. «Видел из укрытия» — куда он шёл и что обошёл. «Слышал» — звуки, точные и не очень. «Осталось после него» — следы.',
       'Здесь только то, что было. Сомневаетесь в отметке — загляните сюда и вспомните, как всё прошло.',
     ],
   },
@@ -270,10 +282,7 @@ export const COACH: Record<string, CoachStep> = {
   'n2-intro': {
     id: 'n2-intro',
     target: '.night-side__clock, .hud',
-    text: [
-      'Другой дом, другая жертва. Убийца тот же.',
-      'Сегодня я придержу время: пока вы не найдёте то, что здесь спрятано, он не придёт. Осмотримся спокойно.',
-    ],
+    text: { at: null, say: 'Другой дом, другая жертва. Убийца тот же. Сегодня я придержу время: пока не найдём то, что здесь спрятано, он не придёт. Осмотримся спокойно.' },
   },
   'n2-papers': {
     id: 'n2-papers',
@@ -298,14 +307,14 @@ export const COACH: Record<string, CoachStep> = {
     target: '.room-uv, .room--uv',
     run: true,
     task: () => 'Подойдите к укрытию в светящейся комнате',
-    text: 'Проступило. Сюда часто ходили, и в списке эта комната тоже помечена. Бумага в одном из её укрытий.',
+    text: 'Видите, засветилось? Сюда часто ходили, и в списке эта комната тоже помечена. Бумага в одном из её укрытий.',
   },
   'n2-search': {
     id: 'n2-search',
-    target: '.night__group--acts .btn, .spot-card__act, .pin-act',
+    target: '.spot-card, .night__group--acts .btn, .pin-act',
     run: true,
     task: () => 'Обыщите укрытие',
-    text: 'Теперь руками. Обыск — пара секунд, и часы при этом идут.',
+    text: 'Теперь руками. Сейчас ищем без спешки. В настоящем деле так не выйдет: пока вы ищете, время идёт.',
   },
   'n2-again': {
     id: 'n2-again',
@@ -329,13 +338,13 @@ export const COACH: Record<string, CoachStep> = {
     target: '.room-uv, .room--uv',
     run: true,
     task: () => 'Найдите бумагу — она где-то рядом',
-    text: 'Не то, но не выбрасывайте: в таких записках видно, кто чего боится. Прочтём в журнале. А бумага где-то рядом.',
+    text: 'Не то, но не выбрасывайте: в таких записках видно, кто чего боится. Прочтём на доске. А бумага где-то рядом.',
   },
   'n2-found': {
     id: 'n2-found',
     target: '.night__actions .btn--go',
     task: () => 'Нажмите «Дальше»',
-    text: 'Обе у вас, прочтём в журнале. Время снова пошло.',
+    text: 'Обе у вас, прочтём на доске. Время снова пошло.',
   },
   'n2-alone': {
     id: 'n2-alone',
@@ -433,7 +442,7 @@ export const COACH: Record<string, CoachStep> = {
     target: '.screen__foot .btn--danger',
     task: (c) => `Арестуйте: «Арестовать», потом ${c.armed ?? 'карточка'}`,
     text: [
-      (c) => `Топор нашёлся. ${c.armed ?? 'Этот человек'} без алиби, с историей, которую не проверишь. Чутьё сходится с журналом, хромота — с тем, что вы слышали на лестнице.`,
+      (c) => `Топор нашёлся. ${c.armed ?? 'Этот человек'} без алиби, с историей, которую не проверишь. Чутьё сходится с доской, хромота — с тем, что вы слышали на лестнице.`,
       'Орудие дома — это уже доказательство. Хватит.',
     ],
   },
@@ -480,9 +489,15 @@ export const COACH: Record<string, CoachStep> = {
 /** Office tour, in order (it opens with the welcome offer 'o-hello', which isn't part of it). */
 export const TOUR = ['o-desk', 'o-gear', 'o-cabinet', 'o-people', 'o-goals', 'o-trial'] as const;
 
-/** A step's pages, filled in for what's on screen. */
-export function stepLines(step: CoachStep, c: CoachCtx): string[] {
+/** A step's pages, filled in for what's on screen; `at` undefined — the step's own target. */
+export function stepPages(step: CoachStep, c: CoachCtx): PageOut[] {
   const raw = step.text;
   const list = Array.isArray(raw) ? raw : [raw];
-  return list.map((l) => (typeof l === 'string' ? l : l(c))).filter((l): l is string => Boolean(l));
+  const fill = (l: Line) => (typeof l === 'string' ? l : l(c));
+  return list
+    .map((p) => (typeof p === 'object' ? { text: fill(p.say), at: p.at } : { text: fill(p), at: undefined }))
+    .filter((p): p is PageOut => Boolean(p.text));
 }
+
+/** Just the words of a step's pages. */
+export const stepLines = (step: CoachStep, c: CoachCtx): string[] => stepPages(step, c).map((p) => p.text);

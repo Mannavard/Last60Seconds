@@ -87,11 +87,12 @@ export function beginNight(): void {
   stopTimer();
   // Passive gadgets (peephole, camera, baby monitor) work for one night and are spent when it starts;
   // the UV lamp is spent only when switched on.
-  const atHand = gadgetsAtHand(progress.value);
+  // The lesson is the same for everyone: what the agent owns stays in the locker (nothing is spent either).
+  const atHand = r.tutorial ? [] : gadgetsAtHand(progress.value);
   // The lesson's second night is about the lamp: the Department lends one, whatever is left in stock.
   const lent = lendsUv(r);
   gadgetsTonight.value = lent && !atHand.includes('uv') ? [...atHand, 'uv'] : atHand;
-  mods = nightMods(progress.value.perks, atHand, talents(progress.value));
+  mods = r.tutorial ? nightMods([], [], []) : nightMods(progress.value.perks, atHand, talents(progress.value));
   const passive = atHand.filter((g) => g !== 'uv');
   if (passive.length) updateProgress((p) => passive.forEach((g) => spendGadget(p, g)));
   const opts: Parameters<typeof createNight>[2] = {
@@ -143,8 +144,9 @@ export function beginNight(): void {
   mods.reconSeconds = Math.round(mods.reconSeconds * scale);
   mods.hideSeconds = Math.round(mods.hideSeconds * scale);
   startPhase('recon', mods.reconSeconds);
-  // Night 1 opens on the card with the three stages; the clock waits for it. Later nights go straight in.
-  diving.value = r.cs.night === 1;
+  // Every night waits for the agent to be ready. The lesson's first two nights don't: Dr. Welz opens them
+  // herself (and holds the clock while she talks).
+  diving.value = !(r.tutorial && r.cs.night <= 2);
   if (diving.value) stopTimer();
 }
 

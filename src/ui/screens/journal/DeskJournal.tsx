@@ -295,7 +295,7 @@ export function SuspectFile({ r, s, onClose, onStrike }: { r: Run; s: Suspect; o
         <button class="jd-file__x" type="button" aria-label="Закрыть" onClick={onClose}>✕</button>
       </div>
       <table class="jd-cmp">
-        <thead><tr><th /><th>В ЖУРНАЛЕ</th><th>У НЕГО</th><th /></tr></thead>
+        <thead><tr><th /><th>НА ДОСКЕ</th><th>У НЕГО</th><th /></tr></thead>
         <tbody>
           {rows.map((x) => (
             <tr key={x.head}>
@@ -317,7 +317,7 @@ export function SuspectFile({ r, s, onClose, onStrike }: { r: Run; s: Suspect; o
 }
 
 // ---------- Notes: a card per kind of note, every night in it ----------
-type Kind = Observation['kind'] | 'rumor';
+type Kind = Observation['kind'] | 'rumor' | 'rumor-sure';
 interface Group { id: string; head: string; kinds: Kind[]; tone: string }
 const PHASES: { id: string; head: string; groups: Group[] }[] = [
   {
@@ -330,8 +330,13 @@ const PHASES: { id: string; head: string; groups: Group[] }[] = [
       { id: 'behavior', head: 'Что делал', kinds: ['behavior', 'weapon', 'blind'], tone: 'violet' },
     ],
   },
-  { id: 'heard', head: 'СЛЫШАЛ ЗА ДВЕРЬЮ', groups: [{ id: 'rumor', head: 'На слух — можно ослышаться', kinds: ['rumor'], tone: 'warn' }] },
-  { id: 'morning', head: 'НАШЁЛ УТРОМ', groups: [{ id: 'trace', head: 'Следы', kinds: ['trace'], tone: 'warn' }] },
+  {
+    id: 'heard', head: 'СЛЫШАЛ', groups: [
+      { id: 'sure', head: 'Точно слышал', kinds: ['rumor-sure'], tone: 'warn' },
+      { id: 'rumor', head: 'Не уверен — мог ослышаться', kinds: ['rumor'], tone: 'grey' },
+    ],
+  },
+  { id: 'morning', head: 'ОСТАЛОСЬ ПОСЛЕ НЕГО', groups: [{ id: 'trace', head: 'Следы', kinds: ['trace'], tone: 'warn' }] },
 ];
 
 interface Item { night: number; kind: Kind; text: string; spots?: { num: number; name: string; tags: readonly TagId[] }[]; tags?: readonly TagId[] }
@@ -345,7 +350,7 @@ function itemsOf(r: Run): Item[] {
       if ((o.kind === 'drawn' || o.kind === 'avoided') && o.spot) return { night, kind: o.kind, text: o.text, spots: [{ ...o.spot, name: quoted(o.text, o.spot.name) }] };
       return { night, kind: o.kind, text: o.text, tags: o.kind === 'fearless' ? o.tags : o.spot?.tags };
     }),
-    ...r.rumors.filter((x) => x.night === night).map((x): Item => ({ night, kind: 'rumor', text: x.text })),
+    ...r.rumors.filter((x) => x.night === night).map((x): Item => ({ night, kind: x.sure ? 'rumor-sure' : 'rumor', text: x.text })),
   ]);
 }
 
@@ -414,5 +419,33 @@ export function DeskNotes({ r }: { r: Run }) {
         <PaperPile list={found} suspects={r.cs.suspects} />
       </div>
     </section>
+  );
+}
+
+/**
+ * One night's notes, as they go onto the board: the summary at the end of a night. The same groups
+ * as the Notes tab, so the player recognises them there.
+ */
+export function NightNotes({ r, night }: { r: Run; night: number }) {
+  const all = itemsOf(r).filter((i) => i.night === night);
+  if (!all.length) return null;
+  return (
+    <div class="nr-notes">
+      {PHASES.map((p) => {
+        const groups = p.groups.map((g) => ({ g, list: all.filter((i) => g.kinds.includes(i.kind)) })).filter((x) => x.list.length);
+        if (!groups.length) return null;
+        return (
+          <section key={p.id} class="night-result__sec">
+            <h3>{p.head}</h3>
+            {groups.map(({ g, list }) => (
+              <div key={g.id} class={`nr-notes__g jd-g--${g.tone}`}>
+                <b>{g.head}</b>
+                <ul>{list.map((it, j) => <Entry key={j} it={it} />)}</ul>
+              </div>
+            ))}
+          </section>
+        );
+      })}
+    </div>
   );
 }

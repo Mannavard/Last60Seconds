@@ -13,6 +13,7 @@ import { Button } from '../components/Button';
 import { EvidenceCard } from '../components/EvidenceCard';
 import { HouseMap } from '../components/HouseMap';
 import { Observations } from '../components/Observations';
+import { NightNotes } from './journal/DeskJournal';
 import { PaperIcon } from '../components/PaperIcon';
 import { SoundToggle } from '../components/SoundToggle';
 import { SpotStrip } from '../components/SpotStrip';
@@ -129,7 +130,7 @@ export function Night() {
       <div style={{ width: `${ph === 'purge' ? 0 : (timeLeft.value / phaseTotal.value) * 100}%` }} />
     </div>
   );
-  const journal = <Button small disabled={ph === 'purge'} onClick={() => go('dossier', { fromNight: true })}>ЖУРНАЛ</Button>;
+  const journal = <Button small disabled={ph === 'purge'} onClick={() => go('dossier', { fromNight: true })}>ДОСКА</Button>;
   // The very first night of the lesson is only about listening and hiding: no lamp, no searching yet.
   const tools = !lessonOne;
   const searchable = canSearch();
@@ -246,24 +247,16 @@ const FIRE_LINE: Record<string, string> = {
   saved: 'Огонь отрезал выход, но до тебя не дошёл: пожарные успели. Часть следов сгорела. ',
 };
 
-/**
- * Before the first night of a case: how a night goes. The house is ready behind it, the clock waits.
- * Stage names stay true whether he comes in from outside or was in the house all along.
- */
+/** Before each night: you're in her memory now; the clock starts when you are ready. */
 function Dive() {
   const r = run.value!;
   return (
     <div class="dive" role="dialog" aria-modal="true" aria-labelledby="dive-title">
       <div class="dive__card panel">
-        <span class="dive__kicker">ПОГРУЖЕНИЕ 1 ИЗ {r.cs.maxNights}</span>
+        <span class="dive__kicker">ПОГРУЖЕНИЕ {r.cs.night} ИЗ {r.cs.maxNights}</span>
         <h2 id="dive-title">ЧУЖАЯ ПАМЯТЬ</h2>
-        <p>Дом жертвы в ночь убийства. Каждая ночь идёт в три стадии:</p>
-        <ol class="dive__phases">
-          <li><b>Подготовка.</b> Время подготовиться к его приходу: осмотрите дом и укрытия — где они и какие они.</li>
-          <li><b>Тревога.</b> Убийца рядом. Изучите его возможные повадки, найдите подходящее укрытие и спрячьтесь.</li>
-          <li><b>Охота.</b> Он ищет. Внимательно наблюдайте за его повадками.</li>
-        </ol>
-        <Button variant="go" onClick={startDive}>НАЧАТЬ ▶</Button>
+        <p>Вы — жертва, за минуту до его прихода. Время пойдёт, когда будете готовы.</p>
+        <Button variant="go" onClick={startDive}>ГОТОВ ▶</Button>
       </div>
     </div>
   );
@@ -319,7 +312,7 @@ function NightResult() {
       : o.fire === 'burned'
         ? `Тебя он не нашёл. Но огонь добрался до тебя раньше, чем ты до выхода.${carried}`
         : o.survived
-          ? `${FIRE_LINE[o.fire ?? ''] ?? ''}Он ушёл. Осталось то, что он оставил после себя.`
+          ? `${FIRE_LINE[o.fire ?? ''] ?? ''}Он ушёл. Всё, что ты увидел и услышал за ночь, — на доску.`
           : `Он нашёл тебя ${o.killedAtOrder}-м по счёту.${carried}`;
 
   const carriedAny = clues.length > 0 || nightMemories.value.length > 0 || lost;
@@ -352,14 +345,19 @@ function NightResult() {
             ))}
           </section>
         )}
-        {seen.length > 0 && (
-          <section class="night-result__sec">
-            <h3>ЧТО ТЫ ВИДЕЛ</h3>
-            <Observations items={seen} />
-          </section>
+        {/* What goes onto the board tonight: what he was seen doing, what was heard, what he left. */}
+        {o.survived && run.value ? (
+          <NightNotes r={run.value} night={run.value.cs.night} />
+        ) : (
+          seen.length > 0 && (
+            <section class="night-result__sec">
+              <h3>ЧТО ТЫ ВИДЕЛ</h3>
+              <Observations items={seen} />
+            </section>
+          )
         )}
       </div>
-      <Button variant="go" onClick={() => go('dossier', { fromNight: false })}>В ЖУРНАЛ ▶</Button>
+      <Button variant="go" onClick={() => go('dossier', { fromNight: false })}>НА ДОСКУ ▶</Button>
     </div>
   );
 }

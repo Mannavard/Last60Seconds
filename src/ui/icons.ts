@@ -233,6 +233,6 @@ export type Verdict = 'bad' | 'good' | 'mixed';
 /** What the signs make of a spot: a shape, a colour and a word. */
 export const VERDICT: Record<Verdict, { icon: string; color: string; word: string }> = {
   bad: { icon: 'warn', color: '#ff3d55', word: 'опасно' },
-  good: { icon: 'safe', color: '#a8d67c', word: 'безопасно' },
+  good: { icon: 'safe', color: '#a8d67c', word: 'надёжнее' },
   mixed: { icon: 'mixed', color: '#f0c050', word: 'спорно' },
 };

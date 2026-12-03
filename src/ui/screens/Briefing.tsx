@@ -60,11 +60,11 @@ export function Briefing() {
                 <p class="clue-box__fact">
                   → {LAYER_NAMES[known.layer]}: <b>{hintTrait.name}</b> — {hintTrait.desc}
                 </p>
-                <p class="dim">Уже отмечено в журнале.</p>
+                <p class="dim">Уже отмечено на доске.</p>
               </>
             ) : fugitive ? (
               <>
-                <p>Твой старый журнал по нему — всё на месте:</p>
+                <p>Твоя старая доска по нему — всё на месте:</p>
                 {fugitive.revealed.map((l) => {
                   const t = (TRAITS[l] as Record<string, TraitDef>)[fugitive.killer[l]];
                   return <p key={l} class="clue-box__fact">→ {LAYER_NAMES[l]}: <b>{t.name}</b> — факт</p>;

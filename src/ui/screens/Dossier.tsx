@@ -167,7 +167,7 @@ export function Dossier() {
   const against = (s: Suspect) => {
     const out: string[] = [];
     const m = profileMatch(cs, s.index);
-    if (m) out.push(`совпадает с журналом: ${m} из ${SUSPECT_LAYERS.length}`);
+    if (m) out.push(`совпадает с доской: ${m} из ${SUSPECT_LAYERS.length}`);
     const h = hintsAt(cs, s.index);
     if (h) out.push(`намёков: ${h}`);
     if (weaponAt(cs, s.index)) out.push('найдено орудие');
@@ -261,7 +261,7 @@ export function Dossier() {
       <Screen
         desk="board"
         className={`screen--jdesk screen--jdesk-${deskTab}`}
-        title="ЖУРНАЛ"
+        title="ДОСКА РАССЛЕДОВАНИЯ"
         footer={deskFooter}
         headerRight={
           <>
@@ -284,7 +284,7 @@ export function Dossier() {
   }
 
   return (
-    <Screen desk="board" title="ЖУРНАЛ" footer={footer} headerRight={<span class="dossier__nights">Ночь {cs.night}/{cs.maxNights}{lesson && !dayOpen ? '' : ` · он ${alertWord(r.alert)}`}</span>}>
+    <Screen desk="board" title="ДОСКА РАССЛЕДОВАНИЯ" footer={footer} headerRight={<span class="dossier__nights">Ночь {cs.night}/{cs.maxNights}{lesson && !dayOpen ? '' : ` · он ${alertWord(r.alert)}`}</span>}>
       <div class="tabs journal__tabs" role="tablist">
         {JTABS.map((t) => (
           <button key={t.id} type="button" class="btn btn--small" data-tab={t.id} aria-selected={tab === t.id} onClick={() => setTab(t.id)}>{t.label}</button>
@@ -385,7 +385,7 @@ export function Dossier() {
           <p class="dim dossier__help">
             {arresting
               ? 'Ошибёшься — газета и минус звезда. Без улик против него даже верный арест почти ничего не принесёт.'
-              : 'Досье Отдела: чутьё и повадки каждого известны, страхи — нет. Кто противоречит журналу — погашен сам, алиби вычёркивает навсегда. Тап — вычеркнуть вручную.'}
+              : 'Досье Отдела: чутьё и повадки каждого известны, страхи — нет. Кто противоречит доске — погашен сам, алиби вычёркивает навсегда. Тап — вычеркнуть вручную.'}
           </p>
           {dayOpen && (
             <div class="day panel">

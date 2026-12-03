@@ -58,8 +58,8 @@
 .row--mixed { border-left-color: var(--warn); }
 .row--me { background: rgba(79, 157, 255, 0.18); }
 .row--me .row__n { color: #fff; background: var(--me); border-color: #fff; }
-.row--empty { opacity: 0.45; }
-.row--empty .row__name { text-decoration: line-through; }
+
+
 .row__empty { font-family: var(--font-head); font-size: 6px; color: var(--dim); }
 .row--hint { box-shadow: inset 0 0 0 2px var(--ok); }
 .row--cleared { background: rgba(255, 61, 85, 0.16); }
@@ -139,3 +139,12 @@
 .spot-card__act { position: relative; pointer-events: auto; min-height: 0; padding: 6px 10px; font-size: 8px; overflow: hidden; }
 .spot-card__act:disabled { animation: none; }
 .spot-card__bar { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--warn); }
+
+/* The night's notes at the end of it: the same groups the Notes tab shows, on the dark panel. */
+.nr-notes { display: flex; flex-direction: column; gap: 12px; }
+.nr-notes__g { display: flex; flex-direction: column; gap: 4px; padding-left: 8px; border-left: 3px solid var(--g, var(--dim)); }
+.nr-notes__g > b { font-size: 12px; color: var(--fg); }
+.nr-notes__g ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+.nr-notes .jd-e, .nr-notes .jd-e__spot { color: var(--fg); font-size: 13px; }
+.nr-notes .jd-g--grey .jd-e, .nr-notes .nr-notes__g.jd-g--grey .jd-e { color: var(--dim); }
+.nr-notes .jd-tag { color: var(--dim); border-color: #4a4458; background: none; }

@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { COACH, stepLines, type CoachCtx, type CoachStep } from '../../data/tutorial';
+import { COACH, stepPages, type CoachCtx, type CoachStep } from '../../data/tutorial';
 import { statementOf } from '../../core/day';
 import { contradicts, foundNotes, inPlay, isCleared, looksWrong, pickedLook, weaponAt } from '../../core/caseGen';
 import { run } from '../../state/run';
@@ -11,9 +11,7 @@ import { TRAINING_CASE } from '../../data/cases';
 import { go } from '../router';
 import { Portrait } from '../office/panels';
 import { DESKTOP_QUERY } from '../useDesktop';
-import { lookFor } from '../../render/killerLook';
-import { spriteUrl } from '../../render/sprites';
-import type { Height } from '../../data/suspects';
+import { SILHOUETTE_HEIGHT } from '../../data/suspects';
 
 interface Box {
   x: number;
@@ -37,7 +35,7 @@ interface Spot { left: number; top: number; side: Side; arrow: number }
  * Card or subtitle: the middle of the screen (or the band at the bottom), where the player is looking
  * anyway — unless that covers what it talks about; then the nearest place beside it that doesn't.
  */
-function placeFree(bw: number, bh: number, vw: number, vh: number, holes: Box[], band: boolean): Spot {
+function placeFree(bw: number, bh: number, vw: number, vh: number, holes: Box[], band: boolean, avoid: Box[] = []): Spot {
   const clampX = (x: number) => Math.min(Math.max(EDGE, x), Math.max(EDGE, vw - bw - EDGE));
   const clampY = (y: number) => Math.min(Math.max(EDGE, y), Math.max(EDGE, vh - bh - EDGE));
   const cx = (vw - bw) / 2;
@@ -53,7 +51,7 @@ function placeFree(bw: number, bh: number, vw: number, vh: number, holes: Box[],
   for (const s of spots) {
     const c = { left: clampX(s.left), top: clampY(s.top) };
     const tip = { x: c.left, y: c.top, w: bw, h: bh };
-    const covered = holes.reduce((sum, h) => sum + overlap(tip, h), 0);
+    const covered = [...holes, ...avoid].reduce((sum, h) => sum + overlap(tip, h), 0);
     // Covering the target is far worse than being off-centre.
     const score = covered * 10 + Math.abs(c.left - cx) + Math.abs(c.top - cy);
     if (score < bestScore) {
@@ -65,9 +63,9 @@ function placeFree(bw: number, bh: number, vw: number, vh: number, holes: Box[],
 }
 
 /** A note pinned to the thing it talks about, with an arrow at it; a huge target gets the free spot instead. */
-function placePinned(bw: number, bh: number, vw: number, vh: number, holes: Box[]): Spot {
+function placePinned(bw: number, bh: number, vw: number, vh: number, holes: Box[], avoid: Box[]): Spot {
   const t = holes[0];
-  if (!t || t.w * t.h > vw * vh * 0.3) return placeFree(bw, bh, vw, vh, holes, false);
+  if (!t || t.w * t.h > vw * vh * 0.3) return placeFree(bw, bh, vw, vh, holes, false, avoid);
   const clampX = (x: number) => Math.min(Math.max(EDGE, x), Math.max(EDGE, vw - bw - EDGE));
   const clampY = (y: number) => Math.min(Math.max(EDGE, y), Math.max(EDGE, vh - bh - EDGE));
   const mx = t.x + t.w / 2;
@@ -83,7 +81,7 @@ function placePinned(bw: number, bh: number, vw: number, vh: number, holes: Box[
   for (const s of tries) {
     const c = { left: clampX(s.left), top: clampY(s.top) };
     const tip = { x: c.left, y: c.top, w: bw, h: bh };
-    const covered = holes.reduce((sum, h) => sum + overlap(tip, h), 0);
+    const covered = [...holes, ...avoid].reduce((sum, h) => sum + overlap(tip, h), 0);
     // Pushed off its side by the screen edge: the arrow would point at nothing.
     const off = Math.abs(c.left - s.left) + Math.abs(c.top - s.top);
     const score = covered * 10 + off * 4;
@@ -120,10 +118,14 @@ export function Coach() {
   const [ticked, setTicked] = useState(false);
   const [modal, setModal] = useState(false);
   const [away, setAway] = useState(false);
-  /** Width of his sprite on the map, for the height ruler. */
-  const [unit, setUnit] = useState(0);
   const pageRef = useRef(0);
   pageRef.current = page;
+  const pages = id ? stepPages(COACH[id], coachCtx()) : [];
+  // What this page points at: its own target, the step's, or nothing (null: the middle of the screen).
+  const at = pages[page]?.at;
+  const aim = id ? (at === undefined ? COACH[id].target ?? null : at) : null;
+  const aimRef = useRef<string | null>(null);
+  aimRef.current = aim;
 
   // Follow the targets every frame (they move: scrolling, resizing, the night redrawing); tick a task off once it's done.
   useLayoutEffect(() => {
@@ -144,8 +146,9 @@ export function Coach() {
       }
       setModal(Boolean(document.querySelector('.modal')));
       // Every match that is actually on screen (phones hide some desktop-only parts).
-      const targets = step.target
-        ? [...document.querySelectorAll(step.target)].filter((x) => {
+      const sel = aimRef.current;
+      const targets = sel
+        ? [...document.querySelectorAll(sel)].filter((x) => {
             const r = x.getBoundingClientRect();
             return r.width > 0 && r.height > 0;
           })
@@ -156,7 +159,7 @@ export function Coach() {
         marked.forEach((m) => m.classList.add('coach-target'));
       }
       if (targets.length) seen = true;
-      setAway(Boolean(step.task && step.target && seen && !targets.length && !closing));
+      setAway(Boolean(step.task && sel && seen && !targets.length && !closing));
       const vw = window.innerWidth;
       const vh = window.innerHeight;
       const next = targets.map((t) => {
@@ -165,13 +168,21 @@ export function Coach() {
       });
       setHoles((h) => (sameBoxes(h, next) ? h : next));
       setView((v) => (v.w === vw && v.h === vh ? v : { w: vw, h: vh }));
-      if (step.ruler) {
-        const w = document.querySelector('.hunter')?.getBoundingClientRect().width ?? 0;
-        setUnit((u) => (Math.abs(u - w) < 0.5 ? u : w));
-      }
+      // Cards that pop up on the map (the chosen spot's) are never covered: they hold what the note asks for.
+      const avoid = [...document.querySelectorAll('.spot-card, .pin-act')]
+        .filter((x) => !targets.includes(x))
+        .map((x) => x.getBoundingClientRect())
+        .filter((r) => r.width > 0)
+        .map((r) => ({ x: r.left - PAD, y: r.top - PAD, w: r.width + PAD * 2, h: r.height + PAD * 2 }));
       const b = box.current;
       if (b) {
-        const p = card ? placeFree(b.offsetWidth, b.offsetHeight, vw, vh, next, false) : placePinned(b.offsetWidth, b.offsetHeight, vw, vh, next);
+        const bw = b.offsetWidth;
+        const bh = b.offsetHeight;
+        const p = card || !sel
+          ? placeFree(bw, bh, vw, vh, next, false, avoid)
+          : step.low && targets.length
+            ? placeFree(bw, bh, vw, vh, next, true, avoid)
+            : placePinned(bw, bh, vw, vh, next, avoid);
         setPos((o) => (o && Math.abs(o.left - p.left) < 1 && Math.abs(o.top - p.top) < 1 && o.side === p.side && Math.abs(o.arrow - p.arrow) < 1 ? o : p));
       }
       raf = requestAnimationFrame(place);
@@ -184,7 +195,7 @@ export function Coach() {
     };
   }, [id]);
 
-  const lines = id ? stepLines(COACH[id], coachCtx()) : [];
+  const lines = pages.map((p) => p.text);
   const last = Math.max(0, lines.length - 1);
   /** The next page, or close. A task waits for the player on its last page. */
   const advance = () => {
@@ -285,7 +296,6 @@ export function Coach() {
           <Portrait id="doctor" size={36} />
           <p key={page} class="coach__line">{coachText(lines[page] ?? '', step.tags)}</p>
         </div>
-        {step.ruler && <Ruler unit={unit} />}
         {task && (
           <div class={`coach__task${ticked ? ' coach__task--done' : ''}`}>
             <span class="coach__box">{ticked ? '✓' : ''}</span>
@@ -298,27 +308,6 @@ export function Coach() {
         </div>
       </div>
     </>
-  );
-}
-
-/** His three possible heights, drawn at the map's scale, for comparing with the shape under the lamp. */
-function Ruler({ unit }: { unit: number }) {
-  const r = run.value;
-  if (!r) return null;
-  const w = Math.max(14, Math.min(40, unit || 24));
-  const heights: [Height, string][] = [['low', 'невысокий'], ['mid', 'средний'], ['tall', 'высокий']];
-  return (
-    <div class="coach__ruler" aria-hidden="true">
-      {heights.map(([h, name]) => {
-        const look = lookFor(r.seed, { height: h, plain: r.cs.plain });
-        return (
-          <figure key={h}>
-            <img class="px" src={spriteUrl(look.sprite)} alt="" style={{ width: `${w}px` }} />
-            <figcaption>{name}</figcaption>
-          </figure>
-        );
-      })}
-    </div>
   );
 }
 
@@ -342,6 +331,8 @@ function coachCtx(): CoachCtx {
   const she = Object.fromEntries(cs.suspects.map((s) => [s.name, Boolean(s.she)]));
   const armed = left.find((s) => weaponAt(cs, s.index))?.name ?? null;
   const toAsk = left.filter((s) => !r.interrogated.includes(s.index)).length;
+  const kh = cs.suspects[cs.killerIndex].height;
+  const height = kh ? SILHOUETTE_HEIGHT[kh] : null;
   return {
     desk,
     left: left.map((s) => s.name),
@@ -358,6 +349,7 @@ function coachCtx(): CoachCtx {
     hint: spotOf(safeHint.value[0]),
     armed,
     toAsk,
+    height,
   };
 }
 
