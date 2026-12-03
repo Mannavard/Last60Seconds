@@ -9,10 +9,11 @@ import { renderHouse } from '../../render/mapRenderer';
 import { safeHint } from '../../state/tutorial';
 import { spriteUrl } from '../../render/sprites';
 import { lookFor } from '../../render/killerLook';
+import { lightAt } from '../../core/sight';
 import { run } from '../../state/run';
 import { bubble, canSearch, choose, chosen, startSearch, hovered, limitedViewRooms, night, phase, purge, searchTick, searching, timeLeft, uvRoom } from '../../state/night';
 import {
-  blackout, facing, finished, revealed, fireTick, ghost, hunter, hunterPose, lairOpen, limp, petrol, runner, sniffing, speed, stepMs, struck, sway, targeting, trail,
+  blackout, facing, finished, revealed, fireTick, ghost, hunter, hunterPose, lairOpen, limp, litRooms, petrol, runner, sniffing, speed, stepMs, struck, sway, targeting, trail,
 } from '../../state/purgePlayer';
 
 const pct = (v: number, of: number) => `${(v / of) * 100}%`;
@@ -69,14 +70,18 @@ export function HouseMap() {
   const rumor = bubble.value;
   const h = hunter.value;
   const signs = signsTonight();
+  const shade = Boolean(inPurge && h && !lightAt(house, run.value?.cs.killer, litRooms.value, h));
 
   const killer = run.value?.cs.killer;
   const him = run.value ? run.value.cs.suspects[run.value.cs.killerIndex] : undefined;
   const plain = run.value?.cs.plain;
-  const look = useMemo(
+  const real = useMemo(
     () => lookFor(run.value?.seed ?? '', { height: him?.height, she: him?.she, plain }),
     [run.value?.seed, him?.height, him?.she, plain],
   );
+  // In the dark he is a shadow with eyes: the same shape whatever his height. Only light shows him.
+  const shadow = useMemo(() => lookFor(run.value?.seed ?? '', { height: 'mid', plain }), [run.value?.seed, plain]);
+  const look = shade ? shadow : real;
   // A cell of his sprite in tiles; taller looks grow upward, feet stay on his tile.
   const cell = 1.4 / 12;
   const sw = sway.value;
@@ -251,7 +256,7 @@ export function HouseMap() {
 
         {inPurge && h && hunterSeen && (
           <div
-            class={`hunter${hunterPose.value ? ` hunter--${hunterPose.value}` : ''}${limp.value ? ' hunter--limp' : ''}${killer?.sense === 'night' && !done ? ' hunter--unlit' : ''}`}
+            class={`hunter${hunterPose.value ? ` hunter--${hunterPose.value}` : ''}${limp.value ? ' hunter--limp' : ''}${shade ? ' hunter--shade' : ''}`}
             style={{ left: pct(h.x - 0.2 + sw.x, house.w), top: pct(h.y + 0.967 - look.rows * cell + sw.y, house.h), width: pct(1.4, house.w), '--step': glide }}
             aria-hidden="true"
           >

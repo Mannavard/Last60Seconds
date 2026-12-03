@@ -164,8 +164,9 @@
 .hunter--look .hunter__body { animation: breathe 1.6s ease-in-out infinite; }
 .hunter--match img { filter: drop-shadow(0 0 6px rgba(255, 170, 60, 0.95)); animation: flicker 0.18s steps(2) infinite; }
 .hunter--limp .hunter__body { transform: rotate(9deg) translateY(4%); }
-/* No torch, lamps off: in the dark you make out a shape, and his eyes. */
-.hunter--unlit img { filter: brightness(0.38) saturate(0.6); }
+/* In the dark: a shadow with eyes, the same shape whatever his height (core/sight.ts). Light shows him. */
+.hunter img { transition: filter 0.35s; }
+.hunter--shade img { filter: brightness(0) blur(1.6px) drop-shadow(0 0 3px rgba(255, 61, 85, 0.35)); opacity: 0.88; }
 
 /* His eyes: two live dots in the slit of the hood. Where the slit is depends on his look (render/killerLook.ts). */
 .eyes { position: absolute; inset: 0; pointer-events: none; transition: transform 0.28s cubic-bezier(0.3, 0, 0.2, 1); }

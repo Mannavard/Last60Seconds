@@ -133,6 +133,7 @@
 .jd-sheets { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 26px 24px; align-content: center; align-items: start; padding: 24px 28px; overflow: auto; }
 .jd-ss { padding: 16px 16px 12px; display: flex; flex-direction: column; gap: 6px; }
 .jd-ss h4 { display: flex; align-items: center; gap: 10px; margin: 0 0 4px; font: 11px var(--font-head); color: #8a0f24; }
+.jd-ss--looks h4 ~ h4 { margin-top: 12px; }
 .jd-ss__fact { font: 8px var(--font-head); color: #2d6a1a; border: 2px solid #2d6a1a; padding: 2px 5px; transform: rotate(-4deg); }
 .jd-line { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%; padding: 7px 8px; background: none; border: 0; border-bottom: 1px dashed #b9b09a; color: #15121c; font: 15px/1.3 var(--font-text); text-align: left; cursor: pointer; }
 .jd-line:last-child { border-bottom: 0; }

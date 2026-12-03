@@ -170,9 +170,9 @@ export function createRun(info: CaseInfo, seed: string, basePool: TraitPool = BA
  *  - the day: the interrogation shows each one's fear. One walks straight — not him; one proves
  *    where he was; one limps and has no alibi at all (and is innocent); the killer limps and tells
  *    a smooth story nobody can check — and a search of his place finds the axe.
- *  - the eye: he comes robed, so the hunt shows only his height. All four who share his file are his
- *    height too — the sighting never breaks the funnel; of the rest exactly one isn't, and goes out
- *    the moment the player has seen him.
+ *  - the eye: he comes robed, so the hunt shows only his height (in light). All four who share his
+ *    file are his height too — the sighting never breaks the funnel; of the rest exactly one isn't,
+ *    and goes out once the player marks the height he saw.
  */
 function setUpLesson(cs: CaseState, rng: Rng, pool: TraitPool): void {
   const innocents = rng.shuffle(cs.suspects.filter((s) => s.index !== cs.killerIndex));

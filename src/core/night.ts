@@ -8,6 +8,7 @@ import { chooseFires, resolveFire, type FireFate, type FireResult, type Ignition
 import { chooseLair, tellFor } from './intruder';
 import { AMBUSH_SEEN, LAIR_TRACE } from '../data/intruder';
 import { distanceMap, findPath, isWalkable } from './path';
+import { shapeSeenClose } from './sight';
 import type { Rng } from './rng';
 import type { House, NightSpot, Orientation, Point } from './types';
 
@@ -452,9 +453,13 @@ export function resolveNight(night: NightState, plan: PurgePlan, fire: FireResul
  */
 export function runPurge(rng: Rng, night: NightState, killer: Killer, looks?: KillerLooks) {
   const result = purgeOf(rng, night, killer);
-  // Anyone who saw him at all made out his shape: survivors, and the dead at the moment of the blow.
-  const { outcome } = result;
-  if (looks && !outcome.caughtInOpen && (outcome.survived || outcome.seen > 0)) result.observations = [looksSeen(looks), ...result.observations];
+  // His shape goes down for sure only if he passed close to you, in light — before the blow, if he struck you.
+  // Anything else the player saw on the map with his own eyes, and marks in the journal himself.
+  const { outcome, script } = result;
+  const upTo = outcome.killedAtOrder !== null ? script.findIndex((st) => st.kind === 'strike' && st.order === outcome.killedAtOrder) : script.length;
+  if (looks && !outcome.caughtInOpen && shapeSeenClose(night.house, night.spots, killer, script, night.playerSpot, upTo < 0 ? script.length : upTo)) {
+    result.observations = [looksSeen(looks), ...result.observations];
+  }
   return result;
 }
 
@@ -468,7 +473,7 @@ function purgeOf(rng: Rng, night: NightState, killer: Killer) {
   const script = buildPurgeScript(rng, night, plan, { arson, killer });
   const fire = arson ? fireOf(night, plan, script) : null;
   const outcome = resolveNight(night, plan, fire);
-  const seen = witness(rng.fork('witness'), night.spots, killer, plan, script, night.playerSpot);
+  const seen = witness(rng.fork('witness'), night.house, night.spots, killer, plan, script, night.playerSpot);
   // The dead saw his stops up to their own, and nothing after the strike.
   const deathAt = outcome.killedAtOrder !== null
     ? script.findIndex((st) => st.kind === 'strike' && st.order === outcome.killedAtOrder)

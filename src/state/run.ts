@@ -1,5 +1,5 @@
 import { signal } from '@preact/signals';
-import { cycleMark, revealClues, takeEvidence, takeNote, toggleStruck, type Clue } from '../core/caseGen';
+import { cycleLook, cycleMark, revealClues, takeEvidence, takeNote, toggleStruck, type Clue, type LookId } from '../core/caseGen';
 import type { Rumor } from '../core/night';
 import type { Observation } from '../core/observe';
 import { difficultyOf, markTraitSeen, talents } from '../core/progress';
@@ -79,7 +79,7 @@ export function recordRumor(r: Rumor): void {
 export function recordObservations(obs: readonly Observation[]): void {
   const cur = run.value;
   if (!cur || !obs.length) return;
-  // His shape, once seen, is a fact in the journal: whoever doesn't look like that is out.
+  // His shape seen close, in light, is a fact in the journal: whoever doesn't look like that is out.
   const looks = obs.find((o) => o.kind === 'looks');
   const cs = looks ? { ...cur.cs, seen: { ...cur.cs.seen, height: true as const, ...(looks.sex ? { sex: true as const } : {}) } } : cur.cs;
   run.value = { ...cur, cs, observations: [...cur.observations, ...obs.map((o) => ({ ...o, night: cur.cs.night }))] };
@@ -91,6 +91,15 @@ export function toggleMark(layer: LayerId, traitId: string): void {
   if (!cur) return;
   const cs = structuredClone(cur.cs);
   cycleMark(cs, layer, traitId);
+  run.value = { ...cur, cs };
+}
+
+/** Journal tap on his height or sex: nothing → ✓ → ✗ → nothing. */
+export function toggleLook(look: LookId, value: string): void {
+  const cur = run.value;
+  if (!cur) return;
+  const cs = structuredClone(cur.cs);
+  cycleLook(cs, look, value);
   run.value = { ...cur, cs };
 }
 

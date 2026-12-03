@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'preact/hooks';
 import { coach, coachTry } from '../../state/tutorial';
-import { contradicts, fitsJournal, foundNotes, hintsAt, inPlay, isCleared, isLocked, knownTrait, looksWrong, markOf, pickedTrait, profileMatch, seenLooks, weaponAt, type Suspect } from '../../core/caseGen';
-import { looksLine, SILHOUETTE_HEIGHT } from '../../data/suspects';
+import { contradicts, fitsJournal, foundNotes, hintsAt, inPlay, isCleared, isLocked, knownTrait, lookLocked, lookMark, LOOKS, markOf, pickedTrait, profileMatch, weaponAt, type LookId, type Suspect } from '../../core/caseGen';
+import { LOOK_HEADS, LOOK_NAMES, looksLine } from '../../data/suspects';
 import { isLastNight } from '../../core/run';
 import { actionsLeft, alertWord, canAct, fled, statementOf, type DayResult } from '../../core/day';
 import type { Evidence } from '../../core/caseGen';
 import { BALANCE } from '../../data/balance';
 import { LAYERS, LAYER_NAMES, SUSPECT_LAYERS, TRAITS, type LayerId, type TraitDef } from '../../data/traits';
 import { spriteUrl } from '../../render/sprites';
-import { closeCase, currentDayCosts, dayAsk, daySearch, nextNight, run, toggleMark, toggleSuspect } from '../../state/run';
+import { closeCase, currentDayCosts, dayAsk, daySearch, nextNight, run, toggleLook, toggleMark, toggleSuspect } from '../../state/run';
 import { Button } from '../components/Button';
 import { EvidenceCard } from '../components/EvidenceCard';
 import { Modal } from '../components/Modal';
@@ -16,7 +16,9 @@ import { Observations } from '../components/Observations';
 import { Screen } from '../components/Screen';
 import { back, reset, route } from '../router';
 import { useDesktop } from '../useDesktop';
-import { DeskAlert, DeskBoard, DeskNotes, DeskSigns, DeskSignSheets, DeskTabs, SuspectFile, useDeskZoom, type DeskTab } from './journal/DeskJournal';
+import { DeskAlert, DeskBoard, DeskNotes, DeskSigns, DeskSignSheets, DeskTabs, looksCls, SuspectFile, useDeskZoom, type DeskTab } from './journal/DeskJournal';
+
+const LOOK_IDS: readonly LookId[] = ['height', 'sex'];
 
 const traitDef = (layer: LayerId, id: string): TraitDef => (TRAITS[layer] as Record<string, TraitDef>)[id];
 
@@ -153,9 +155,6 @@ export function Dossier() {
   const lesson = Boolean(r.tutorial);
   const act = (m: 'ask' | 'search') => { setMode(m); setTab('board'); };
   const cap = (t: string) => t[0].toUpperCase() + t.slice(1);
-  // What the player made out of him in the hunt: a fact, like the briefing's.
-  const seen = seenLooks(cs);
-  const seenText = seen.height ? `рост: ${SILHOUETTE_HEIGHT[seen.height]}${seen.she === undefined ? '' : seen.she ? ', женщина' : ', мужчина'}` : null;
   /** What speaks against a person: his file against the journal, hints, the weapon. */
   const against = (s: Suspect) => {
     const out: string[] = [];
@@ -349,16 +348,29 @@ export function Dossier() {
               })}
             </div>
           ))}
-          {seenText && (
-            <div class="signs__layer">
-              <span class="signs__head">ПРИМЕТЫ</span>
-              <span class="sign sign--yes sign--locked">
-                <span class="sign__box">✓</span>
-                <span class="sign__text">{cap(seenText)}</span>
-                <span class="sign__name">факт</span>
-              </span>
+          {LOOK_IDS.map((l) => (
+            <div key={l} class="signs__layer">
+              <span class="signs__head">{LOOK_HEADS[l]}</span>
+              {LOOKS[l].map((v) => {
+                const m = lookMark(cs, l, v);
+                const locked = lookLocked(cs, l);
+                return (
+                  <button
+                    key={v}
+                    type="button"
+                    class={`sign${m ? ` sign--${m}` : ''}${locked ? ' sign--locked' : ''}`}
+                    disabled={locked}
+                    aria-label={`${cap(LOOK_NAMES[l][v])}: ${m === 'yes' ? 'видел' : m === 'no' ? 'исключено' : 'не отмечено'}`}
+                    onClick={() => toggleLook(l, v)}
+                  >
+                    <span class="sign__box">{m === 'yes' ? '✓' : m === 'no' ? '✗' : ''}</span>
+                    <span class="sign__text">{cap(LOOK_NAMES[l][v])}</span>
+                    {locked && m === 'yes' && <span class="sign__name">видел вблизи</span>}
+                  </button>
+                );
+              })}
             </div>
-          )}
+          ))}
         </section>
 
         <section class={`journal__board dossier__board${arresting ? ' dossier__board--arrest' : ''}`}>
@@ -410,7 +422,7 @@ export function Dossier() {
                     <span class="suspect__name">{s.name}</span>
                     <span class="suspect__job">{s.job}</span>
                     {s.height && (
-                      <span class={`suspect__trait${seen.height ? (looksWrong(cs, s) ? ' bad' : ' ok') : ''}`}>{looksLine(s.height, Boolean(s.she))}</span>
+                      <span class={`suspect__trait ${looksCls(r, s)}`}>{looksLine(s.height, Boolean(s.she))}</span>
                     )}
                     {cleared && <span class="alibi alibi--clear">алиби подтверждено</span>}
                     {!cleared && statementOf(r, s.index) === 'story' && <span class="alibi alibi--none">допрошен: история, проверить нечем</span>}

@@ -26,6 +26,10 @@ export function looksLine(height: Height, she: boolean): string {
 /** His height as a silhouette shows it (a silhouette is «он» in Russian whoever is inside). */
 export const SILHOUETTE_HEIGHT: Record<Height, string> = { low: 'невысокий', mid: 'среднего роста', tall: 'высокий' };
 
+/** His looks as the journal names them: the head of each line and its options. */
+export const LOOK_HEADS = { height: 'Рост', sex: 'Пол' } as const;
+export const LOOK_NAMES: Record<'height' | 'sex', Record<string, string>> = { height: SILHOUETTE_HEIGHT, sex: { he: 'мужчина', she: 'женщина' } };
+
 export const SUSPECTS: readonly PersonDef[] = [
   p('А. Воронов', 'сторож морга', false, 'A. Voronov', 'morgue watchman', 'tall'),
   p('В. Лисицына', 'медсестра', true, 'V. Lisitsyna', 'nurse', 'mid'),

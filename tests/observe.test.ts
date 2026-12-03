@@ -210,6 +210,7 @@ describe("he's inside: what you see him do (part 37)", () => {
   it('the weapon is seen only near your spot and in light (a shocker sparks in the dark)', async () => {
     const { witness } = await import('../src/core/observe');
     const { buildPurgeScript, hide } = await import('../src/core/night');
+    const { nearSpot, standingAt } = await import('../src/core/sight');
     let seenOnce = 0;
     for (let i = 0; i < 300; i++) {
       const rng = new Rng(9500 + i);
@@ -219,14 +220,15 @@ describe("he's inside: what you see him do (part 37)", () => {
       const plan = planPurge(night.spots, killer, { clearCount: night.clearCount, house: night.house });
       const script = buildPurgeScript(rng.fork('s'), night, plan);
       const me = night.spots[night.playerSpot!];
-      for (const o of witness(rng, night.spots, killer, plan, script, night.playerSpot)) {
+      for (const o of witness(rng, night.house, night.spots, killer, plan, script, night.playerSpot)) {
         if (o.kind !== 'weapon') continue;
         seenOnce++;
-        const at = night.spots[o.spot!.num - 1];
-        expect(Math.abs(at.x - me.x) + Math.abs(at.y - me.y)).toBeLessThanOrEqual(BALANCE.weaponSight);
-        if (killer.tool !== 'shock') expect(killer.sense).not.toBe('night');
+        // Where he stood to strike: close to you, and in light (unless the shocker lit him itself).
+        const stood = standingAt(night.house, killer, script, o.moment!)!;
+        expect(nearSpot(me, stood.at)).toBe(true);
+        if (killer.tool !== 'shock') expect(stood.lit).toBe(true);
       }
-      expect(witness(rng, night.spots, killer, plan, script, null).some((o) => o.kind === 'weapon')).toBe(false);
+      expect(witness(rng, night.house, night.spots, killer, plan, script, null).some((o) => o.kind === 'weapon')).toBe(false);
     }
     expect(seenOnce).toBeGreaterThan(20);
   });

@@ -5,6 +5,7 @@ import { TRAITS, type Killer, type PatternId, type TraitDef } from '../data/trai
 import type { PurgePlan } from './killer';
 import type { PurgeStep } from './night';
 import type { Rng } from './rng';
+import { nearSpot, standingAt } from './sight';
 import { TILE, type House, type NightSpot } from './types';
 
 /**
@@ -65,11 +66,11 @@ export interface KillerLooks {
   plain: boolean;
 }
 
-/** What the player made out of him. A cloak shows only how tall he is. */
+/** He passed close to you, in light: what you made out for sure. A cloak shows only how tall he is. */
 export function looksSeen(l: KillerLooks): Observation {
-  if (!l.plain) return { kind: 'looks', text: `Силуэт в балахоне: ${SILHOUETTE_HEIGHT[l.height]}.` };
+  if (!l.plain) return { kind: 'looks', text: `Прошёл совсем рядом, на свету. Силуэт в балахоне: ${SILHOUETTE_HEIGHT[l.height]}.` };
   const h = l.height === 'mid' ? 'среднего роста' : l.height === 'tall' ? (l.she ? 'высокая' : 'высокий') : l.she ? 'невысокая' : 'невысокий';
-  return { kind: 'looks', sex: true, text: `Без балахона: ${h}, похоже, ${l.she ? 'женщина' : 'мужчина'}.` };
+  return { kind: 'looks', sex: true, text: `${l.she ? 'Прошла' : 'Прошёл'} совсем рядом, на свету. Без балахона: ${h}, ${l.she ? 'женщина' : 'мужчина'}.` };
 }
 
 const traitDef = (layer: 'sense' | 'phobia' | 'tool', killer: Killer): TraitDef =>
@@ -232,7 +233,7 @@ const hasTag = (s: NightSpot, ...tags: TagId[]) => tags.some((t) => s.tags.has(t
  * gives him a reason to show it (a dark corner for night vision, a bathroom for fear of water…).
  * The weapon is seen only near your spot and in light; a shocker sparks in the dark too.
  */
-export function witness(rng: Rng, spots: readonly NightSpot[], killer: Killer, plan: PurgePlan, script: readonly PurgeStep[], playerSpot: number | null): Observation[] {
+export function witness(rng: Rng, house: House, spots: readonly NightSpot[], killer: Killer, plan: PurgePlan, script: readonly PurgeStep[], playerSpot: number | null): Observation[] {
   const out: Observation[] = [];
   const def = (layer: 'sense' | 'phobia' | 'tool') => traitDef(layer, killer);
   const strikeAt = (spot: number) => script.findIndex((st) => st.kind === 'strike' && st.spot === spot);
@@ -279,12 +280,13 @@ export function witness(rng: Rng, spots: readonly NightSpot[], killer: Killer, p
     if (sp) add('behavior', killer.phobia === 'hydro' ? `${ph.seen} Мимо ${label(sp)} — ни шагу.` : `${ph.seen} ${label(sp)} обошёл.`, firstWalk, sp);
   }
 
-  // The weapon: only close to you, and only in light (he turns it all off with night vision, all on when afraid of the dark).
+  // The weapon: only close to you, and only in light where he stands to strike (core/sight.ts) — a shocker sparks in the dark too.
   if (playerSpot !== null) {
     const me = spots[playerSpot];
-    const lit = (x: NightSpot) => killer.tool === 'shock' || (killer.sense !== 'night' && (killer.phobia === 'nycto' || !hasTag(x, 'dark')));
-    const near = (x: NightSpot) => Math.abs(x.x - me.x) + Math.abs(x.y - me.y) <= BALANCE.weaponSight;
-    const sp = plan.targets.map((i) => spots[i]).find((x) => near(x) && lit(x));
+    const sp = plan.targets.map((i) => spots[i]).find((x) => {
+      const at = standingAt(house, killer, script, strikeAt(x.index));
+      return at !== null && nearSpot(me, at.at) && (at.lit || killer.tool === 'shock');
+    });
     if (sp) add('weapon', `${def('tool').seen} Это было у ${label(sp)}.`, strikeAt(sp.index), sp);
   }
   void rng;

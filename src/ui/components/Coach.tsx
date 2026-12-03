@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { COACH, type CoachCtx } from '../../data/tutorial';
 import { statementOf } from '../../core/day';
-import { contradicts, foundNotes, inPlay, isCleared, looksWrong } from '../../core/caseGen';
+import { contradicts, foundNotes, inPlay, isCleared, lookLocked, looksWrong, pickedLook } from '../../core/caseGen';
 import { run } from '../../state/run';
 import { TAG_IDS, type TagId } from '../../data/tags';
 import { TagChip } from './TagChip';
@@ -190,9 +190,10 @@ function coachCtx(): CoachCtx {
   const walker = cs.suspects.find((s) => r.interrogated.includes(s.index) && !isCleared(cs, s.index) && contradicts(cs, s, 'phobia'))?.name ?? null;
   const note = foundNotes(cs).at(-1);
   const noted = note ? cs.suspects[note.about].name : null;
-  const sawHeight = Boolean(cs.seen?.height);
+  const sawHeight = pickedLook(cs, 'height') === cs.suspects[cs.killerIndex].height;
   const eyed = cs.suspects.find((s) => looksWrong(cs, s))?.name ?? null;
-  return { left: left.map((s) => s.name), cleared: last === undefined ? null : cs.suspects[last].name, story: said('story'), silent: said('none'), walker, noted, sawHeight, eyed };
+  const heightFact = lookLocked(cs, 'height');
+  return { left: left.map((s) => s.name), cleared: last === undefined ? null : cs.suspects[last].name, story: said('story'), silent: said('none'), walker, noted, sawHeight, eyed, heightFact };
 }
 
 /** The tip's text with `{wood}`-style words drawn as the same chips the spot cards show. */

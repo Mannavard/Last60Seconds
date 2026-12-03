@@ -80,7 +80,7 @@ export interface CaseState {
   stories?: Record<number, Story>;
   /** What a search of the killer's home finds. */
   weapon: string;
-  /** What the player made out of him in the hunt: his height (always, once seen), and whether man or woman (only without the cloak). */
+  /** What the player saw of him for sure (he passed close, in light): his height, and man or woman (only without the cloak). Facts in the journal. */
   seen?: { height?: true; sex?: true };
   /** He comes without a cloak: anyone who sees him can tell a man from a woman. */
   plain?: boolean;
@@ -426,20 +426,59 @@ export function killerLooks(cs: CaseState): KillerLooks | null {
   return him.height ? { height: him.height, she: Boolean(him.she), plain: Boolean(cs.plain) } : null;
 }
 
-/** The killer as the player saw him (only what has been seen; old saves know nothing). */
-export function seenLooks(cs: CaseState): { height?: Height; she?: boolean } {
-  const him = cs.suspects[cs.killerIndex];
-  return {
-    ...(cs.seen?.height && him.height ? { height: him.height } : {}),
-    ...(cs.seen?.sex && him.she !== undefined ? { she: him.she } : {}),
-  };
+/**
+ * His looks in the journal, marked like the signs (✓ seen / ✗ ruled out): the player judges them by
+ * eye from the hunt. Only a close look in light (`cs.seen`) makes one a fact.
+ */
+export type LookId = 'height' | 'sex';
+export const LOOKS: Record<LookId, readonly string[]> = { height: ['low', 'mid', 'tall'], sex: ['he', 'she'] };
+
+/** This person's own value in a look (undefined for old saves). */
+export function lookOf(s: Suspect, look: LookId): string | undefined {
+  if (look === 'height') return s.height;
+  return s.she === undefined ? undefined : s.she ? 'she' : 'he';
 }
 
-/** This person can't be the one the player saw: another height, or another sex once that was seen. */
+const lookKey = (look: LookId, v: string) => `looks.${look}:${v}`;
+
+/** Seen close, in light: a fact. Old saves only knew his height. */
+export function lookLocked(cs: CaseState, look: LookId): boolean {
+  return Boolean(cs.seen?.[look] && lookOf(cs.suspects[cs.killerIndex], look) !== undefined);
+}
+
+export function lookMark(cs: CaseState, look: LookId, v: string): Mark | null {
+  if (lookLocked(cs, look)) return lookOf(cs.suspects[cs.killerIndex], look) === v ? 'yes' : 'no';
+  return cs.marks[lookKey(look, v)] ?? null;
+}
+
+/** Tap: nothing → ✓ → ✗ → nothing; one ✓ per look. */
+export function cycleLook(cs: CaseState, look: LookId, v: string): void {
+  if (lookLocked(cs, look)) return;
+  const key = lookKey(look, v);
+  const cur = cs.marks[key];
+  if (!cur) {
+    for (const o of LOOKS[look]) if (cs.marks[lookKey(look, o)] === 'yes') delete cs.marks[lookKey(look, o)];
+    cs.marks[key] = 'yes';
+  } else if (cur === 'yes') cs.marks[key] = 'no';
+  else delete cs.marks[key];
+}
+
+/** What the journal says of him in this look: a fact or the player's ✓. */
+export function pickedLook(cs: CaseState, look: LookId): string | null {
+  return LOOKS[look].find((v) => lookMark(cs, look, v) === 'yes') ?? null;
+}
+
+/** The person's look against the journal: another one ✓'d, or his own ✗'d. */
+export function lookContradicts(cs: CaseState, s: Suspect, look: LookId): boolean {
+  const own = lookOf(s, look);
+  if (own === undefined) return false;
+  const picked = pickedLook(cs, look);
+  return picked ? own !== picked : lookMark(cs, look, own) === 'no';
+}
+
+/** This person can't be the one in the journal: another height, or another sex. */
 export function looksWrong(cs: CaseState, s: Suspect): boolean {
-  const seen = seenLooks(cs);
-  if (seen.height && s.height && s.height !== seen.height) return true;
-  return seen.she !== undefined && s.she !== undefined && s.she !== seen.she;
+  return lookContradicts(cs, s, 'height') || lookContradicts(cs, s, 'sex');
 }
 
 export function fitsJournal(cs: CaseState, s: Suspect): boolean {

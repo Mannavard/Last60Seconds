@@ -3,6 +3,7 @@ import { clearSuspect, isCleared, noAlibiLine, seePhobia, type Evidence } from '
 import { TRAITS } from '../data/traits';
 import { HOUSE_ALIBIS, HOUSE_HINTS, SEARCH_EMPTY } from '../data/evidence';
 import { Rng } from './rng';
+import { FINAL_CASE } from '../data/cases';
 import type { Run } from './run';
 
 /*
@@ -37,6 +38,11 @@ export function canAct(run: Run): boolean {
   return !fled(run);
 }
 
+/** The final case: the one in the robe is you, and you can't question or search yourself. */
+function isSelf(run: Run, index: number): boolean {
+  return run.caseId === FINAL_CASE.id && index === run.cs.killerIndex;
+}
+
 export function fled(run: Run): boolean {
   return run.alert > BALANCE.alert.flee;
 }
@@ -50,6 +56,7 @@ export function fled(run: Run): boolean {
  */
 export function interrogate(run: Run, index: number, costs: DayCosts = BASE_COSTS): DayResult {
   if (!canAct(run)) return { ok: false, reason: 'Поздно: он уже уехал.' };
+  if (isSelf(run, index)) return { ok: false, reason: 'Это ты сам. Допрашивать себя незачем.' };
   if (isCleared(run.cs, index)) return { ok: false, reason: 'Его алиби уже проверено. Он ни при чём.' };
   if (run.interrogated.includes(index)) return { ok: false, reason: 'Его уже допрашивали. Больше он ничего не скажет.' };
   run.interrogated.push(index);
@@ -82,6 +89,7 @@ export function statementOf(run: Run, index: number): 'alibi' | 'story' | 'none'
  */
 export function searchHome(run: Run, index: number, costs: DayCosts = BASE_COSTS): DayResult {
   if (!canAct(run)) return { ok: false, reason: 'Поздно: он уже уехал.' };
+  if (isSelf(run, index)) return { ok: false, reason: 'Это твой дом. Здесь искать нечего.' };
   if (run.searched.includes(index)) return { ok: false, reason: 'Здесь уже искали.' };
   run.searched.push(index);
   const rng = new Rng(run.seed).fork(`search-${index}`);

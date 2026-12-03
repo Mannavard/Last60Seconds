@@ -6,16 +6,16 @@
  */
 import { Fragment } from 'preact';
 import { useEffect } from 'preact/hooks';
-import { contradicts, fitsJournal, hintsAt, isCleared, isLocked, knownTrait, looksWrong, markOf, papers, pickedTrait, seenLooks, weaponAt, type Evidence, type Suspect } from '../../../core/caseGen';
+import { contradicts, fitsJournal, hintsAt, isCleared, isLocked, knownTrait, lookContradicts, lookLocked, lookMark, lookOf, LOOKS, markOf, papers, pickedLook, pickedTrait, weaponAt, type Evidence, type LookId, type Mark, type Suspect } from '../../../core/caseGen';
 import { statementOf } from '../../../core/day';
 import type { Observation } from '../../../core/observe';
 import type { Run } from '../../../core/run';
 import { BALANCE } from '../../../data/balance';
-import { looksLine, SILHOUETTE_HEIGHT } from '../../../data/suspects';
+import { LOOK_HEADS, LOOK_NAMES, looksLine } from '../../../data/suspects';
 import { TAG_NAMES, type TagId } from '../../../data/tags';
 import { LAYERS, LAYER_NAMES, SUSPECT_LAYERS, TRAITS, type LayerId, type TraitDef } from '../../../data/traits';
 import { spriteUrl } from '../../../render/sprites';
-import { toggleMark } from '../../../state/run';
+import { toggleLook, toggleMark } from '../../../state/run';
 import { EvidenceCard } from '../../components/EvidenceCard';
 
 export type DeskTab = 'board' | 'signs' | 'notes';
@@ -37,14 +37,30 @@ export function useDeskZoom() {
   }, []);
 }
 
-/** What the player made out of him in the hunt: height, and man or woman only when no cloak hid it. */
-function seenText(r: Run): string | null {
-  const seen = seenLooks(r.cs);
-  return seen.height ? cap(`${SILHOUETTE_HEIGHT[seen.height]}${seen.she === undefined ? '' : seen.she ? ', женщина' : ', мужчина'}`) : null;
+const LOOK_IDS: readonly LookId[] = ['height', 'sex'];
+
+/** His looks as the journal has them (a fact or the player's ✓), or null when nothing is picked. */
+export function journalLooks(r: Run): string | null {
+  const parts = LOOK_IDS.map((l) => pickedLook(r.cs, l)).map((v, i) => (v ? LOOK_NAMES[LOOK_IDS[i]][v] : null)).filter(Boolean);
+  return parts.length ? cap(parts.join(', ')) : null;
+}
+
+/** A person's looks against the journal: ✗ when they contradict it, ✓ when they fit what is picked. */
+export function looksCls(r: Run, s: Suspect): string {
+  const { cs } = r;
+  const bad = LOOK_IDS.filter((l) => lookContradicts(cs, s, l));
+  if (bad.length) return bad.some((l) => lookLocked(cs, l)) ? 'bad' : 'guess-bad';
+  const fit = LOOK_IDS.filter((l) => { const p = pickedLook(cs, l); return p !== null && p === lookOf(s, l); });
+  if (fit.length) return fit.every((l) => lookLocked(cs, l)) ? 'ok' : 'guess-ok';
+  return '';
 }
 
 /** Lines of the journal with something written in them (a fact or the player's ✓/✗). */
-const marked = (r: Run) => LAYERS.reduce((n, l) => n + (r.pool[l] as readonly string[]).filter((id) => markOf(r.cs, l, id)).length, 0) + (seenLooks(r.cs).height ? 1 : 0);
+const marked = (r: Run) =>
+  LAYERS.reduce((n, l) => n + (r.pool[l] as readonly string[]).filter((id) => markOf(r.cs, l, id)).length, 0) +
+  LOOK_IDS.reduce((n, l) => n + LOOKS[l].filter((v) => lookMark(r.cs, l, v)).length, 0);
+
+const markWord = (m: Mark | null) => (m === 'yes' ? 'видел' : m === 'no' ? 'исключено' : 'не отмечено');
 
 const noteCount = (r: Run) => papers(r.cs).length + r.observations.length + r.rumors.length;
 
@@ -84,15 +100,31 @@ export function DeskAlert({ r, word, ghost }: { r: Run; word: string; ghost: num
 // ---------- Signs: one strip over both tabs ----------
 export function DeskSigns({ r }: { r: Run }) {
   const { cs } = r;
-  const looks = seenText(r);
   return (
     <div class="journal__signs jd-signs">
-      {looks && (
-        <div class="jd-signs__g">
-          <span class="signs__head">Облик</span>
-          <span class="jd-signs__opts"><span class="jd-chip jd-chip--yes jd-chip--locked">✓ {looks}</span></span>
+      {LOOK_IDS.map((l) => (
+        <div key={l} class="jd-signs__g jd-signs__g--looks">
+          <span class="signs__head">{LOOK_HEADS[l]}</span>
+          <span class="jd-signs__opts">
+            {LOOKS[l].map((v) => {
+              const m = lookMark(cs, l, v);
+              const locked = lookLocked(cs, l);
+              return (
+                <button
+                  key={v}
+                  type="button"
+                  class={`jd-chip${m ? ` jd-chip--${m}` : ''}${locked ? ' jd-chip--locked' : ''}`}
+                  disabled={locked}
+                  aria-label={`${cap(LOOK_NAMES[l][v])}: ${markWord(m)}`}
+                  onClick={() => toggleLook(l, v)}
+                >
+                  {m === 'yes' ? '✓ ' : m === 'no' ? '✗ ' : ''}{cap(LOOK_NAMES[l][v])}
+                </button>
+              );
+            })}
+          </span>
         </div>
-      )}
+      ))}
       {LAYERS.map((l) => (
         <div key={l} class={`jd-signs__g${l === 'tool' ? ' jd-signs__g--tool' : ''}`}>
           <span class="signs__head">{LAYER_NAMES[l]}</span>
@@ -125,7 +157,6 @@ export function DeskSigns({ r }: { r: Run }) {
 // ---------- Signs in full: a sheet per layer, each line what he does and what that's called ----------
 export function DeskSignSheets({ r }: { r: Run }) {
   const { cs } = r;
-  const looks = seenText(r);
   return (
     <section class="journal__signs jd-board-bg jd-sheets">
       {LAYERS.map((l, k) => {
@@ -155,13 +186,33 @@ export function DeskSignSheets({ r }: { r: Run }) {
           </div>
         );
       })}
-      {looks && (
-        <div class="jd-sheet jd-ss jd-ss--looks" style={{ '--tilt': '0.7deg' }}>
-          <span class="jd-pin" />
-          <h4>Облик<span class="jd-ss__fact">ВИДЕЛ САМ</span></h4>
-          <span class="jd-line jd-line--yes jd-line--locked"><span class="jd-line__box">✓</span><span class="jd-line__text">{looks}</span></span>
-        </div>
-      )}
+      <div class="jd-sheet jd-ss jd-ss--looks" style={{ '--tilt': '0.7deg' }}>
+        <span class="jd-pin" />
+        {LOOK_IDS.map((l) => {
+          const locked = lookLocked(cs, l);
+          return (
+            <Fragment key={l}>
+              <h4>{LOOK_HEADS[l]}{locked && <span class="jd-ss__fact">ВИДЕЛ ВБЛИЗИ</span>}</h4>
+              {LOOKS[l].map((v) => {
+                const m = lookMark(cs, l, v);
+                return (
+                  <button
+                    key={v}
+                    type="button"
+                    class={`jd-line${m ? ` jd-line--${m}` : ''}${locked ? ' jd-line--locked' : ''}`}
+                    disabled={locked}
+                    aria-label={`${cap(LOOK_NAMES[l][v])}: ${markWord(m)}`}
+                    onClick={() => toggleLook(l, v)}
+                  >
+                    <span class="jd-line__box">{m === 'yes' ? '✓' : m === 'no' ? '✗' : ''}</span>
+                    <span class="jd-line__text">{cap(LOOK_NAMES[l][v])}</span>
+                  </button>
+                );
+              })}
+            </Fragment>
+          );
+        })}
+      </div>
     </section>
   );
 }
@@ -179,7 +230,6 @@ function traitsOf(r: Run, s: Suspect): Facts[] {
     return { layer: l, head: LAYER_NAMES[l], name: traitDef(l, own).name, cls, unknown: false };
   });
 }
-const looksCls = (r: Run, s: Suspect) => (seenLooks(r.cs).height ? (looksWrong(r.cs, s) ? 'bad' : 'ok') : '');
 function statusOf(r: Run, s: Suspect): { text: string; clear: boolean } | null {
   if (isCleared(r.cs, s.index)) return { text: 'алиби подтверждено', clear: true };
   const st = statementOf(r, s.index);
@@ -233,7 +283,7 @@ export function SuspectFile({ r, s, onClose, onStrike }: { r: Run; s: Suspect; o
   const hints = hintsAt(cs, s.index);
   const named = (l: LayerId) => { const p = pickedTrait(cs, l); return p ? traitDef(l, p).name : '—'; };
   const rows = [
-    ...(s.height ? [{ head: 'Облик', journal: seenText(r) ?? '—', his: looksLine(s.height, Boolean(s.she)), cls: looksCls(r, s) }] : []),
+    ...(s.height ? [{ head: 'Облик', journal: journalLooks(r) ?? '—', his: looksLine(s.height, Boolean(s.she)), cls: looksCls(r, s) }] : []),
     ...traitsOf(r, s).map((t) => ({ head: t.head, journal: named(t.layer), his: t.name, cls: t.cls })),
   ];
   const mentions = papers(cs).filter((e) => e.about === s.index);
