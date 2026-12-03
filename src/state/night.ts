@@ -77,6 +77,9 @@ function preferredOrientation(): Orientation {
   return window.innerWidth < 760 && window.innerHeight > window.innerWidth ? 'portrait' : 'landscape';
 }
 
+/** The training case's second night teaches the UV lamp, so it always has one, and it costs the stock nothing. */
+const lendsUv = (r: { tutorial?: boolean; cs: { night: number } } | null) => Boolean(r?.tutorial && r.cs.night === 2);
+
 /** Generate tonight's house and start the recon phase. */
 export function beginNight(): void {
   const r = run.value;
@@ -85,7 +88,9 @@ export function beginNight(): void {
   // Passive gadgets (peephole, camera, baby monitor) work for one night and are spent when it starts;
   // the UV lamp is spent only when switched on.
   const atHand = gadgetsAtHand(progress.value);
-  gadgetsTonight.value = atHand;
+  // The lesson's second night is about the lamp: the Department lends one, whatever is left in stock.
+  const lent = lendsUv(r);
+  gadgetsTonight.value = lent && !atHand.includes('uv') ? [...atHand, 'uv'] : atHand;
   mods = nightMods(progress.value.perks, atHand, talents(progress.value));
   const passive = atHand.filter((g) => g !== 'uv');
   if (passive.length) updateProgress((p) => passive.forEach((g) => spendGadget(p, g)));
@@ -125,7 +130,7 @@ export function beginNight(): void {
   bubble.value = null;
   uvRoom.value = null;
   searching.value = null;
-  uvCharges.value = r.pact.includes('dark') ? 0 : Math.min(mods.uvCharges, progress.value.stock.uv ?? 0);
+  uvCharges.value = lent ? 1 : r.pact.includes('dark') ? 0 : Math.min(mods.uvCharges, progress.value.stock.uv ?? 0);
   if (r.pact.includes('rushed')) mods.reconSeconds = Math.max(5, mods.reconSeconds - 3);
   if (r.pact.includes('hasty')) mods.hideSeconds = Math.max(5, mods.hideSeconds - 2);
   purge.value = null;
@@ -363,7 +368,7 @@ export function useUv(): void {
   const n = night.value;
   if (!n || uvCharges.value <= 0 || phase.value === 'purge') return;
   uvCharges.value -= 1;
-  updateProgress((p) => void spendGadget(p, 'uv'));
+  if (!lendsUv(run.value)) updateProgress((p) => void spendGadget(p, 'uv'));
   markUvUsed();
   uvRoom.value = tracesRoom(n);
   sfx.zap();

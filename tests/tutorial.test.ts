@@ -6,7 +6,7 @@ import { Rng } from '../src/core/rng';
 import { createRun } from '../src/core/run';
 import { settleCase } from '../src/core/verdict';
 import { CASES } from '../src/data/cases';
-import { COACH } from '../src/data/tutorial';
+import { COACH, stepLines } from '../src/data/tutorial';
 
 describe('tutorial', () => {
   it('runs on the first case until it is played or skipped', () => {
@@ -47,8 +47,12 @@ describe('tutorial', () => {
   it('every tip has text', () => {
     const ctx = { left: ['Грач', 'Лосев'], cleared: 'Мельник', story: 'Грач', silent: 'Лосев' };
     for (const step of Object.values(COACH)) {
-      const text = typeof step.text === 'string' ? step.text : step.text(ctx);
-      expect(text.length).toBeGreaterThan(20);
+      const lines = stepLines(step, ctx);
+      expect(lines.length).toBeGreaterThan(0);
+      // One thought a page: a note pinned beside the game has to stay small.
+      for (const l of lines) expect(l.length).toBeLessThan(230);
+      // A tip either explains or asks: a task has its own words for the slip.
+      if (step.task) expect(step.task(ctx).length).toBeGreaterThan(5);
     }
   });
 });

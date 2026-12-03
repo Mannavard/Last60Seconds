@@ -1,5 +1,5 @@
 import { BALANCE } from '../data/balance';
-import { clearSuspect, isCleared, noAlibiLine, phobiaSeen, seePhobia, type Evidence } from './caseGen';
+import { clearSuspect, forPerson, isCleared, noAlibiLine, phobiaSeen, seePhobia, type Evidence } from './caseGen';
 import { TRAITS } from '../data/traits';
 import { HOUSE_ALIBIS, HOUSE_HINTS, SEARCH_EMPTY } from '../data/evidence';
 import { Rng } from './rng';
@@ -56,13 +56,14 @@ export function fled(run: Run): boolean {
 export function observe(run: Run, index: number, costs: DayCosts = BASE_COSTS): DayResult {
   if (!canAct(run)) return { ok: false, reason: 'Поздно: он уже уехал.' };
   if (isSelf(run, index)) return { ok: false, reason: 'Это ты сам. Следить за собой незачем.' };
-  if (isCleared(run.cs, index)) return { ok: false, reason: 'Его алиби уже проверено. Он ни при чём.' };
-  if (run.watched.includes(index)) return { ok: false, reason: 'За ним уже следили. Ничего нового.' };
-  if (phobiaSeen(run.cs, index)) return { ok: false, reason: 'Его страх тебе уже известен. Следить незачем.' };
-  run.watched.push(index);
   const person = run.cs.suspects[index];
+  const say = (t: string) => forPerson(t, person);
+  if (isCleared(run.cs, index)) return { ok: false, reason: say('{Его|Её} алиби уже проверено. {Он|Она} ни при чём.') };
+  if (run.watched.includes(index)) return { ok: false, reason: say('За {ним|ней} уже следили. Ничего нового.') };
+  if (phobiaSeen(run.cs, index)) return { ok: false, reason: say('{Его|Её} страх тебе уже известен. Следить незачем.') };
+  run.watched.push(index);
   seePhobia(run.cs, index);
-  const note = addNote(run, `Наблюдение: ${person.name}`, { kind: 'note', about: index, text: TRAITS.phobia[person.traits.phobia].watch ?? '' });
+  const note = addNote(run, `Наблюдение: ${person.name}`, { kind: 'note', about: index, text: say(TRAITS.phobia[person.traits.phobia].watch ?? '') });
   return { ok: true, note, fled: addNoise(run, costs.watch) };
 }
 
@@ -76,17 +77,18 @@ export function observe(run: Run, index: number, costs: DayCosts = BASE_COSTS): 
 export function interrogate(run: Run, index: number, costs: DayCosts = BASE_COSTS): DayResult {
   if (!canAct(run)) return { ok: false, reason: 'Поздно: он уже уехал.' };
   if (isSelf(run, index)) return { ok: false, reason: 'Это ты сам. Допрашивать себя незачем.' };
-  if (isCleared(run.cs, index)) return { ok: false, reason: 'Его алиби уже проверено. Он ни при чём.' };
-  if (run.interrogated.includes(index)) return { ok: false, reason: 'Его уже допрашивали. Больше он ничего не скажет.' };
-  run.interrogated.push(index);
   const person = run.cs.suspects[index];
+  const say = (t: string) => forPerson(t, person);
+  if (isCleared(run.cs, index)) return { ok: false, reason: say('{Его|Её} алиби уже проверено. {Он|Она} ни при чём.') };
+  if (run.interrogated.includes(index)) return { ok: false, reason: say('{Его|Её} уже допрашивали. Больше {он|она} ничего не скажет.') };
+  run.interrogated.push(index);
   const title = `Допрос: ${person.name}`;
   const alibi = run.cs.alibis[index];
   const story = run.cs.stories?.[index];
   // Face to face, his fear shows whatever he says: the one thing the file never has.
   seePhobia(run.cs, index);
   // Already seen on his tail: the fear isn't told twice.
-  const seen = (text: string) => (run.watched.includes(index) ? text : `${text} ${TRAITS.phobia[person.traits.phobia].interview ?? ''}`.trim());
+  const seen = (text: string) => say(run.watched.includes(index) ? text : `${text} ${TRAITS.phobia[person.traits.phobia].interview ?? ''}`.trim());
   let note: Evidence;
   if (alibi) {
     clearSuspect(run.cs, index);
@@ -113,20 +115,22 @@ export function searchHome(run: Run, index: number, costs: DayCosts = BASE_COSTS
   if (run.searched.includes(index)) return { ok: false, reason: 'Здесь уже искали.' };
   run.searched.push(index);
   const rng = new Rng(run.seed).fork(`search-${index}`);
-  const title = `Обыск у: ${run.cs.suspects[index].name}`;
+  const person = run.cs.suspects[index];
+  const say = (t: string) => forPerson(t, person);
+  const title = `Обыск у: ${person.name}`;
   const proof = run.cs.stories?.[index]?.proof;
   let note: Evidence;
   if (index === run.cs.killerIndex) {
     note = run.tutorial || rng.chance(BALANCE.day.weaponChance)
       ? addNote(run, title, { kind: 'proof', about: index, text: run.cs.weapon })
-      : addNote(run, title, { kind: 'hint', about: index, text: rng.pick(SEARCH_HINTS) });
+      : addNote(run, title, { kind: 'hint', about: index, text: say(rng.pick(SEARCH_HINTS)) });
   } else if (proof) {
     clearSuspect(run.cs, index);
-    note = addNote(run, title, { kind: 'alibi', about: index, text: proof });
+    note = addNote(run, title, { kind: 'alibi', about: index, text: say(proof) });
   } else if (!run.tutorial && !run.cs.stories?.[index] && rng.chance(BALANCE.day.searchAlibiChance)) {
     clearSuspect(run.cs, index);
-    note = addNote(run, title, { kind: 'alibi', about: index, text: rng.pick(HOUSE_ALIBIS).text });
-  } else note = addNote(run, title, { kind: 'note', about: index, text: SEARCH_EMPTY });
+    note = addNote(run, title, { kind: 'alibi', about: index, text: say(rng.pick(HOUSE_ALIBIS).text) });
+  } else note = addNote(run, title, { kind: 'note', about: index, text: say(SEARCH_EMPTY) });
   return { ok: true, note, fled: addNoise(run, costs.search) };
 }
 

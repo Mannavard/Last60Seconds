@@ -65,13 +65,13 @@ const noteCount = (r: Run) => papers(r.cs).length + r.observations.length + r.ru
 export function DeskTabs({ r, tab, onTab, fits }: { r: Run; tab: DeskTab; onTab: (t: DeskTab) => void; fits: number }) {
   return (
     <nav class="jd-tabs" role="tablist">
-      <button type="button" role="tab" aria-selected={tab === 'board'} class={`jd-tab${tab === 'board' ? ' jd-tab--on' : ''}`} onClick={() => onTab('board')}>
+      <button type="button" role="tab" data-tab="board" aria-selected={tab === 'board'} class={`jd-tab${tab === 'board' ? ' jd-tab--on' : ''}`} onClick={() => onTab('board')}>
         ПОДОЗРЕВАЕМЫЕ <b>{fits}/{r.cs.suspects.length}</b>
       </button>
-      <button type="button" role="tab" aria-selected={tab === 'signs'} class={`jd-tab${tab === 'signs' ? ' jd-tab--on' : ''}`} onClick={() => onTab('signs')}>
+      <button type="button" role="tab" data-tab="signs" aria-selected={tab === 'signs'} class={`jd-tab${tab === 'signs' ? ' jd-tab--on' : ''}`} onClick={() => onTab('signs')}>
         ПРИЗНАКИ <b>{marked(r)}</b>
       </button>
-      <button type="button" role="tab" aria-selected={tab === 'notes'} class={`jd-tab${tab === 'notes' ? ' jd-tab--on' : ''}`} onClick={() => onTab('notes')}>
+      <button type="button" role="tab" data-tab="notes" aria-selected={tab === 'notes'} class={`jd-tab${tab === 'notes' ? ' jd-tab--on' : ''}`} onClick={() => onTab('notes')}>
         ЗАМЕТКИ <b>{noteCount(r)}</b>
       </button>
     </nav>
@@ -157,7 +157,7 @@ export function DeskSignSheets({ r }: { r: Run }) {
       {LAYERS.map((l, k) => {
         const locked = isLocked(cs, l);
         return (
-          <div key={l} class={`jd-sheet jd-ss${l === 'tool' ? ' jd-ss--tool' : ''}`} style={{ '--tilt': `${[-0.6, 0.4, -0.3, 0.5][k % 4]}deg` }}>
+          <div key={l} data-layer={l} class={`jd-sheet jd-ss${l === 'tool' ? ' jd-ss--tool' : ''}`} style={{ '--tilt': `${[-0.6, 0.4, -0.3, 0.5][k % 4]}deg` }}>
             <span class="jd-pin" />
             <h4>{LAYER_NAMES[l]}{locked && <span class="jd-ss__fact">ФАКТ</span>}</h4>
             {(r.pool[l] as readonly string[]).map((id) => {

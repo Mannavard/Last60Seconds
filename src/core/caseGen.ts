@@ -203,6 +203,27 @@ function dayStatements(rng: Rng, suspects: readonly Suspect[], killerIndex: numb
   return { alibis, stories: told };
 }
 
+/** A text about one person, in that person's gender: each {он|она} pair keeps the half that fits. */
+export function forPerson(text: string, s: { she?: boolean }): string {
+  return text.replace(/\{([^{}|]*)\|([^{}]*)\}/g, (_, he: string, she: string) => (s.she ? she : he));
+}
+
+/**
+ * Put every paper and statement of the case in the gender of the person it's about. Run once the
+ * board is final (the lesson recasts who looks like whom after the case is made).
+ */
+export function fitTexts(cs: CaseState): void {
+  const who = (i: number) => cs.suspects[i] ?? {};
+  for (const [i, t] of Object.entries(cs.alibis)) cs.alibis[+i] = forPerson(t, who(+i));
+  for (const [i, st] of Object.entries(cs.stories ?? {})) {
+    cs.stories![+i] = { ...st, claim: forPerson(st.claim, who(+i)), ...(st.proof ? { proof: forPerson(st.proof, who(+i)) } : {}) };
+  }
+  const fit = (e: Evidence): Evidence => ({ ...e, text: forPerson(e.text, who(e.about)) });
+  cs.deck = cs.deck.map(fit);
+  cs.fearNotes = cs.fearNotes?.map(fit);
+  cs.weapon = forPerson(cs.weapon, who(cs.killerIndex));
+}
+
 /** What a person with neither an alibi nor a story says (picked by who he is, so it never changes). */
 export function noAlibiLine(index: number): string {
   return NO_ALIBI_LINES[index % NO_ALIBI_LINES.length];

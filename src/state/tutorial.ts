@@ -1,9 +1,11 @@
 import { computed, effect, signal } from '@preact/signals';
 import { fearedSafeSpot, planPurge } from '../core/killer';
+import { inPlay, markOf, pickedLook } from '../core/caseGen';
 import { COACH, TOUR } from '../data/tutorial';
 import { progress } from './progress';
 import { route } from '../ui/router';
-import { night, pauseNight, resumeNight } from './night';
+import { chosen, night, pauseNight, phase, resumeNight, searching, uvRoom } from './night';
+import { held } from './purgePlayer';
 import { updateProgress } from './progress';
 import { needsTutorial } from '../core/progress';
 import { run } from './run';
@@ -18,12 +20,77 @@ export const safeHint = computed<number[]>(() => {
   return r?.tutorial && r.cs.night === 1 ? safeHintRaw.value : [];
 });
 
-const isTour = (id: string) => id === 'o-hello' || (TOUR as readonly string[]).includes(id);
+/** The journal tab in front (phones and desktop alike), so a tip can wait for the player to open one. */
+export const journalTab = signal<'notes' | 'signs' | 'board' | null>(null);
 
-/** Show a tip if it belongs to what's going on (the training case, or the office tour), nothing else is open and it wasn't shown yet. */
+/* ---------- Tasks: a tip that asks for something closes itself once it's done ---------- */
+/** What things looked like when the task opened (counts it waits to grow). */
+let base = 0;
+const searchedNow = () => night.value?.searched.length ?? 0;
+const askedNow = () => run.value?.interrogated.length ?? 0;
+const watchedNow = () => run.value?.watched.length ?? 0;
+const dayDigs = () => run.value?.searched.length ?? 0;
+const inLitRoom = () => {
+  const n = night.value;
+  return Boolean(n && chosen.value !== null && uvRoom.value !== null && n.spots[chosen.value].roomId === uvRoom.value);
+};
+const BASE: Record<string, () => number> = {
+  'n2-search': searchedNow,
+  'n2-again': searchedNow,
+  'd-watch': watchedNow,
+  'd-ask': askedNow,
+  'd-search': dayDigs,
+  'd-empty': dayDigs,
+};
+const UNTIL: Record<string, () => boolean> = {
+  'n1-touch': () => chosen.value !== null,
+  'n1-next': () => phase.value !== 'recon',
+  'n1-hide': () => phase.value === 'purge',
+  'j-notes': () => journalTab.value === 'notes',
+  'j-signs': () => journalTab.value === 'signs',
+  'j-mark': () => {
+    const cs = run.value?.cs;
+    return Boolean(cs && markOf(cs, 'sense', 'ear') === 'yes' && markOf(cs, 'phobia', 'lame') === 'yes');
+  },
+  'j-height': () => Boolean(run.value && pickedLook(run.value.cs, 'height')),
+  'j-board': () => journalTab.value === 'board',
+  'j-next': () => route.value.id === 'night',
+  'n2-uv': () => uvRoom.value !== null,
+  'n2-pick': inLitRoom,
+  'n2-search': () => searching.value !== null || searchedNow() > base,
+  'n2-again': () => searching.value !== null || searchedNow() > base,
+  'n2-paper': () => Boolean(night.value?.foundNote),
+  'n2-note': () => Boolean(night.value?.foundEvidence),
+  'n2-found': () => phase.value !== 'recon',
+  'd-watch': () => watchedNow() > base,
+  'd-ask': () => askedNow() > base,
+  'd-rest': () => {
+    const r = run.value;
+    return Boolean(r && r.cs.suspects.filter((s) => inPlay(r.cs, s)).every((s) => r.interrogated.includes(s.index)));
+  },
+  'd-search': () => dayDigs() > base,
+  'd-empty': () => dayDigs() > base,
+  'j-arrest': () => route.value.id !== 'dossier',
+};
+/** The open task is done (the coach ticks it off and moves on). */
+export function taskDone(id: string): boolean {
+  return Boolean(UNTIL[id]?.());
+}
+
+/** A step of the office tour (or its welcome offer), not of the case. */
+export const isTourStep = (id: string) => id === 'o-hello' || (TOUR as readonly string[]).includes(id);
+const isTour = isTourStep;
+
+/**
+ * Show a tip if it belongs to what's going on (the training case, or the office tour), nothing else is
+ * open and it wasn't shown yet. A task that's already done is skipped (counted as seen). A passive
+ * note gives way to anything that isn't.
+ */
 export function coachTry(id: string): boolean {
-  if (coach.value) return false;
+  const open = coach.value;
+  if (open && !(COACH[open].passive && !COACH[id].passive)) return false;
   if (isTour(id)) {
+    if (open) return false;
     const p = progress.value;
     if (id === 'o-hello' ? p.welcomed : !p.tourPending || p.coachSeen.includes(id)) return false;
     coach.value = id;
@@ -31,15 +98,28 @@ export function coachTry(id: string): boolean {
   }
   const r = run.value;
   if (!r?.tutorial || r.coachSeen?.includes(id)) return false;
+  if (open) markSeen(open);
+  base = BASE[id]?.() ?? 0;
+  if (UNTIL[id]?.()) {
+    markSeen(id);
+    return false;
+  }
   coach.value = id;
-  if (!COACH[id].passive) pauseNight();
+  const step = COACH[id];
+  if (step.freeze) held.value = true;
+  if (!step.passive && !step.run) pauseNight();
   return true;
 }
 
-export function coachDone(): void {
+function markSeen(id: string): void {
   const r = run.value;
+  if (r && !r.coachSeen?.includes(id)) run.value = { ...r, coachSeen: [...(r.coachSeen ?? []), id] };
+}
+
+export function coachDone(): void {
   const id = coach.value;
   coach.value = null;
+  held.value = false;
   if (id && isTour(id)) {
     updateProgress((p) => {
       if (!p.coachSeen.includes(id)) p.coachSeen.push(id);
@@ -47,7 +127,7 @@ export function coachDone(): void {
     });
     return;
   }
-  if (r && id) run.value = { ...r, coachSeen: [...(r.coachSeen ?? []), id] };
+  if (id) markSeen(id);
   if (route.value.id === 'night') resumeNight();
 }
 
@@ -106,6 +186,7 @@ export function replayTour(): void {
 export function skipTutorial(): void {
   const r = run.value;
   coach.value = null;
+  held.value = false;
   safeHintRaw.value = [];
   if (r) run.value = { ...r, tutorial: false };
   updateProgress((p) => {

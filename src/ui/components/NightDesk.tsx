@@ -132,12 +132,10 @@ export function RoomList() {
   );
 }
 
-/** Items taken into the night and the one action on your spot. */
+/** Items taken into the night. */
 export function DeskTools() {
   const g = gadgetsTonight.value;
   const passive = g.filter((x) => x !== 'uv');
-  const n = night.value!;
-  const spot = chosen.value !== null ? n.spots[chosen.value] : null;
   const lit = uvRoom.value !== null;
   return (
     <div class="night__groups">
@@ -156,12 +154,20 @@ export function DeskTools() {
         ))}
         {!g.length && <div class="tool tool--none"><span class="tool__st">без предметов</span></div>}
       </section>
-      <section class="night__group night__group--acts" aria-label="Действия">
-        <button type="button" class="btn btn--act tool" disabled={!canSearch()} onClick={startSearch}>
-          <span class="tool__name">{searching.value ? 'ИЩУ…' : spot ? `ОБЫСКАТЬ №${spot.index + 1}` : 'ОБЫСКАТЬ'}</span>
-          <span class="tool__st">{spot ? spot.template.name : '—'}</span>
-        </button>
-      </section>
     </div>
+  );
+}
+
+/** The one action on your spot: beside «Дальше», where the hand already is. */
+export function DeskSearch() {
+  const n = night.value!;
+  const spot = chosen.value !== null ? n.spots[chosen.value] : null;
+  return (
+    <section class="night__group night__group--acts" aria-label="Действия">
+      <button type="button" class="btn btn--act tool" disabled={!canSearch()} onClick={startSearch}>
+        <span class="tool__name">{searching.value ? 'ИЩУ…' : spot ? `ОБЫСКАТЬ №${spot.index + 1}` : 'ОБЫСКАТЬ'}</span>
+        <span class="tool__st">{spot ? spot.template.name : '—'}</span>
+      </button>
+    </section>
   );
 }

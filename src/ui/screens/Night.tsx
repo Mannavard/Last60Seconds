@@ -4,7 +4,8 @@ import {
   bubble, uvRoom, beginNight, choose, nightMemories, chosen, endHide, night, nightOf, notice, pauseNight, phase, phaseTotal, purge,
   canSearch, diving, resumeNight, searching, searchTick, startDive, startHide, startSearch, timeLeft, useUv, uvCharges,
 } from '../../state/night';
-import { blackout, finished, flash, ghost, log, nightClues, nightSeen, playPurge, resetPurge, speed, toggleSpeed } from '../../state/purgePlayer';
+import { blackout, finished, flash, ghost, hunter, litRooms, log, nightClues, nightSeen, playPurge, resetPurge, speed, toggleSpeed } from '../../state/purgePlayer';
+import { lightAt } from '../../core/sight';
 import { run } from '../../state/run';
 import { nightKey } from '../../core/run';
 import { allFound } from '../../core/night';
@@ -15,7 +16,7 @@ import { Observations } from '../components/Observations';
 import { PaperIcon } from '../components/PaperIcon';
 import { SoundToggle } from '../components/SoundToggle';
 import { SpotStrip } from '../components/SpotStrip';
-import { DeskSounds, DeskTools, RoomList } from '../components/NightDesk';
+import { DeskSearch, DeskSounds, DeskTools, RoomList } from '../components/NightDesk';
 import { DIFFICULTIES } from '../../data/difficulty';
 import { progress } from '../../state/progress';
 import { go, reset } from '../router';
@@ -40,37 +41,46 @@ export function Night() {
     return () => pauseNight();
   }, [key]);
 
-  // Tutorial: the next tip for what's on screen now (one at a time, each once).
+  // Tutorial: the next tip for what's on screen now (one at a time, each once; tasks wait for the player).
+  const h = hunter.value;
+  const inLight = Boolean(r && h && night.value && lightAt(night.value.house, r.cs.killer, litRooms.value, h));
   useEffect(() => {
     const rr = run.value;
     if (!rr?.tutorial || !night.value || diving.value) return;
     // A passive note ("watch where he goes") closes by itself when the purge ends.
     if (coach.value && COACH[coach.value].passive && finished.value) coachDone();
-    if (coach.value) return;
     const ph = phase.value;
     const nn = rr.cs.night;
+    // Night 1, the hunt: the first time he steps into light the lesson stops the film for a look at him.
+    if (nn === 1 && ph === 'purge' && !finished.value && inLight && coachTry('n1-light')) return;
+    if (coach.value) return;
     if (nn === 1) {
-      if (ph === 'recon') void (coachTry('n1-intro') || coachTry('n1-tags') || coachTry('n1-axe') || coachTry('n1-next'));
-      else if (ph === 'door') {
+      if (ph === 'recon') {
+        for (const id of ['n1-intro', 'n1-touch', 'n1-tags', 'n1-axe', 'n1-next']) if (coachTry(id)) return;
+      } else if (ph === 'door') {
         computeSafeHint();
-        // First the sounds behind the door, then where to hide because of them.
-        const heard = rr.coachSeen?.includes('n1-rumor');
-        void ((bubble.value && coachTry('n1-rumor')) || (heard && coachTry('n1-hide')));
+        // Each sound gets its words when it comes, then where to hide because of both.
+        const heard = rr.rumors.filter((x) => x.night === 1).length;
+        void ((heard >= 1 && coachTry('n1-limp')) || (heard >= 2 && coachTry('n1-ear')) || (heard >= 2 && coachTry('n1-hide')));
       } else if (!finished.value) coachTry('n1-purge');
       else if (purge.value?.observations.length) coachTry('n1-result');
     } else if (nn === 2 && ph === 'recon') {
       const n2 = night.value;
       const atLit = chosen.value !== null && uvRoom.value !== null && n2.spots[chosen.value].roomId === uvRoom.value;
       if (allFound(n2)) coachTry('n2-found');
-      else if (n2.foundEvidence) coachTry('n2-note');
-      else if (coachTry('n2-intro') || coachTry('n2-blocks') || coachTry('n2-papers')) return;
-      else if (uvRoom.value === null) coachTry(uvCharges.value > 0 ? 'n2-uv' : 'n2-nolamp');
+      else if (n2.foundEvidence) coachTry('n2-paper');
+      else if (n2.foundNote) coachTry('n2-note');
+      else if (coachTry('n2-intro') || coachTry('n2-papers')) return;
+      else if (uvRoom.value === null) coachTry('n2-uv');
       else if (!atLit) coachTry('n2-pick');
-      else coachTry('n2-search');
+      else if (n2.searched.length === 0) coachTry('n2-search');
+      else if (!searching.value) coachTry('n2-again');
+    } else if (nn === 2 && ph === 'door') {
+      coachTry('n2-alone');
     } else if (nn >= 3 && ph === 'recon') {
       coachTry('n3-free');
     }
-  }, [phase.value, finished.value, bubble.value, uvRoom.value, coach.value, purge.value, r?.cs.night, diving.value, chosen.value, searchTick.value]);
+  }, [phase.value, finished.value, bubble.value, uvRoom.value, coach.value, purge.value, r?.cs.night, r?.rumors.length, diving.value, chosen.value, searchTick.value, searching.value === null, inLight]);
 
   // The killer comes in as soon as hiding ends.
   useEffect(() => {
@@ -185,6 +195,7 @@ export function Night() {
             <div class="dsk-bar__end">
               {journal}
               <SoundToggle />
+              {tools && ph !== 'purge' && <DeskSearch />}
               {ph === 'recon' && <Button variant="go" onClick={startHide}>ДАЛЬШЕ ▶</Button>}
               {ph === 'door' && <Button variant="go" disabled={chosen.value === null} onClick={endHide}>Я ГОТОВ ▶</Button>}
             </div>

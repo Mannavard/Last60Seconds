@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isCleared, phobiaSeen, seePhobia } from '../src/core/caseGen';
+import { forPerson, isCleared, phobiaSeen, seePhobia } from '../src/core/caseGen';
 import { TRAITS } from '../src/data/traits';
 import { actionsLeft, addNoise, alertWord, canAct, fled, interrogate, observe, searchHome, statementOf } from '../src/core/day';
 import { createRun, type Run } from '../src/core/run';
@@ -133,7 +133,7 @@ describe('watching: the quietest step', () => {
         expect(res.ok).toBe(true);
         if (res.ok) {
           expect(res.note?.kind).toBe('note');
-          expect(res.note?.text).toBe(TRAITS.phobia[s.traits.phobia].watch);
+          expect(res.note?.text).toBe(forPerson(TRAITS.phobia[s.traits.phobia].watch ?? '', s));
         }
         expect(phobiaSeen(r.cs, s.index)).toBe(true);
         expect(isCleared(r.cs, s.index)).toBe(false);
@@ -207,5 +207,35 @@ describe('trust is authority (part 33)', () => {
   it('fewer stars: fewer nights', () => {
     expect(fresh('a', 1).cs.maxNights).toBe(4);
     expect(fresh('a', 3).cs.maxNights).toBe(5);
+  });
+});
+
+describe("texts about a person are in that person's gender", () => {
+  it('no {он|она} markup is left anywhere a player can read it, whoever the person is', () => {
+    const leaks = (t: string | undefined) => /[{}]/.test(t ?? '');
+    for (let i = 0; i < 30; i++) {
+      const r = fresh(`sex-${i}`);
+      const cs = r.cs;
+      for (const t of Object.values(cs.alibis)) expect(leaks(t)).toBe(false);
+      for (const st of Object.values(cs.stories ?? {})) expect(leaks(st.claim) || leaks(st.proof)).toBe(false);
+      for (const e of [...cs.deck, ...(cs.fearNotes ?? [])]) expect(leaks(e.text)).toBe(false);
+      for (const s of cs.suspects) {
+        const w = observe(r, s.index);
+        if (w.ok) expect(leaks(w.note?.text)).toBe(false);
+        const a = interrogate(r, s.index);
+        if (a.ok) expect(leaks(a.note?.text)).toBe(false);
+        else expect(leaks(a.reason)).toBe(false);
+        r.alert = 0;
+        const f = searchHome(r, s.index);
+        if (f.ok) expect(leaks(f.note?.text)).toBe(false);
+        r.alert = 0;
+      }
+    }
+  });
+
+  it("a woman's alibi reads in the feminine", () => {
+    const r = fresh('sex-she');
+    const she = r.cs.suspects.find((s) => s.she && r.cs.alibis[s.index]);
+    if (she) expect(r.cs.alibis[she.index]).not.toMatch(/(ночевал|стоял|лежал|вёл|был|сидел) /);
   });
 });

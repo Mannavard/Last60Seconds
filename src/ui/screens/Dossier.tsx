@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
-import { coach, coachTry } from '../../state/tutorial';
+import { coach, coachTry, journalTab } from '../../state/tutorial';
 import { contradicts, fitsJournal, foundNotes, hintsAt, inPlay, isCleared, isLocked, knownTrait, lookMark, LOOKS, markOf, pickedTrait, profileMatch, weaponAt, type LookId, type Suspect } from '../../core/caseGen';
 import { LOOK_HEADS, LOOK_NAMES, looksLine } from '../../data/suspects';
 import { isLastNight } from '../../core/run';
@@ -58,15 +58,20 @@ export function Dossier() {
     return () => window.removeEventListener('keydown', onKey);
   }, [fromNight]);
 
-  // Tutorial: the journal after the first night, the paper from the house, then the day — ask everyone, search one, arrest.
+  // Tutorial: after the first night a walk through the journal — the board (everyone still in), the
+  // signs (write him down), the notes (check what you forgot), the board again (who's left). After the
+  // second: the paper from the house, then the day — watch one, ask everyone, search one, arrest. Tasks wait for the player (state/tutorial.ts).
   useEffect(() => {
     const rr = run.value;
     if (!rr?.tutorial || coach.value || fromNight || dayShown) return;
     const c = rr.cs;
     const inCase = c.suspects.filter((s) => inPlay(c, s));
-    if (rr.observations.length > 0 && (coachTry('j-signs') || coachTry('j-board'))) return;
     if (c.night < 2) {
-      if (rr.observations.length > 0) coachTry('j-next');
+      if (rr.observations.length === 0) return;
+      // His height: marked if he was seen in light, left blank if not.
+      const lit = rr.observations.some((o) => o.kind === 'looks') || Boolean(rr.coachSeen?.includes('n1-light'));
+      const tour = ['j-tabs', 'j-signs', 'j-mark', lit ? 'j-height' : 'j-dark', 'j-fact', 'j-notes', 'j-notes2', 'j-board', 'j-board2', 'j-next'];
+      for (const id of tour) if (coachTry(id)) return;
       return;
     }
     if (c.deck.some((e) => e.kind === 'alibi' && c.found.includes(e.id)) && coachTry('j-alibi')) return;
@@ -75,18 +80,19 @@ export function Dossier() {
       coachTry('j-arrest');
       return;
     }
-    if (coachTry('d-day') || coachTry('d-ask')) return;
+    if (coachTry('d-day') || coachTry('d-meter') || coachTry('d-watch') || coachTry('d-ask') || coachTry('d-rest')) return;
     if (!inCase.every((s) => rr.interrogated.includes(s.index))) return;
     if (coachTry('d-statements') || coachTry('d-search')) return;
     if (inCase.some((s) => rr.searched.includes(s.index))) coachTry('d-empty');
   }, [run.value, coach.value, dayShown]);
-  // On phones the journal shows one tab at a time: open the one the tip talks about.
+  // The tab in front, for the tips that wait for one. The tour lets the player open tabs himself;
+  // only its first tip and the tips about the day bring the board up.
   useEffect(() => {
-    if (coach.value === 'j-signs') {
-      setTab('signs');
-      setDeskTab('signs');
-    }
-    else if (coach.value && ['j-board', 'j-arrest', 'j-alibi', 'j-note', 'd-day', 'd-ask', 'd-statements', 'd-search', 'd-empty'].includes(coach.value)) {
+    journalTab.value = desk ? deskTab : tab;
+    return () => void (journalTab.value = null);
+  }, [desk, deskTab, tab]);
+  useEffect(() => {
+    if (coach.value && ['j-tabs', 'j-alibi', 'j-note', 'd-day', 'd-meter', 'd-watch', 'd-ask', 'd-statements', 'd-search', 'd-empty', 'j-arrest'].includes(coach.value)) {
       setTab('board');
       setDeskTab('board');
     }
@@ -183,7 +189,7 @@ export function Dossier() {
             </>
           ) : (
             <>
-              <p class="dim">Настороженность: {Math.min(r.alert, BALANCE.alert.flee)}%. Он {alertWord(r.alert)}.</p>
+              <p class="dim">Настороженность убийцы: {Math.min(r.alert, BALANCE.alert.flee)}%. Он {alertWord(r.alert)}.</p>
               <div class="modal__actions">
                 <Button onClick={() => setDayShown(null)}>ЯСНО</Button>
               </div>
@@ -239,9 +245,9 @@ export function Dossier() {
             {picked && <span class="jd-acts__who"><img class="px" src={spriteUrl('face', picked.tint)} alt="" />{picked.name}</span>}
             {dayOpen && (
               <div class="day__actions">
-                <button type="button" class="btn" disabled={!canAct(r)} onClick={watch} {...hover(costs.watch)}>НАБЛЮДАТЬ <small>+{costs.watch}%</small></button>
-                <button type="button" class="btn" disabled={!canAct(r)} onClick={ask} {...hover(costs.ask)}>ДОПРОС <small>+{costs.ask}%</small></button>
-                <button type="button" class="btn" disabled={!canAct(r)} onClick={search} {...hover(costs.search)}>ОБЫСК <small>+{costs.search}%</small></button>
+                <button type="button" class="btn" disabled={!canAct(r)} data-act="watch" onClick={watch} {...hover(costs.watch)}>НАБЛЮДАТЬ <small>+{costs.watch}%</small></button>
+                <button type="button" class="btn" disabled={!canAct(r)} data-act="ask" onClick={ask} {...hover(costs.ask)}>ДОПРОС <small>+{costs.ask}%</small></button>
+                <button type="button" class="btn" disabled={!canAct(r)} data-act="search" onClick={search} {...hover(costs.search)}>ОБЫСК <small>+{costs.search}%</small></button>
               </div>
             )}
             <Button variant="danger" onClick={arrest}>АРЕСТОВАТЬ</Button>
@@ -281,7 +287,7 @@ export function Dossier() {
     <Screen desk="board" title="ЖУРНАЛ" footer={footer} headerRight={<span class="dossier__nights">Ночь {cs.night}/{cs.maxNights}{lesson && !dayOpen ? '' : ` · он ${alertWord(r.alert)}`}</span>}>
       <div class="tabs journal__tabs" role="tablist">
         {JTABS.map((t) => (
-          <Button key={t.id} small selected={tab === t.id} onClick={() => setTab(t.id)}>{t.label}</Button>
+          <button key={t.id} type="button" class="btn btn--small" data-tab={t.id} aria-selected={tab === t.id} onClick={() => setTab(t.id)}>{t.label}</button>
         ))}
       </div>
 
@@ -329,7 +335,7 @@ export function Dossier() {
           <h3>ПРИЗНАКИ</h3>
           <p class="dim dossier__help">Тап: ✓ видел → ✗ исключаю → пусто. Факты из брифинга и улик отмечены сами.</p>
           {LAYERS.map((l) => (
-            <div key={l} class="signs__layer">
+            <div key={l} class="signs__layer" data-layer={l}>
               <span class="signs__head">{LAYER_NAMES[l]}</span>
               {(r.pool[l] as readonly string[]).map((id) => {
                 const m = markOf(cs, l, id);
@@ -353,7 +359,7 @@ export function Dossier() {
             </div>
           ))}
           {LOOK_IDS.map((l) => (
-            <div key={l} class="signs__layer">
+            <div key={l} class="signs__layer" data-layer={l}>
               <span class="signs__head">{LOOK_HEADS[l]}</span>
               {LOOKS[l].map((v) => {
                 const m = lookMark(cs, l, v);
@@ -392,9 +398,9 @@ export function Dossier() {
                 <span class="alert-bar__label">{Math.min(r.alert, BALANCE.alert.flee)}%</span>
               </div>
               <div class="day__actions">
-                <Button small disabled={!canAct(r)} onClick={() => act('watch')}>НАБЛЮДАТЬ +{costs.watch}%</Button>
-                <Button small disabled={!canAct(r)} onClick={() => act('ask')}>ДОПРОС +{costs.ask}%</Button>
-                <Button small disabled={!canAct(r)} onClick={() => act('search')}>ОБЫСК +{costs.search}%</Button>
+                <button type="button" class="btn btn--small" data-act="watch" disabled={!canAct(r)} onClick={() => act('watch')}>НАБЛЮДАТЬ +{costs.watch}%</button>
+                <button type="button" class="btn btn--small" data-act="ask" disabled={!canAct(r)} onClick={() => act('ask')}>ДОПРОС +{costs.ask}%</button>
+                <button type="button" class="btn btn--small" data-act="search" disabled={!canAct(r)} onClick={() => act('search')}>ОБЫСК +{costs.search}%</button>
               </div>
               <p class="dim day__help">
                 Наблюдение тихо покажет только страх человека. Допрос — и страх, и ответ о той ночи, и вычеркнет того, у кого есть бумага: «история» и «алиби нет» бывают и у невиновных, и у него.

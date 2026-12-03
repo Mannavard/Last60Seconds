@@ -64,10 +64,18 @@ export const runner = signal<Point | null>(null);
 /** His hiding place, once he's climbed out of it (a lair night). */
 export const lairOpen = signal<number | null>(null);
 
+/** The lesson holds the hunt still for a look at him (a freeze-frame): every pause waits it out. */
+export const held = signal(false);
+
 let token = 0;
 
 const wait = (ms: number, my: number) =>
-  new Promise<boolean>((resolve) => window.setTimeout(() => resolve(my === token), ms / speed.value));
+  new Promise<boolean>((resolve) =>
+    window.setTimeout(function done() {
+      if (held.value && my === token) window.setTimeout(done, 80);
+      else resolve(my === token);
+    }, ms / speed.value),
+  );
 
 function vibrate(ms: number): void {
   try {
@@ -84,6 +92,7 @@ function say(line: string): void {
 
 export function resetPurge(): void {
   token++;
+  held.value = false;
   hunter.value = null;
   hunterPose.value = '';
   facing.value = 0;

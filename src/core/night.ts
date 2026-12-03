@@ -126,7 +126,8 @@ export function makeRumors(
   for (let i = 0; i < Math.min(count + sure + sureLayers.length, layers.length); i++) {
     const layer = layers[i];
     const gadget = i < sureLayers.length;
-    const isSure = gadget || i >= count + sureLayers.length;
+    // A sound that can't be misheard tonight (the lesson, a perk) is shown as sure, not «не уверен».
+    const isSure = gadget || i >= count + sureLayers.length || truth >= 1;
     const truthful = isSure || rng.chance(truth);
     const ids = pool[layer] as readonly string[];
     const real = killer[layer] as string;

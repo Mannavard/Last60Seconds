@@ -1,14 +1,19 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { COACH, type CoachCtx } from '../../data/tutorial';
+import { COACH, stepLines, type CoachCtx, type CoachStep } from '../../data/tutorial';
 import { statementOf } from '../../core/day';
-import { contradicts, foundNotes, inPlay, isCleared, looksWrong, pickedLook } from '../../core/caseGen';
+import { contradicts, foundNotes, inPlay, isCleared, looksWrong, pickedLook, weaponAt } from '../../core/caseGen';
 import { run } from '../../state/run';
+import { chosen, night } from '../../state/night';
 import { TAG_IDS, type TagId } from '../../data/tags';
 import { TagChip } from './TagChip';
-import { answerWelcome, coach, coachDone, skipTutorial } from '../../state/tutorial';
+import { answerWelcome, coach, coachDone, isTourStep, safeHint, skipTutorial, taskDone } from '../../state/tutorial';
 import { TRAINING_CASE } from '../../data/cases';
 import { go } from '../router';
 import { Portrait } from '../office/panels';
+import { DESKTOP_QUERY } from '../useDesktop';
+import { lookFor } from '../../render/killerLook';
+import { spriteUrl } from '../../render/sprites';
+import type { Height } from '../../data/suspects';
 
 interface Box {
   x: number;
@@ -19,29 +24,29 @@ interface Box {
 
 /** Room left around a highlighted thing inside its cut-out. */
 const PAD = 6;
-const GAP = 12;
+const GAP = 14;
 const EDGE = 8;
 
 const overlap = (a: Box, b: Box) =>
   Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
 
+type Side = 'up' | 'down' | 'left' | 'right' | null;
+interface Spot { left: number; top: number; side: Side; arrow: number }
+
 /**
- * Where the tip goes: the middle of the screen, where the player is looking anyway —
- * unless that covers what it talks about; then the nearest place beside it that doesn't.
+ * Card or subtitle: the middle of the screen (or the band at the bottom), where the player is looking
+ * anyway — unless that covers what it talks about; then the nearest place beside it that doesn't.
  */
-function placeTip(bw: number, bh: number, vw: number, vh: number, holes: Box[]): { left: number; top: number } {
+function placeFree(bw: number, bh: number, vw: number, vh: number, holes: Box[], band: boolean): Spot {
   const clampX = (x: number) => Math.min(Math.max(EDGE, x), Math.max(EDGE, vw - bw - EDGE));
   const clampY = (y: number) => Math.min(Math.max(EDGE, y), Math.max(EDGE, vh - bh - EDGE));
   const cx = (vw - bw) / 2;
-  const cy = (vh - bh) / 2;
-  const spots = [{ left: cx, top: cy }];
-  for (const h of holes) {
-    spots.push(
-      { left: cx, top: h.y + h.h + GAP },
-      { left: cx, top: h.y - bh - GAP },
-      { left: h.x + h.w + GAP, top: cy },
-      { left: h.x - bw - GAP, top: cy },
-    );
+  const cy = band ? vh - bh - 84 : (vh - bh) / 2;
+  const spots = band ? [{ left: cx, top: cy }, { left: cx, top: 64 }, { left: cx, top: (vh - bh) / 2 }] : [{ left: cx, top: cy }];
+  if (!band) {
+    for (const h of holes) {
+      spots.push({ left: cx, top: h.y + h.h + GAP }, { left: cx, top: h.y - bh - GAP }, { left: h.x + h.w + GAP, top: cy }, { left: h.x - bw - GAP, top: cy });
+    }
   }
   let best = { left: clampX(cx), top: clampY(cy) };
   let bestScore = Infinity;
@@ -56,32 +61,88 @@ function placeTip(bw: number, bh: number, vw: number, vh: number, holes: Box[]):
       best = c;
     }
   }
-  return best;
+  return { ...best, side: null, arrow: 0 };
+}
+
+/** A note pinned to the thing it talks about, with an arrow at it; a huge target gets the free spot instead. */
+function placePinned(bw: number, bh: number, vw: number, vh: number, holes: Box[]): Spot {
+  const t = holes[0];
+  if (!t || t.w * t.h > vw * vh * 0.3) return placeFree(bw, bh, vw, vh, holes, false);
+  const clampX = (x: number) => Math.min(Math.max(EDGE, x), Math.max(EDGE, vw - bw - EDGE));
+  const clampY = (y: number) => Math.min(Math.max(EDGE, y), Math.max(EDGE, vh - bh - EDGE));
+  const mx = t.x + t.w / 2;
+  const my = t.y + t.h / 2;
+  const tries: { left: number; top: number; side: Side }[] = [
+    { left: mx - bw / 2, top: t.y + t.h + GAP, side: 'up' },
+    { left: mx - bw / 2, top: t.y - bh - GAP, side: 'down' },
+    { left: t.x + t.w + GAP, top: my - bh / 2, side: 'left' },
+    { left: t.x - bw - GAP, top: my - bh / 2, side: 'right' },
+  ];
+  let best: Spot | null = null;
+  let bestScore = Infinity;
+  for (const s of tries) {
+    const c = { left: clampX(s.left), top: clampY(s.top) };
+    const tip = { x: c.left, y: c.top, w: bw, h: bh };
+    const covered = holes.reduce((sum, h) => sum + overlap(tip, h), 0);
+    // Pushed off its side by the screen edge: the arrow would point at nothing.
+    const off = Math.abs(c.left - s.left) + Math.abs(c.top - s.top);
+    const score = covered * 10 + off * 4;
+    if (score < bestScore) {
+      bestScore = score;
+      const arrow = s.side === 'up' || s.side === 'down' ? Math.min(Math.max(18, mx - c.left), bw - 18) : Math.min(Math.max(18, my - c.top), bh - 18);
+      best = { ...c, side: s.side, arrow };
+    }
+  }
+  return best!;
 }
 
 const sameBoxes = (a: Box[], b: Box[]) =>
   a.length === b.length && a.every((r, i) => Math.abs(r.x - b[i].x) < 1 && Math.abs(r.y - b[i].y) < 1 && Math.abs(r.w - b[i].w) < 1 && Math.abs(r.h - b[i].h) < 1);
 
 /**
- * The tutorial coach: a tip in the middle of the screen, everything dimmed except what it talks about.
- * Sits on top of every screen; the night clock is stopped while a (non-passive) tip is open.
- * The dimming lets clicks through, so the highlighted thing can be used right away.
+ * The tutorial coach: Dr. Welz's note pinned beside what she talks about, an arrow at it. Pages while
+ * she explains (everything else dimmed); a step that asks for something ends on a task slip with no
+ * button, which ticks itself the moment the player has done it, and the note goes. The office tour
+ * and its offers keep a plain card in the middle.
+ * Hidden while a modal is open (a question asked, a search done), and while a task is half done (the
+ * button she pointed at was pressed and is gone: now pick a card…), so it never covers what's next.
  */
 export function Coach() {
   const id = coach.value;
   const box = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
+  const [pos, setPos] = useState<Spot | null>(null);
   const [holes, setHoles] = useState<Box[]>([]);
   const [view, setView] = useState({ w: 0, h: 0 });
+  // The page belongs to its tip: a new tip starts on its first page on the very first render.
+  const [paged, setPaged] = useState<{ id: string | null; n: number }>({ id: null, n: 0 });
+  const page = paged.id === id ? paged.n : 0;
+  const setPage = (n: number) => setPaged({ id, n });
+  const [ticked, setTicked] = useState(false);
+  const [modal, setModal] = useState(false);
+  const [away, setAway] = useState(false);
+  /** Width of his sprite on the map, for the height ruler. */
+  const [unit, setUnit] = useState(0);
+  const pageRef = useRef(0);
+  pageRef.current = page;
 
-  // Follow the targets every frame (they move: scrolling, resizing, the night redrawing).
+  // Follow the targets every frame (they move: scrolling, resizing, the night redrawing); tick a task off once it's done.
   useLayoutEffect(() => {
     if (!id) return;
     const step = COACH[id];
+    const card = step.choice !== undefined || isTourStep(id);
     let marked: Element[] = [];
     let raf = 0;
+    let closing = 0;
+    let seen = false;
     setPos(null);
+    setAway(false);
+    setTicked(false);
     const place = () => {
+      if (step.task && !closing && taskDone(id)) {
+        setTicked(true);
+        closing = window.setTimeout(() => coach.value === id && coachDone(), 650);
+      }
+      setModal(Boolean(document.querySelector('.modal')));
       // Every match that is actually on screen (phones hide some desktop-only parts).
       const targets = step.target
         ? [...document.querySelectorAll(step.target)].filter((x) => {
@@ -94,6 +155,8 @@ export function Coach() {
         marked = targets;
         marked.forEach((m) => m.classList.add('coach-target'));
       }
+      if (targets.length) seen = true;
+      setAway(Boolean(step.task && step.target && seen && !targets.length && !closing));
       const vw = window.innerWidth;
       const vh = window.innerHeight;
       const next = targets.map((t) => {
@@ -102,88 +165,169 @@ export function Coach() {
       });
       setHoles((h) => (sameBoxes(h, next) ? h : next));
       setView((v) => (v.w === vw && v.h === vh ? v : { w: vw, h: vh }));
+      if (step.ruler) {
+        const w = document.querySelector('.hunter')?.getBoundingClientRect().width ?? 0;
+        setUnit((u) => (Math.abs(u - w) < 0.5 ? u : w));
+      }
       const b = box.current;
       if (b) {
-        const p = placeTip(b.offsetWidth, b.offsetHeight, vw, vh, next);
-        setPos((o) => (o && Math.abs(o.left - p.left) < 1 && Math.abs(o.top - p.top) < 1 ? o : p));
+        const p = card ? placeFree(b.offsetWidth, b.offsetHeight, vw, vh, next, false) : placePinned(b.offsetWidth, b.offsetHeight, vw, vh, next);
+        setPos((o) => (o && Math.abs(o.left - p.left) < 1 && Math.abs(o.top - p.top) < 1 && o.side === p.side && Math.abs(o.arrow - p.arrow) < 1 ? o : p));
       }
       raf = requestAnimationFrame(place);
     };
     raf = requestAnimationFrame(place);
     return () => {
       cancelAnimationFrame(raf);
+      window.clearTimeout(closing);
       marked.forEach((m) => m.classList.remove('coach-target'));
     };
   }, [id]);
 
+  const lines = id ? stepLines(COACH[id], coachCtx()) : [];
+  const last = Math.max(0, lines.length - 1);
+  /** The next page, or close. A task waits for the player on its last page. */
+  const advance = () => {
+    if (!id) return;
+    const step = COACH[id];
+    if (step.choice) return;
+    if (pageRef.current < last) setPage(pageRef.current + 1);
+    else if (!step.task) coachDone();
+  };
+
   useEffect(() => {
     if (!id) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Enter' && !COACH[id].choice) {
-        e.preventDefault();
-        coachDone();
-      }
+      if (document.querySelector('.modal') || e.key !== 'Enter') return;
+      const step = COACH[id];
+      if (step.choice || (step.task && pageRef.current >= last)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      advance();
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [id]);
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [id, last]);
 
-  if (!id) return null;
+  if (!id || modal || away) return null;
   const step = COACH[id];
-  // The dimmed screen with a hole cut out around each target (even-odd fill).
+  const ctx = coachCtx();
+  const onTask = Boolean(step.task) && page >= last;
+  const task = onTask ? step.task?.(ctx) : undefined;
+  const card = step.choice !== undefined || isTourStep(id);
+  // Dimmed while she explains; a task leaves the screen free to use, a passive note never stops anything.
+  const dim = !step.passive && !onTask;
   const shade = `M0 0H${view.w}V${view.h}H0Z` + holes.map((h) => `M${h.x} ${h.y}h${h.w}v${h.h}h${-h.w}Z`).join('');
+  const placed = pos ? { left: `${pos.left}px`, top: `${pos.top}px` } : { left: '0px', top: '0px', visibility: 'hidden' };
+  const many = lines.length > 1;
+  const shadeSvg = view.w > 0 && dim && (
+    <svg class="coach-shade" width={view.w} height={view.h} aria-hidden="true">
+      <path d={shade} fill-rule="evenodd" />
+    </svg>
+  );
+  const nav = (
+    <span class="coach__nav">
+      {many && <span class="coach__page">{page + 1} / {lines.length}</span>}
+      {page > 0 && <button type="button" class="coach__back" aria-label="Назад" onClick={() => setPage(page - 1)}>◀</button>}
+      {!onTask && <button type="button" class="btn btn--small" onClick={advance}>{page < last ? 'ДАЛЬШЕ ▶' : 'ПОНЯТНО ▶'}</button>}
+    </span>
+  );
+
+  if (card) {
+    return (
+      <>
+        {shadeSvg}
+        <div ref={box} class="coach coach--card" style={placed} role="dialog" aria-label="Подсказка">
+          <div class="coach__head">
+            <Portrait id="doctor" size={44} />
+            <span class="coach__who">ДОКТОР ВЕЛЬЦ</span>
+          </div>
+          <p key={page} class="coach__line">{coachText(lines[page] ?? '', step.tags)}</p>
+          {step.choice === 'welcome' ? (
+            <div class="coach__actions">
+              <button type="button" class="coach__skip" onClick={() => answerWelcome(false)}>Пропустить</button>
+              <button type="button" class="btn btn--small" onClick={() => answerWelcome(true)}>ПРОЙТИ ОБУЧЕНИЕ ▶</button>
+            </div>
+          ) : step.choice === 'trial' ? (
+            <div class="coach__actions">
+              <button type="button" class="coach__skip" onClick={coachDone}>Позже</button>
+              <button
+                type="button"
+                class="btn btn--small"
+                onClick={() => {
+                  coachDone();
+                  go('briefing', { caseId: TRAINING_CASE.id });
+                }}
+              >К ПРОБНОМУ ДЕЛУ ▶</button>
+            </div>
+          ) : (
+            <div class="coach__actions">
+              <button type="button" class="coach__skip" onClick={skipTutorial}>Пропустить обучение</button>
+              {nav}
+            </div>
+          )}
+        </div>
+      </>
+    );
+  }
+
   return (
     <>
-      {view.w > 0 && (
-        <svg class={`coach-shade${step.passive ? ' coach-shade--passive' : ''}`} width={view.w} height={view.h} aria-hidden="true">
-          <path d={shade} fill-rule="evenodd" />
-        </svg>
-      )}
+      {shadeSvg}
       <div
         ref={box}
-        class={`coach${step.passive ? ' coach--passive' : ''}`}
-        style={pos ? { left: `${pos.left}px`, top: `${pos.top}px` } : { left: '0px', top: '0px', visibility: 'hidden' }}
+        class={`coach coach--note${step.passive ? ' coach--passive' : ''}${onTask ? ' coach--task' : ''}${pos?.side ? ` coach--from-${pos.side}` : ''}`}
+        style={{ ...placed, '--arrow': `${pos?.arrow ?? 0}px` }}
         role="dialog"
         aria-label="Подсказка"
       >
-        <div class="coach__head">
-          <Portrait id="doctor" size={44} />
-          <span class="coach__who">ДОКТОР ВЕЛЬЦ</span>
+        <div class="coach__row">
+          <Portrait id="doctor" size={36} />
+          <p key={page} class="coach__line">{coachText(lines[page] ?? '', step.tags)}</p>
         </div>
-        <p>{coachText(typeof step.text === 'string' ? step.text : step.text(coachCtx()), step.tags)}</p>
-        {step.choice === 'welcome' ? (
-          <div class="coach__actions">
-            <button type="button" class="coach__skip" onClick={() => answerWelcome(false)}>Пропустить</button>
-            <button type="button" class="btn btn--small" onClick={() => answerWelcome(true)}>ПРОЙТИ ОБУЧЕНИЕ ▶</button>
-          </div>
-        ) : step.choice === 'trial' ? (
-          <div class="coach__actions">
-            <button type="button" class="coach__skip" onClick={coachDone}>Позже</button>
-            <button
-              type="button"
-              class="btn btn--small"
-              onClick={() => {
-                coachDone();
-                go('briefing', { caseId: TRAINING_CASE.id });
-              }}
-            >К ПРОБНОМУ ДЕЛУ ▶</button>
-          </div>
-        ) : (
-          <div class="coach__actions">
-            <button type="button" class="coach__skip" onClick={skipTutorial}>Пропустить обучение</button>
-            <button type="button" class="btn btn--small" onClick={coachDone}>ПОНЯТНО ▶</button>
+        {step.ruler && <Ruler unit={unit} />}
+        {task && (
+          <div class={`coach__task${ticked ? ' coach__task--done' : ''}`}>
+            <span class="coach__box">{ticked ? '✓' : ''}</span>
+            <span>{task}</span>
           </div>
         )}
+        <div class="coach__actions">
+          <button type="button" class="coach__skip" onClick={skipTutorial}>Пропустить обучение</button>
+          {nav}
+        </div>
       </div>
     </>
   );
 }
 
-/** Who is still in the case: the names a tip may mention. */
-function coachCtx(): CoachCtx {
-  const cs = run.value?.cs;
+/** His three possible heights, drawn at the map's scale, for comparing with the shape under the lamp. */
+function Ruler({ unit }: { unit: number }) {
   const r = run.value;
-  if (!cs || !r) return { left: [], cleared: null };
+  if (!r) return null;
+  const w = Math.max(14, Math.min(40, unit || 24));
+  const heights: [Height, string][] = [['low', 'невысокий'], ['mid', 'средний'], ['tall', 'высокий']];
+  return (
+    <div class="coach__ruler" aria-hidden="true">
+      {heights.map(([h, name]) => {
+        const look = lookFor(r.seed, { height: h, plain: r.cs.plain });
+        return (
+          <figure key={h}>
+            <img class="px" src={spriteUrl(look.sprite)} alt="" style={{ width: `${w}px` }} />
+            <figcaption>{name}</figcaption>
+          </figure>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Who is in the case, what's on screen: the names and things a tip may mention. */
+function coachCtx(): CoachCtx {
+  const r = run.value;
+  const desk = typeof window !== 'undefined' && window.matchMedia(DESKTOP_QUERY).matches;
+  if (!r) return { left: [], cleared: null, desk };
+  const cs = r.cs;
   const left = cs.suspects.filter((s) => inPlay(cs, s));
   const last = cs.cleared?.[cs.cleared.length - 1];
   const said = (kind: 'story' | 'none') => left.find((s) => statementOf(r, s.index) === kind)?.name ?? null;
@@ -192,12 +336,33 @@ function coachCtx(): CoachCtx {
   const noted = note ? cs.suspects[note.about].name : null;
   const sawHeight = pickedLook(cs, 'height') === cs.suspects[cs.killerIndex].height;
   const eyed = cs.suspects.find((s) => looksWrong(cs, s))?.name ?? null;
-  const heightFact = r.observations.some((o) => o.kind === 'looks');
-  return { left: left.map((s) => s.name), cleared: last === undefined ? null : cs.suspects[last].name, story: said('story'), silent: said('none'), walker, noted, sawHeight, eyed, heightFact };
+  const lit = r.observations.some((o) => o.kind === 'looks') || Boolean(r.coachSeen?.includes('n1-light'));
+  const n = night.value;
+  const spotOf = (i: number | null | undefined) => (n && i !== null && i !== undefined && n.spots[i] ? { name: n.spots[i].template.name, tags: [...n.spots[i].tags] } : null);
+  const she = Object.fromEntries(cs.suspects.map((s) => [s.name, Boolean(s.she)]));
+  const armed = left.find((s) => weaponAt(cs, s.index))?.name ?? null;
+  const toAsk = left.filter((s) => !r.interrogated.includes(s.index)).length;
+  return {
+    desk,
+    left: left.map((s) => s.name),
+    cleared: last === undefined ? null : cs.suspects[last].name,
+    she,
+    story: said('story'),
+    silent: said('none'),
+    walker,
+    noted,
+    sawHeight,
+    eyed,
+    lit,
+    spot: spotOf(chosen.value),
+    hint: spotOf(safeHint.value[0]),
+    armed,
+    toAsk,
+  };
 }
 
 /** The tip's text with `{wood}`-style words drawn as the same chips the spot cards show. */
-function coachText(text: string, marks?: Partial<Record<TagId, 'bad' | 'good'>>) {
+function coachText(text: string, marks?: CoachStep['tags']) {
   return text.split(/\{(\w+)\}/).map((part, i) =>
     i % 2 === 1 && (TAG_IDS as readonly string[]).includes(part) ? <TagChip key={i} tag={part as TagId} mark={marks?.[part as TagId]} /> : part,
   );

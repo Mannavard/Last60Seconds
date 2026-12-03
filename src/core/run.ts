@@ -5,7 +5,7 @@ import { BALANCE } from '../data/balance';
 import { AGENT } from '../data/memories';
 import type { PactId } from '../data/meta';
 import { FINAL_CASE, knownHint, TRAINING_CASE } from '../data/cases';
-import { generateCase, type CaseState, type Suspect } from './caseGen';
+import { fitTexts, generateCase, type CaseState, type Suspect } from './caseGen';
 import { SUSPECTS } from '../data/suspects';
 import { Rng } from './rng';
 import { ALIBI_LINES, FEAR_NOTES, HOUSE_ALIBI, STORIES, WEAPON_FOUND } from '../data/evidence';
@@ -115,7 +115,7 @@ export function createRun(info: CaseInfo, seed: string, basePool: TraitPool = BA
   const stars = ctx.stars ?? 3;
   const auth = authority(stars);
   const panic = ctx.panic ?? 0;
-  const base = (cs: CaseState): Run => ({
+  const base = (cs: CaseState): Run => (fitTexts(cs), {
     caseId: info.id, seed, cs, rumors: [], observations: [], deaths: 0, pool, pact,
     watched: [], interrogated: [], searched: [], alert: Math.min(BALANCE.alert.flee - 1, panic * BALANCE.alert.perPanic),
     extraChecks: info.extraChecks ?? 0, stars, ...(ctx.inside ? { inside: true } : {}),
