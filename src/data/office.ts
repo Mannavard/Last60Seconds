@@ -23,7 +23,7 @@ export const LOADOUT_SIZE = 2;
 export const START_STOCK = 1;
 
 /** "Flashes of intuition": one of three after each solved case, kept for good. */
-export type PerkId = 'longRecon' | 'fastSearch' | 'steadyHands' | 'sharpEar' | 'secondLook' | 'quietAsk' | 'friendlyWarrant';
+export type PerkId = 'longRecon' | 'fastSearch' | 'steadyHands' | 'sharpEar' | 'secondLook' | 'quietWatch' | 'quietAsk' | 'friendlyWarrant';
 
 export interface PerkDef {
   id: PerkId;
@@ -37,6 +37,7 @@ export const PERKS: Record<PerkId, PerkDef> = {
   steadyHands: { id: 'steadyHands', name: 'Холодная голова', desc: '+3 с, чтобы спрятаться.' },
   sharpEar: { id: 'sharpEar', name: 'Чуткий сон', desc: '+1 признак у двери каждую ночь.' },
   secondLook: { id: 'secondLook', name: 'Последний взгляд', desc: 'Погибнув, запоминаешь 2 наблюдения, а не одно.' },
+  quietWatch: { id: 'quietWatch', name: 'Незаметный взгляд', desc: 'Наблюдение настораживает его на 5%, а не на 15%.' },
   quietAsk: { id: 'quietAsk', name: 'Тихий допрос', desc: 'Допрос настораживает его на 15%, а не на 25%.' },
   friendlyWarrant: { id: 'friendlyWarrant', name: 'Ордер по знакомству', desc: 'Обыск настораживает его на 35%, а не на 60%.' },
 };

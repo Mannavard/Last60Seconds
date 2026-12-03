@@ -8,7 +8,7 @@ import type { Evidence } from '../../core/caseGen';
 import { BALANCE } from '../../data/balance';
 import { LAYERS, LAYER_NAMES, SUSPECT_LAYERS, TRAITS, type LayerId, type TraitDef } from '../../data/traits';
 import { spriteUrl } from '../../render/sprites';
-import { closeCase, currentDayCosts, dayAsk, daySearch, nextNight, run, toggleLook, toggleMark, toggleSuspect } from '../../state/run';
+import { closeCase, currentDayCosts, dayAsk, daySearch, dayWatch, nextNight, run, toggleLook, toggleMark, toggleSuspect } from '../../state/run';
 import { Button } from '../components/Button';
 import { EvidenceCard } from '../components/EvidenceCard';
 import { Modal } from '../components/Modal';
@@ -32,7 +32,7 @@ const JTABS: { id: JTab; label: string }[] = [
 export function Dossier() {
   const r = run.value;
   /** What a tap on a suspect card does right now. */
-  const [mode, setMode] = useState<'arrest' | 'ask' | 'search' | null>(null);
+  const [mode, setMode] = useState<'arrest' | 'watch' | 'ask' | 'search' | null>(null);
   const arresting = mode === 'arrest';
   const setArresting = (on: boolean) => setMode(on ? 'arrest' : null);
   const [dayShown, setDayShown] = useState<{ title: string; note: Evidence | null; fled: boolean; error?: string } | null>(null);
@@ -110,7 +110,8 @@ export function Dossier() {
   const onSuspect = (s: Suspect) => {
     const m = mode;
     if (m !== 'arrest') setMode(null);
-    if (m === 'ask') showDay(`ДОПРОС: ${s.name}`, dayAsk(s.index));
+    if (m === 'watch') showDay(`НАБЛЮДЕНИЕ: ${s.name}`, dayWatch(s.index));
+    else if (m === 'ask') showDay(`ДОПРОС: ${s.name}`, dayAsk(s.index));
     else if (m === 'search') showDay(`ОБЫСК: ${s.name}`, daySearch(s.index));
     else if (m === 'arrest') setConfirm(s);
     else if (desk) setSel(sel === s.index ? null : s.index);
@@ -120,6 +121,7 @@ export function Dossier() {
   const costs = currentDayCosts();
   const PROMPTS = {
     arrest: 'Кого арестовать? Нажми на карточку.',
+    watch: `За кем понаблюдать? +${costs.watch}% к его настороженности.`,
     ask: `Кого допросить? +${costs.ask}% к его настороженности.`,
     search: `К кому с обыском? +${costs.search}% — это очень громко.`,
   } as const;
@@ -153,7 +155,7 @@ export function Dossier() {
   // The tutorial opens the day once the house has had its say (after the second night).
   const dayOpen = !fromNight && (r.tutorial ? cs.night >= 2 : r.observations.length + r.deaths > 0);
   const lesson = Boolean(r.tutorial);
-  const act = (m: 'ask' | 'search') => { setMode(m); setTab('board'); };
+  const act = (m: 'watch' | 'ask' | 'search') => { setMode(m); setTab('board'); };
   const cap = (t: string) => t[0].toUpperCase() + t.slice(1);
   /** What speaks against a person: his file against the journal, hints, the weapon. */
   const against = (s: Suspect) => {
@@ -225,6 +227,7 @@ export function Dossier() {
       <Button onClick={() => { nextNight(); reset('night'); }}>ПОГРУЗИТЬСЯ · НОЧЬ {cs.night + 1} ▶</Button>
     );
     // A picked person: the step goes to him at once. Nobody picked: the old way — the step, then his card.
+    const watch = () => (picked ? showDay(`НАБЛЮДЕНИЕ: ${picked.name}`, dayWatch(picked.index)) : act('watch'));
     const ask = () => (picked ? showDay(`ДОПРОС: ${picked.name}`, dayAsk(picked.index)) : act('ask'));
     const search = () => (picked ? showDay(`ОБЫСК: ${picked.name}`, daySearch(picked.index)) : act('search'));
     const arrest = () => (picked ? setConfirm(picked) : (setArresting(true), setDeskTab('board')));
@@ -236,6 +239,7 @@ export function Dossier() {
             {picked && <span class="jd-acts__who"><img class="px" src={spriteUrl('face', picked.tint)} alt="" />{picked.name}</span>}
             {dayOpen && (
               <div class="day__actions">
+                <button type="button" class="btn" disabled={!canAct(r)} onClick={watch} {...hover(costs.watch)}>НАБЛЮДАТЬ <small>+{costs.watch}%</small></button>
                 <button type="button" class="btn" disabled={!canAct(r)} onClick={ask} {...hover(costs.ask)}>ДОПРОС <small>+{costs.ask}%</small></button>
                 <button type="button" class="btn" disabled={!canAct(r)} onClick={search} {...hover(costs.search)}>ОБЫСК <small>+{costs.search}%</small></button>
               </div>
@@ -388,16 +392,17 @@ export function Dossier() {
                 <span class="alert-bar__label">{Math.min(r.alert, BALANCE.alert.flee)}%</span>
               </div>
               <div class="day__actions">
+                <Button small disabled={!canAct(r)} onClick={() => act('watch')}>НАБЛЮДАТЬ +{costs.watch}%</Button>
                 <Button small disabled={!canAct(r)} onClick={() => act('ask')}>ДОПРОС +{costs.ask}%</Button>
                 <Button small disabled={!canAct(r)} onClick={() => act('search')}>ОБЫСК +{costs.search}%</Button>
               </div>
               <p class="dim day__help">
-                Допрос покажет страх человека и вычеркнет того, у кого есть бумага: «история» и «алиби нет» бывают и у невиновных, и у него.
+                Наблюдение тихо покажет только страх человека. Допрос — и страх, и ответ о той ночи, и вычеркнет того, у кого есть бумага: «история» и «алиби нет» бывают и у невиновных, и у него.
                 Обыск у него найдёт орудие, у невиновного — иногда подтверждение его истории.
               </p>
               <p class="dim day__help">
                 Каждый допрос и обыск доходит до него. Перевалит за 100% — уедет сразу, и дело провалено.
-                {' '}Ещё выдержит: допросов {left.ask}{left.search ? ` или обысков ${left.search}` : ', обыск — уже нет'}. Ночей это не тратит.
+                {' '}Ещё выдержит: наблюдений {left.watch}, допросов {left.ask}{left.search ? ` или обысков ${left.search}` : ', обыск — уже нет'}. Ночей это не тратит.
               </p>
             </div>
           )}

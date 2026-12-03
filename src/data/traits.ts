@@ -50,6 +50,8 @@ export interface TraitDef {
   clue: string;
   /** Phobias: how it shows at an interrogation, face to face (present tense: fits him and her). */
   interview?: string;
+  /** Phobias: what you see when you follow him from a distance for a day (present tense; nothing he says). */
+  watch?: string;
   /** Weight change for spots carrying any of these tags. Patterns have no tag effect. */
   effect?: { tags: readonly TagId[]; kind: 'sense' | 'phobia' | 'tool' };
 }
@@ -119,6 +121,7 @@ export const TRAITS: { [L in LayerId]: Record<Killer[L], TraitDef> } = {
       trace: "На лестнице к чердаку пыль не тронута, на полу — полосы от волочёной ноги.",
       clue: 'Он хромал. Наверх даже не посмотрел.',
       interview: 'Заметно припадает на ногу: лестницу в отдел одолевает долго, держась за перила.',
+      watch: 'Подволакивает ногу. К лестнице подходит и стоит, примериваясь; наверх идёт боком, держась за перила, и на площадке долго переводит дух.',
       effect: { tags: ['high'], kind: 'phobia' },
     },
     claustro: {
@@ -131,6 +134,7 @@ export const TRAITS: { [L in LayerId]: Record<Killer[L], TraitDef> } = {
       trace: "Все дверцы распахнуты настежь, а в кладовку он так и не вошёл.",
       clue: 'Тесных мест он боялся — пятился от них.',
       interview: 'В тесной допросной бледнеет, расстёгивает ворот и просит не закрывать дверь.',
+      watch: 'Втиснулся в набитый трамвай — и на первой же остановке выскочил, дальше пошёл пешком. В лифт не сел: дождался, пока двери закроются, и пошёл по лестнице.',
       effect: { tags: ['tight'], kind: 'phobia' },
     },
     hydro: {
@@ -143,6 +147,7 @@ export const TRAITS: { [L in LayerId]: Record<Killer[L], TraitDef> } = {
       trace: "Следы у ванной обрываются: на мокрый кафель он не ступил.",
       clue: 'Воды он боялся. Ванную обошёл стороной.',
       interview: 'Мокрое крыльцо обходит по сухому краю, а стакан воды отодвигает подальше и не трогает.',
+      watch: 'Лужу у подъезда обошёл по самому краю; у колонки, где течёт вода, перешёл на другую сторону улицы и дальше шёл, не оглядываясь.',
       effect: { tags: ['water'], kind: 'phobia' },
     },
     nycto: {
@@ -155,6 +160,7 @@ export const TRAITS: { [L in LayerId]: Record<Killer[L], TraitDef> } = {
       trace: "Свет горит во всех комнатах — он щёлкнул каждым выключателем.",
       clue: 'Темноты он боялся — в чёрные углы не лез.',
       interview: 'Когда в допросной мигает лампа, вскакивает и садится, только когда включают настольную.',
+      watch: 'В тёмную подворотню не свернул — пошёл в обход, длинной дорогой, жался к освещённой стороне улицы. В парадном первым делом нашарил выключатель.',
       effect: { tags: ['dark'], kind: 'phobia' },
     },
   },

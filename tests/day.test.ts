@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { isCleared } from '../src/core/caseGen';
-import { actionsLeft, addNoise, alertWord, canAct, fled, interrogate, searchHome, statementOf } from '../src/core/day';
+import { isCleared, phobiaSeen, seePhobia } from '../src/core/caseGen';
+import { TRAITS } from '../src/data/traits';
+import { actionsLeft, addNoise, alertWord, canAct, fled, interrogate, observe, searchHome, statementOf } from '../src/core/day';
 import { createRun, type Run } from '../src/core/run';
 import { BALANCE } from '../src/data/balance';
 import { CASES } from '../src/data/cases';
@@ -30,7 +31,7 @@ describe('the day: interrogation and search (part 39)', () => {
     for (let i = 0; i < 80; i++) {
       const r = fresh(`said-${i}`);
       for (const s of r.cs.suspects) {
-        interrogate(r, s.index, { ask: 0, search: 0 });
+        interrogate(r, s.index, { watch: 0, ask: 0, search: 0 });
         const said = statementOf(r, s.index)!;
         (s.index === r.cs.killerIndex ? seen.killer : seen.innocent).add(said);
       }
@@ -47,7 +48,7 @@ describe('the day: interrogation and search (part 39)', () => {
       const r = fresh(`all-${i}`);
       for (const s of r.cs.suspects) if (s.index !== r.cs.killerIndex) {
         asked++;
-        interrogate(r, s.index, { ask: 0, search: 0 });
+        interrogate(r, s.index, { watch: 0, ask: 0, search: 0 });
         if (isCleared(r.cs, s.index)) cleared++;
       }
     }
@@ -61,7 +62,7 @@ describe('the day: interrogation and search (part 39)', () => {
       for (const s of r.cs.suspects) {
         const story = r.cs.stories?.[s.index];
         if (!story || s.index === r.cs.killerIndex) continue;
-        searchHome(r, s.index, { ask: 0, search: 0 });
+        searchHome(r, s.index, { watch: 0, ask: 0, search: 0 });
         expect(isCleared(r.cs, s.index)).toBe(Boolean(story.proof));
         if (story.proof) backed++;
       }
@@ -114,11 +115,66 @@ describe('the day: interrogation and search (part 39)', () => {
 
   it('a search and an interrogation fit; one more interrogation and he is gone', () => {
     const r = fresh('mix');
-    expect(actionsLeft(r)).toEqual({ ask: 4, search: 1 });
+    expect(actionsLeft(r)).toEqual({ watch: 6, ask: 4, search: 1 });
     searchHome(r, innocent(r));
     expect(interrogate(r, r.cs.killerIndex).ok && fled(r)).toBe(false);
     const res = interrogate(r, (innocent(r) + 1) % r.cs.suspects.length);
     expect(res.ok && res.fled).toBe(true);
+  });
+});
+
+describe('watching: the quietest step', () => {
+  it('shows a fear and nothing else: no alibi, no clearing, 15% a time', () => {
+    for (let i = 0; i < 20; i++) {
+      const r = fresh(`watch-${i}`);
+      for (const s of r.cs.suspects) {
+        expect(phobiaSeen(r.cs, s.index)).toBe(false);
+        const res = observe(r, s.index);
+        expect(res.ok).toBe(true);
+        if (res.ok) {
+          expect(res.note?.kind).toBe('note');
+          expect(res.note?.text).toBe(TRAITS.phobia[s.traits.phobia].watch);
+        }
+        expect(phobiaSeen(r.cs, s.index)).toBe(true);
+        expect(isCleared(r.cs, s.index)).toBe(false);
+        expect(statementOf(r, s.index)).toBeNull();
+        expect(r.alert).toBe(BALANCE.noise.watch);
+        r.alert = 0;
+      }
+    }
+  });
+
+  it('is quieter than asking and searching; six fit, a seventh and he is gone', () => {
+    expect(BALANCE.noise.watch).toBeLessThan(BALANCE.noise.ask);
+    expect(BALANCE.noise.ask).toBeLessThan(BALANCE.noise.search);
+    const r = fresh('six');
+    const people = r.cs.suspects.map((s) => s.index);
+    for (const who of people.slice(0, 6)) expect(observe(r, who).ok && fled(r)).toBe(false);
+    expect(actionsLeft(r).watch).toBe(0);
+    const res = observe(r, people[6]);
+    expect(res.ok && res.fled).toBe(true);
+  });
+
+  it('nobody is watched twice, and nothing is left to see once the fear is known', () => {
+    const r = fresh('known');
+    const [a, b] = r.cs.suspects.map((s) => s.index);
+    expect(observe(r, a).ok).toBe(true);
+    expect(observe(r, a).ok).toBe(false);
+    seePhobia(r.cs, b);
+    expect(observe(r, b).ok).toBe(false);
+    expect(r.alert).toBe(BALANCE.noise.watch);
+  });
+
+  it('an interrogation after watching does not tell the fear again', () => {
+    const r = fresh('then-ask');
+    const who = innocent(r);
+    observe(r, who);
+    const res = interrogate(r, who);
+    const fear = TRAITS.phobia[r.cs.suspects[who].traits.phobia].interview;
+    expect(res.ok && res.note?.text).not.toContain(fear);
+    const other = fresh('then-ask');
+    const res2 = interrogate(other, who);
+    expect(res2.ok && res2.note?.text).toContain(fear);
   });
 });
 

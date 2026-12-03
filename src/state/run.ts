@@ -4,7 +4,7 @@ import type { Rumor } from '../core/night';
 import type { Observation } from '../core/observe';
 import { difficultyOf, markTraitSeen, talents } from '../core/progress';
 import { advanceNight, createRun, nightRng, type Run, type RunContext } from '../core/run';
-import { interrogate, searchHome, type DayCosts, type DayResult } from '../core/day';
+import { interrogate, observe, searchHome, type DayCosts, type DayResult } from '../core/day';
 import { dayCosts } from '../core/mods';
 import { settleCase, type Verdict } from '../core/verdict';
 import { buildReport } from '../core/report';
@@ -160,6 +160,11 @@ function dayAct(f: (r: Run) => DayResult): DayResult {
 /** What day actions cost right now (perks, talents). */
 export function currentDayCosts(): DayCosts {
   return dayCosts(progress.value.perks, talents(progress.value));
+}
+
+/** Day: watch someone from a distance (quiet). */
+export function dayWatch(index: number): DayResult {
+  return dayAct((r) => observe(r, index, currentDayCosts()));
 }
 
 /** Day: interrogate someone (loud). */

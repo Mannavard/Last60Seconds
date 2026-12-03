@@ -37,6 +37,8 @@ export interface Run {
   observations: NightObservation[];
   /** Nights the player died in (a flawless case wins a star back). */
   deaths: number;
+  /** Suspects watched in this case (day, from a distance: only the fear shows). */
+  watched: number[];
   /** Suspects interrogated in this case. */
   interrogated: number[];
   /** Homes searched in this case. */
@@ -115,7 +117,7 @@ export function createRun(info: CaseInfo, seed: string, basePool: TraitPool = BA
   const panic = ctx.panic ?? 0;
   const base = (cs: CaseState): Run => ({
     caseId: info.id, seed, cs, rumors: [], observations: [], deaths: 0, pool, pact,
-    interrogated: [], searched: [], alert: Math.min(BALANCE.alert.flee - 1, panic * BALANCE.alert.perPanic),
+    watched: [], interrogated: [], searched: [], alert: Math.min(BALANCE.alert.flee - 1, panic * BALANCE.alert.perPanic),
     extraChecks: info.extraChecks ?? 0, stars, ...(ctx.inside ? { inside: true } : {}),
   });
   if (info.id === FINAL_CASE.id) {

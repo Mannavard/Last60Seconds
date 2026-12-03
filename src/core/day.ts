@@ -1,5 +1,5 @@
 import { BALANCE } from '../data/balance';
-import { clearSuspect, isCleared, noAlibiLine, seePhobia, type Evidence } from './caseGen';
+import { clearSuspect, isCleared, noAlibiLine, phobiaSeen, seePhobia, type Evidence } from './caseGen';
 import { TRAITS } from '../data/traits';
 import { HOUSE_ALIBIS, HOUSE_HINTS, SEARCH_EMPTY } from '../data/evidence';
 import { Rng } from './rng';
@@ -7,13 +7,14 @@ import { FINAL_CASE } from '../data/cases';
 import type { Run } from './run';
 
 /*
- * The day between nights (Part 39): two actions, no daily limit — the only limit is him.
- * Every interrogation and search reaches him; past 100 % alertness he's gone from the city
+ * The day between nights (Part 39): three actions, no daily limit — the only limit is him.
+ * Watching (quiet) shows a fear and nothing more; interrogation (louder) a fear and a statement;
+ * search (the loudest) the weapon. Each reaches him; past 100 % alertness he's gone from the city
  * at once, the case is lost (4 interrogations, or a search and one interrogation, still fit). Nights don't pass for it.
  * Every function here changes the run it is given: the state layer passes a clone.
  */
 
-export type DayAction = 'ask' | 'search';
+export type DayAction = 'watch' | 'ask' | 'search';
 
 export type DayResult =
   | { ok: true; note: Evidence | null; fled: boolean }
@@ -21,11 +22,12 @@ export type DayResult =
 
 /** What one action costs in alertness, after perks. */
 export interface DayCosts {
+  watch: number;
   ask: number;
   search: number;
 }
 
-export const BASE_COSTS: DayCosts = { ask: BALANCE.noise.ask, search: BALANCE.noise.search };
+export const BASE_COSTS: DayCosts = { watch: BALANCE.noise.watch, ask: BALANCE.noise.ask, search: BALANCE.noise.search };
 
 function addNote(run: Run, title: string, note: Omit<Evidence, 'id' | 'title'>): Evidence {
   const e: Evidence = { id: 1000 + run.cs.notes.length, title, ...note };
@@ -48,6 +50,23 @@ export function fled(run: Run): boolean {
 }
 
 /**
+ * Watching: a day on his tail, from a distance. Only his fear shows — how he walks, what he steers
+ * clear of — and nothing about where he was. Quiet, but there's nothing in it for one whose fear is known.
+ */
+export function observe(run: Run, index: number, costs: DayCosts = BASE_COSTS): DayResult {
+  if (!canAct(run)) return { ok: false, reason: 'Поздно: он уже уехал.' };
+  if (isSelf(run, index)) return { ok: false, reason: 'Это ты сам. Следить за собой незачем.' };
+  if (isCleared(run.cs, index)) return { ok: false, reason: 'Его алиби уже проверено. Он ни при чём.' };
+  if (run.watched.includes(index)) return { ok: false, reason: 'За ним уже следили. Ничего нового.' };
+  if (phobiaSeen(run.cs, index)) return { ok: false, reason: 'Его страх тебе уже известен. Следить незачем.' };
+  run.watched.push(index);
+  const person = run.cs.suspects[index];
+  seePhobia(run.cs, index);
+  const note = addNote(run, `Наблюдение: ${person.name}`, { kind: 'note', about: index, text: TRAITS.phobia[person.traits.phobia].watch ?? '' });
+  return { ok: true, note, fled: addNoise(run, costs.watch) };
+}
+
+/**
  * Interrogation: where was he that night? Three answers (see BALANCE.day):
  *  - an alibi with a record behind it — he's out of the case for good (innocents only);
  *  - a story nobody can check yet — the killer lies like this too;
@@ -66,7 +85,8 @@ export function interrogate(run: Run, index: number, costs: DayCosts = BASE_COST
   const story = run.cs.stories?.[index];
   // Face to face, his fear shows whatever he says: the one thing the file never has.
   seePhobia(run.cs, index);
-  const seen = (text: string) => `${text} ${TRAITS.phobia[person.traits.phobia].interview ?? ''}`.trim();
+  // Already seen on his tail: the fear isn't told twice.
+  const seen = (text: string) => (run.watched.includes(index) ? text : `${text} ${TRAITS.phobia[person.traits.phobia].interview ?? ''}`.trim());
   let note: Evidence;
   if (alibi) {
     clearSuspect(run.cs, index);
@@ -134,7 +154,7 @@ export function addNoise(run: Run, amount: number): boolean {
 }
 
 /** How many more of each action he'll stand before he runs. */
-export function actionsLeft(run: Run, costs: DayCosts = BASE_COSTS): { ask: number; search: number } {
+export function actionsLeft(run: Run, costs: DayCosts = BASE_COSTS): { watch: number; ask: number; search: number } {
   const room = Math.max(0, BALANCE.alert.flee - run.alert);
-  return { ask: Math.floor(room / costs.ask), search: Math.floor(room / costs.search) };
+  return { watch: Math.floor(room / costs.watch), ask: Math.floor(room / costs.ask), search: Math.floor(room / costs.search) };
 }

@@ -39,8 +39,12 @@ export const BALANCE = {
    * turns up papers with an alibi with `searchAlibiChance`); of the killer's — the weapon with `weaponChance`.
    */
   day: { provenChance: 0.4, storyChance: 0.35, killerStoryChance: 0.65, storyProofChance: 0.6, weaponChance: 0.8, searchAlibiChance: 0.3 },
-  /** How much each day action alarms him, %: whoever it's about, it reaches him. */
-  noise: { ask: 25, search: 60, quietAsk: 15, friendlySearch: 35 },
+  /**
+   * How much each day action alarms him, %: whoever it's about, it reaches him. Watching is the quietest
+   * (only a fear to see), asking louder (a statement too), searching the loudest (the weapon).
+   * With a perk each drops to its floor: 15 → 5, 25 → 15, 60 → 35.
+   */
+  noise: { watch: 15, ask: 25, search: 60, quietWatch: 5, quietAsk: 15, friendlySearch: 35 },
   /** Alertness, %: words change at the thresholds; past `flee` he's gone at once. Panic and a returning killer start him higher. */
   alert: { thresholds: [40, 70] as const, flee: 100, perPanic: 10, revenge: 20 },
   /** Trust = stars = authority (Part 33): nights the bureau gives you for a case. Index = stars. */

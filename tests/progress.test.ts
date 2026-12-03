@@ -255,8 +255,9 @@ describe('trophies, goals and the pact', () => {
 
 describe('perks for the day (part 40)', () => {
   it('a quiet interrogation and a friendly warrant make less noise', () => {
-    expect(dayCosts([])).toEqual({ ask: 25, search: 60 });
-    expect(dayCosts(['quietAsk', 'friendlyWarrant'])).toEqual({ ask: 15, search: 35 });
+    expect(dayCosts([])).toEqual({ watch: 15, ask: 25, search: 60 });
+    expect(dayCosts(['quietWatch'])).toEqual({ watch: 5, ask: 25, search: 60 });
+    expect(dayCosts(['quietAsk', 'friendlyWarrant'])).toEqual({ watch: 15, ask: 15, search: 35 });
   });
 
   it('gadgets turn into sure signs at the door', () => {
