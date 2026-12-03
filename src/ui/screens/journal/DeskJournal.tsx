@@ -6,7 +6,7 @@
  */
 import { Fragment } from 'preact';
 import { useEffect } from 'preact/hooks';
-import { contradicts, fitsJournal, hintsAt, isCleared, isLocked, knownTrait, lookContradicts, lookLocked, lookMark, lookOf, LOOKS, markOf, papers, pickedLook, pickedTrait, weaponAt, type Evidence, type LookId, type Mark, type Suspect } from '../../../core/caseGen';
+import { contradicts, fitsJournal, hintsAt, isCleared, isLocked, knownTrait, lookContradicts, lookMark, lookOf, LOOKS, markOf, papers, pickedLook, pickedTrait, weaponAt, type Evidence, type LookId, type Mark, type Suspect } from '../../../core/caseGen';
 import { statementOf } from '../../../core/day';
 import type { Observation } from '../../../core/observe';
 import type { Run } from '../../../core/run';
@@ -45,14 +45,11 @@ export function journalLooks(r: Run): string | null {
   return parts.length ? cap(parts.join(', ')) : null;
 }
 
-/** A person's looks against the journal: ✗ when they contradict it, ✓ when they fit what is picked. */
+/** A person's looks against the journal (always the player's marks): ✗ when they contradict it, ✓ when they fit. */
 export function looksCls(r: Run, s: Suspect): string {
   const { cs } = r;
-  const bad = LOOK_IDS.filter((l) => lookContradicts(cs, s, l));
-  if (bad.length) return bad.some((l) => lookLocked(cs, l)) ? 'bad' : 'guess-bad';
-  const fit = LOOK_IDS.filter((l) => { const p = pickedLook(cs, l); return p !== null && p === lookOf(s, l); });
-  if (fit.length) return fit.every((l) => lookLocked(cs, l)) ? 'ok' : 'guess-ok';
-  return '';
+  if (LOOK_IDS.some((l) => lookContradicts(cs, s, l))) return 'guess-bad';
+  return LOOK_IDS.some((l) => { const p = pickedLook(cs, l); return p !== null && p === lookOf(s, l); }) ? 'guess-ok' : '';
 }
 
 /** Lines of the journal with something written in them (a fact or the player's ✓/✗). */
@@ -108,13 +105,11 @@ export function DeskSigns({ r }: { r: Run }) {
           <span class="jd-signs__opts">
             {LOOKS[l].map((v) => {
               const m = lookMark(cs, l, v);
-              const locked = lookLocked(cs, l);
               return (
                 <button
                   key={v}
                   type="button"
-                  class={`jd-chip${m ? ` jd-chip--${m}` : ''}${locked ? ' jd-chip--locked' : ''}`}
-                  disabled={locked}
+                  class={`jd-chip${m ? ` jd-chip--${m}` : ''}`}
                   aria-label={`${cap(LOOK_NAMES[l][v])}: ${markWord(m)}`}
                   onClick={() => toggleLook(l, v)}
                 >
@@ -189,18 +184,16 @@ export function DeskSignSheets({ r }: { r: Run }) {
       <div class="jd-sheet jd-ss jd-ss--looks" style={{ '--tilt': '0.7deg' }}>
         <span class="jd-pin" />
         {LOOK_IDS.map((l) => {
-          const locked = lookLocked(cs, l);
           return (
             <Fragment key={l}>
-              <h4>{LOOK_HEADS[l]}{locked && <span class="jd-ss__fact">ВИДЕЛ ВБЛИЗИ</span>}</h4>
+              <h4>{LOOK_HEADS[l]}</h4>
               {LOOKS[l].map((v) => {
                 const m = lookMark(cs, l, v);
                 return (
                   <button
                     key={v}
                     type="button"
-                    class={`jd-line${m ? ` jd-line--${m}` : ''}${locked ? ' jd-line--locked' : ''}`}
-                    disabled={locked}
+                    class={`jd-line${m ? ` jd-line--${m}` : ''}`}
                     aria-label={`${cap(LOOK_NAMES[l][v])}: ${markWord(m)}`}
                     onClick={() => toggleLook(l, v)}
                   >

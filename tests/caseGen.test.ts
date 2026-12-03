@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { consistentSuspects, cycleLook, cycleMark, fitsJournal, lookLocked, lookMark, generateCase, hintsAt, inPlay, isClose, isCleared, isDouble, isKiller, knownTrait, looksWrong, markOf, noteLeft, takeNote, pickedTrait, proofAgainst, revealClues, seePhobia, takeEvidence, toggleStruck } from '../src/core/caseGen';
+import { consistentSuspects, cycleLook, cycleMark, fitsJournal, lookMark, generateCase, hintsAt, inPlay, isClose, isCleared, isDouble, isKiller, knownTrait, looksWrong, markOf, noteLeft, takeNote, pickedTrait, proofAgainst, revealClues, seePhobia, takeEvidence, toggleStruck } from '../src/core/caseGen';
 import { looksSeen } from '../src/core/observe';
 import { lookFor } from '../src/render/killerLook';
 import { Rng } from '../src/core/rng';
@@ -249,29 +249,14 @@ describe('what the player makes out of him: height, man or woman', () => {
     }
   });
 
-  it('once seen, a different height (and, without the cloak, sex) takes a person out of the journal', () => {
-    for (const { cs } of many.slice(0, 50)) {
-      const him = cs.suspects[cs.killerIndex];
-      cs.seen = { height: true };
-      for (const s of cs.suspects) {
-        if (s.height !== him.height) expect(looksWrong(cs, s)).toBe(true);
-        else if (s.she !== him.she) expect(looksWrong(cs, s)).toBe(false);
-      }
-      cs.seen = { height: true, sex: true };
-      for (const s of cs.suspects) expect(looksWrong(cs, s)).toBe(s.height !== him.height || s.she !== him.she);
-      expect(fitsJournal(cs, him)).toBe(true);
-    }
-  });
-
   it('a cloak tells only the height; without it, man or woman too', () => {
     expect(looksSeen({ height: 'tall', she: true, plain: false })).toEqual({ kind: 'looks', text: 'Прошёл совсем рядом, на свету. Силуэт в балахоне: высокий.' });
     expect(looksSeen({ height: 'tall', she: true, plain: true })).toMatchObject({ sex: true, text: 'Прошла совсем рядом, на свету. Без балахона: высокая, женщина.' });
   });
 
-  it('the player marks height and sex himself: ✓ puts out the others, ✗ his own; a fact locks them', () => {
+  it('the player marks height and sex himself: ✓ puts out the others, ✗ his own — nothing is marked for him', () => {
     for (const { cs } of many.slice(0, 50)) {
       const him = cs.suspects[cs.killerIndex];
-      delete cs.seen;
       expect(cs.suspects.some((s) => looksWrong(cs, s))).toBe(false);
       cycleLook(cs, 'height', him.height!);
       for (const s of cs.suspects) expect(looksWrong(cs, s)).toBe(s.height !== him.height);
@@ -287,16 +272,7 @@ describe('what the player makes out of him: height, man or woman', () => {
       cycleLook(cs, 'sex', him.she ? 'he' : 'she');
       expect(lookMark(cs, 'sex', him.she ? 'he' : 'she')).toBe('no');
       for (const s of cs.suspects) expect(looksWrong(cs, s)).toBe(s.height !== him.height || s.she !== him.she);
-      // Seen close in light: a fact, whatever the marks said.
       cs.marks = {};
-      cs.seen = { height: true };
-      expect(lookLocked(cs, 'height')).toBe(true);
-      expect(lookMark(cs, 'height', him.height!)).toBe('yes');
-      cycleLook(cs, 'height', other);
-      expect(lookMark(cs, 'height', other)).toBe('no');
-      expect(lookLocked(cs, 'sex')).toBe(false);
-      cs.marks = {};
-      delete cs.seen;
     }
   });
 

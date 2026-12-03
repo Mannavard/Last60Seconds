@@ -80,8 +80,6 @@ export interface CaseState {
   stories?: Record<number, Story>;
   /** What a search of the killer's home finds. */
   weapon: string;
-  /** What the player saw of him for sure (he passed close, in light): his height, and man or woman (only without the cloak). Facts in the journal. */
-  seen?: { height?: true; sex?: true };
   /** He comes without a cloak: anyone who sees him can tell a man from a woman. */
   plain?: boolean;
 }
@@ -427,8 +425,8 @@ export function killerLooks(cs: CaseState): KillerLooks | null {
 }
 
 /**
- * His looks in the journal, marked like the signs (✓ seen / ✗ ruled out): the player judges them by
- * eye from the hunt. Only a close look in light (`cs.seen`) makes one a fact.
+ * His looks in the journal, marked like the signs (✓ seen / ✗ ruled out). Always the player's own
+ * marks: what he saw in the hunt is his to judge, even a close look in light (that is only a note).
  */
 export type LookId = 'height' | 'sex';
 export const LOOKS: Record<LookId, readonly string[]> = { height: ['low', 'mid', 'tall'], sex: ['he', 'she'] };
@@ -441,19 +439,12 @@ export function lookOf(s: Suspect, look: LookId): string | undefined {
 
 const lookKey = (look: LookId, v: string) => `looks.${look}:${v}`;
 
-/** Seen close, in light: a fact. Old saves only knew his height. */
-export function lookLocked(cs: CaseState, look: LookId): boolean {
-  return Boolean(cs.seen?.[look] && lookOf(cs.suspects[cs.killerIndex], look) !== undefined);
-}
-
 export function lookMark(cs: CaseState, look: LookId, v: string): Mark | null {
-  if (lookLocked(cs, look)) return lookOf(cs.suspects[cs.killerIndex], look) === v ? 'yes' : 'no';
   return cs.marks[lookKey(look, v)] ?? null;
 }
 
 /** Tap: nothing → ✓ → ✗ → nothing; one ✓ per look. */
 export function cycleLook(cs: CaseState, look: LookId, v: string): void {
-  if (lookLocked(cs, look)) return;
   const key = lookKey(look, v);
   const cur = cs.marks[key];
   if (!cur) {
@@ -463,7 +454,7 @@ export function cycleLook(cs: CaseState, look: LookId, v: string): void {
   else delete cs.marks[key];
 }
 
-/** What the journal says of him in this look: a fact or the player's ✓. */
+/** What the journal says of him in this look: the player's ✓. */
 export function pickedLook(cs: CaseState, look: LookId): string | null {
   return LOOKS[look].find((v) => lookMark(cs, look, v) === 'yes') ?? null;
 }

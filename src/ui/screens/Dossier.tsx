@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { coach, coachTry } from '../../state/tutorial';
-import { contradicts, fitsJournal, foundNotes, hintsAt, inPlay, isCleared, isLocked, knownTrait, lookLocked, lookMark, LOOKS, markOf, pickedTrait, profileMatch, weaponAt, type LookId, type Suspect } from '../../core/caseGen';
+import { contradicts, fitsJournal, foundNotes, hintsAt, inPlay, isCleared, isLocked, knownTrait, lookMark, LOOKS, markOf, pickedTrait, profileMatch, weaponAt, type LookId, type Suspect } from '../../core/caseGen';
 import { LOOK_HEADS, LOOK_NAMES, looksLine } from '../../data/suspects';
 import { isLastNight } from '../../core/run';
 import { actionsLeft, alertWord, canAct, fled, statementOf, type DayResult } from '../../core/day';
@@ -353,19 +353,16 @@ export function Dossier() {
               <span class="signs__head">{LOOK_HEADS[l]}</span>
               {LOOKS[l].map((v) => {
                 const m = lookMark(cs, l, v);
-                const locked = lookLocked(cs, l);
                 return (
                   <button
                     key={v}
                     type="button"
-                    class={`sign${m ? ` sign--${m}` : ''}${locked ? ' sign--locked' : ''}`}
-                    disabled={locked}
+                    class={`sign${m ? ` sign--${m}` : ''}`}
                     aria-label={`${cap(LOOK_NAMES[l][v])}: ${m === 'yes' ? 'видел' : m === 'no' ? 'исключено' : 'не отмечено'}`}
                     onClick={() => toggleLook(l, v)}
                   >
                     <span class="sign__box">{m === 'yes' ? '✓' : m === 'no' ? '✗' : ''}</span>
                     <span class="sign__text">{cap(LOOK_NAMES[l][v])}</span>
-                    {locked && m === 'yes' && <span class="sign__name">видел вблизи</span>}
                   </button>
                 );
               })}

@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { COACH, type CoachCtx } from '../../data/tutorial';
 import { statementOf } from '../../core/day';
-import { contradicts, foundNotes, inPlay, isCleared, lookLocked, looksWrong, pickedLook } from '../../core/caseGen';
+import { contradicts, foundNotes, inPlay, isCleared, looksWrong, pickedLook } from '../../core/caseGen';
 import { run } from '../../state/run';
 import { TAG_IDS, type TagId } from '../../data/tags';
 import { TagChip } from './TagChip';
@@ -192,7 +192,7 @@ function coachCtx(): CoachCtx {
   const noted = note ? cs.suspects[note.about].name : null;
   const sawHeight = pickedLook(cs, 'height') === cs.suspects[cs.killerIndex].height;
   const eyed = cs.suspects.find((s) => looksWrong(cs, s))?.name ?? null;
-  const heightFact = lookLocked(cs, 'height');
+  const heightFact = r.observations.some((o) => o.kind === 'looks');
   return { left: left.map((s) => s.name), cleared: last === undefined ? null : cs.suspects[last].name, story: said('story'), silent: said('none'), walker, noted, sawHeight, eyed, heightFact };
 }
 

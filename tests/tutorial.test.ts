@@ -78,7 +78,7 @@ describe('training case', () => {
 
   it('the lesson walks the funnel: the eye puts out one, the ear leaves five, the paper four, the faces two — the search ends it', async () => {
     const { TRAINING_CASE } = await import('../src/data/cases');
-    const { cycleMark, inPlay, knownTrait, takeEvidence, takeNote, weaponAt } = await import('../src/core/caseGen');
+    const { cycleLook, cycleMark, inPlay, knownTrait, takeEvidence, takeNote, weaponAt } = await import('../src/core/caseGen');
     const { interrogate, searchHome, statementOf } = await import('../src/core/day');
     const { createNight } = await import('../src/core/night');
     const { Rng } = await import('../src/core/rng');
@@ -91,10 +91,10 @@ describe('training case', () => {
     // Night 1 at the door: he limps and listens — the lesson makes sure both are heard right.
     const n = createNight(new Rng('t').fork('n'), cs.killer, { night: 1, signLayers: ['phobia', 'sense'], rumorTruth: 1 });
     expect(n.rumors.map((x) => x.layer).sort()).toEqual(['phobia', 'sense']);
-    // He comes robed: the hunt shows his height, and that puts out exactly one card — not one of the five.
+    // He comes robed: the hunt shows his height; marked in the journal, it puts out exactly one card — not one of the five.
     expect(cs.plain).toBe(false);
     const him = cs.suspects[cs.killerIndex];
-    cs.seen = { height: true };
+    cycleLook(cs, 'height', him.height!);
     expect(left()).toHaveLength(7);
     expect(cs.suspects.filter((s) => s.height !== him.height)).toHaveLength(1);
     // The limp sets nobody apart yet: fears aren't on file.

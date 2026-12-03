@@ -19,7 +19,7 @@ export interface CoachCtx {
   /** The journal has his height (the player's ✓ or a fact); whose card his looks put out. */
   sawHeight?: boolean;
   eyed?: string | null;
-  /** He passed close to the player in light: the height went into the journal by itself. */
+  /** He passed close to the player in light: the summary says how tall he is (the player still marks it). */
   heightFact?: boolean;
 }
 
@@ -106,7 +106,7 @@ export const COACH: Record<string, CoachStep> = {
     text: (c) =>
       `Ваш журнал. Запишите, каким вы его запомнили: коснитесь строки — «видел», ещё раз — «точно нет». Топор уже вписан: его видели и до вас. ${
         c.heightFact
-          ? 'Рост тоже: он прошёл совсем рядом, на свету, — такое не забывается.'
+          ? 'Рост тоже ваш: он прошёл совсем рядом, на свету, — сводка это помнит. Отметьте сами.'
           : 'Рост — по памяти: каким был силуэт, когда он проходил под лампой? В темноте он только тень, там не разглядишь.'
       } Балахон прячет остальное. Но не каждый приходит в балахоне.`,
     target: '.journal__signs',
