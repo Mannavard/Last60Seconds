@@ -355,7 +355,11 @@ function coachCtx(): CoachCtx {
 
 /** The tip's text with `{wood}`-style words drawn as the same chips the spot cards show. */
 function coachText(text: string, marks?: CoachStep['tags']) {
-  return text.split(/\{(\w+)\}/).map((part, i) =>
-    i % 2 === 1 && (TAG_IDS as readonly string[]).includes(part) ? <TagChip key={i} tag={part as TagId} mark={marks?.[part as TagId]} /> : part,
-  );
+  /* {tag} becomes a chip, **word** becomes bold. */
+  return text.split(/(\{\w+\}|\*\*[^*]+\*\*)/).map((part, i) => {
+    const tag = /^\{(\w+)\}$/.exec(part)?.[1];
+    if (tag && (TAG_IDS as readonly string[]).includes(tag)) return <TagChip key={i} tag={tag as TagId} mark={marks?.[tag as TagId]} />;
+    if (/^\*\*[^*]+\*\*$/.test(part)) return <strong key={i}>{part.slice(2, -2)}</strong>;
+    return part;
+  });
 }
