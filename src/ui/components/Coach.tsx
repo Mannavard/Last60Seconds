@@ -6,13 +6,16 @@ import { run } from '../../state/run';
 import { chosen, night } from '../../state/night';
 import { TAG_IDS, type TagId } from '../../data/tags';
 import { TagChip } from './TagChip';
+import { arrows } from './Button';
 import { VerdictMark } from './Pix';
 import { answerWelcome, coach, coachDone, isTourStep, safeHint, skipTutorial, taskDone } from '../../state/tutorial';
 import { TRAINING_CASE } from '../../data/cases';
 import { go } from '../router';
 import { Portrait } from '../office/panels';
 import { DESKTOP_QUERY } from '../useDesktop';
-import { SILHOUETTE_HEIGHT } from '../../data/suspects';
+import { SILHOUETTE_HEIGHT, type Height } from '../../data/suspects';
+import { lookFor } from '../../render/killerLook';
+import { spriteUrl } from '../../render/sprites';
 
 interface Box {
   x: number;
@@ -119,6 +122,8 @@ export function Coach() {
   const [ticked, setTicked] = useState(false);
   const [modal, setModal] = useState(false);
   const [away, setAway] = useState(false);
+  /** Width of his sprite on the map, for the height ruler. */
+  const [unit, setUnit] = useState(0);
   const pageRef = useRef(0);
   pageRef.current = page;
   const pages = id ? stepPages(COACH[id], coachCtx()) : [];
@@ -169,6 +174,10 @@ export function Coach() {
       });
       setHoles((h) => (sameBoxes(h, next) ? h : next));
       setView((v) => (v.w === vw && v.h === vh ? v : { w: vw, h: vh }));
+      if (step.ruler !== undefined) {
+        const w = document.querySelector('.hunter')?.getBoundingClientRect().width ?? 0;
+        setUnit((u) => (Math.abs(u - w) < 0.5 ? u : w));
+      }
       // Cards that pop up on the map (the chosen spot's) are never covered: they hold what the note asks for.
       const avoid = [...document.querySelectorAll('.spot-card, .pin-act')]
         .filter((x) => !targets.includes(x))
@@ -239,10 +248,21 @@ export function Coach() {
   );
   const nav = (
     <span class="coach__nav">
-      {many && <span class="coach__page">{page + 1} / {lines.length}</span>}
-      {page > 0 && <button type="button" class="coach__back" aria-label="Назад" onClick={() => setPage(page - 1)}>◀</button>}
-      {!onTask && <button type="button" class="btn btn--small" onClick={advance}>{page < last ? 'ДАЛЬШЕ ▶' : 'ПОНЯТНО ▶'}</button>}
+      {page > 0 && <button type="button" class="btn btn--small btn--ghost coach__back" onClick={() => setPage(page - 1)}>НАЗАД</button>}
+      {!onTask && <button type="button" class="btn btn--small" onClick={advance}>{arrows(page < last ? 'ДАЛЬШЕ ▶' : 'ПОНЯТНО ▶')}</button>}
     </span>
+  );
+
+  /** Her name plate, the same on cards and notes; the page count sits in its corner. */
+  const head = (
+    <div class="coach__head">
+      <Portrait id="doctor" size={52} />
+      <span>
+        <span class="coach__who">ДОКТОР ВЕЛЬЦ</span>
+        <span class="coach__role">психотерапевт</span>
+      </span>
+      {many && <span class="coach__page">{page + 1} / {lines.length}</span>}
+    </div>
   );
 
   if (card) {
@@ -250,15 +270,12 @@ export function Coach() {
       <>
         {shadeSvg}
         <div ref={box} class="coach coach--card" style={placed} role="dialog" aria-label="Подсказка">
-          <div class="coach__head">
-            <Portrait id="doctor" size={44} />
-            <span class="coach__who">ДОКТОР ВЕЛЬЦ</span>
-          </div>
+          {head}
           <p key={page} class="coach__line">{coachText(lines[page] ?? '', step.tags)}</p>
           {step.choice === 'welcome' ? (
             <div class="coach__actions">
               <button type="button" class="coach__skip" onClick={() => answerWelcome(false)}>Пропустить</button>
-              <button type="button" class="btn btn--small" onClick={() => answerWelcome(true)}>ПРОЙТИ ОБУЧЕНИЕ ▶</button>
+              <button type="button" class="btn btn--small" onClick={() => answerWelcome(true)}>{arrows('ПРОЙТИ ОБУЧЕНИЕ ▶')}</button>
             </div>
           ) : step.choice === 'trial' ? (
             <div class="coach__actions">
@@ -270,7 +287,7 @@ export function Coach() {
                   coachDone();
                   go('briefing', { caseId: TRAINING_CASE.id });
                 }}
-              >К ПРОБНОМУ ДЕЛУ ▶</button>
+              >{arrows('К ПРОБНОМУ ДЕЛУ ▶')}</button>
             </div>
           ) : (
             <div class="coach__actions">
@@ -293,10 +310,9 @@ export function Coach() {
         role="dialog"
         aria-label="Подсказка"
       >
-        <div class="coach__row">
-          <Portrait id="doctor" size={36} />
-          <p key={page} class="coach__line">{coachText(lines[page] ?? '', step.tags)}</p>
-        </div>
+        {head}
+        <p key={page} class="coach__line">{coachText(lines[page] ?? '', step.tags)}</p>
+        {step.ruler === page && <Ruler unit={unit} />}
         {task && (
           <div class={`coach__task${ticked ? ' coach__task--done' : ''}`}>
             <span class="coach__box">{ticked ? '✓' : ''}</span>
@@ -309,6 +325,24 @@ export function Coach() {
         </div>
       </div>
     </>
+  );
+}
+
+/** His three possible heights, drawn at the map's scale, for comparing with the shape under the lamp. */
+function Ruler({ unit }: { unit: number }) {
+  const r = run.value;
+  if (!r) return null;
+  const w = Math.max(14, Math.min(40, unit || 24));
+  const heights: [Height, string][] = [['low', 'невысокий'], ['mid', 'средний'], ['tall', 'высокий']];
+  return (
+    <div class="coach__ruler" aria-hidden="true">
+      {heights.map(([h, name]) => (
+        <figure key={h}>
+          <img class="px" src={spriteUrl(lookFor(r.seed, { height: h, plain: r.cs.plain }).sprite)} alt="" style={{ width: `${w}px` }} />
+          <figcaption>{name}</figcaption>
+        </figure>
+      ))}
+    </div>
   );
 }
 

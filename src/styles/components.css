@@ -149,19 +149,23 @@
   z-index: 1000;
   width: min(380px, calc(100vw - 16px));
   padding: 12px 14px;
-  background: #fff8e6;
-  color: #15121c;
-  border: 3px solid #15121c;
-  box-shadow: 6px 6px 0 rgba(0, 0, 0, 0.75), 0 0 0 3px var(--warn);
+  background: #15111d;
+  color: #e8e0cc;
+  border: 3px solid var(--warn);
+  box-shadow: 6px 6px 0 rgba(0, 0, 0, 0.75);
   font-size: 15px;
   animation: coach-in 0.2s ease-out;
 }
 @keyframes coach-in { from { opacity: 0; transform: translateY(6px); } }
-.coach p { margin: 6px 0 10px; line-height: 1.45; }
-.coach__who { font-family: var(--font-head); font-size: 8px; color: #8a0f24; }
+.coach p { margin: 6px 0 10px; line-height: 1.55; }
+.coach__who { display: block; font-family: var(--font-head); font-size: 12px; line-height: 1.2; color: var(--warn); }
+.coach__role { display: block; font-size: 12px; color: #8f86a8; margin-top: 4px; }
 .coach__actions { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
-.coach__skip { background: none; border: none; padding: 0; color: #6a6488; font-family: var(--font-text); font-size: 13px; text-decoration: underline; cursor: pointer; }
-.coach .btn { color: #fff; }
+.coach__skip { background: none; border: none; padding: 0; color: #8f86a8; font-family: var(--font-text); font-size: 13px; text-decoration: underline; cursor: pointer; }
+.coach .btn { color: #fff; border-color: var(--warn); }
+/* Buttons, the skip link and the page counter stay on one line. */
+.coach .btn, .coach__skip, .coach__page, .coach__nav { white-space: nowrap; }
+.coach__nav { flex: none; }
 .coach--passive { opacity: 0.94; }
 /* Everything but what the tip talks about goes dark and can't be clicked (the lit holes can); passive tips let clicks through. */
 .coach-shade {
@@ -183,8 +187,9 @@
 .spot--hint { border-color: var(--ok) !important; box-shadow: 0 0 0 2px var(--ok), 0 0 16px rgba(168, 214, 124, 0.5); }
 .pin--hint::after { border-color: var(--ok) !important; box-shadow: 0 0 14px var(--ok); }
 
-.coach__head { display: flex; align-items: center; gap: 10px; }
-.coach__head .portrait { border-width: 2px; box-shadow: 2px 2px 0 #000; }
+.coach__head { display: flex; align-items: center; gap: 12px; padding-bottom: 10px; border-bottom: 2px dashed #3a3350; }
+.coach .coach__line { margin-top: 12px; }
+.coach__head .portrait { border-width: 2px; border-color: var(--warn); box-shadow: 2px 2px 0 #000; }
 @media (max-width: 1023px), (max-height: 559px) {
   .coach { width: calc(100vw - 16px); padding: 10px 12px; font-size: 14px; }
   .coach p { margin: 4px 0 8px; }
@@ -194,24 +199,24 @@
 /* The coach (data/tutorial.ts): a note pinned to its target, pages, and a task slip that ticks itself. */
 .coach__line { animation: coach-line 0.25s ease-out; white-space: pre-line; }
 @keyframes coach-line { from { opacity: 0; transform: translateY(3px); } }
-.coach__page { font-family: var(--font-head); font-size: 7px; color: #8a7f6a; }
+.coach__page { margin-left: auto; align-self: flex-start; font-family: var(--font-head); font-size: 9px; color: #8f86a8; }
 .coach__nav { display: flex; align-items: center; gap: 8px; }
-.coach__back { background: none; border: 2px solid #15121c; color: #15121c; font-size: 10px; padding: 5px 8px; cursor: pointer; }
-.coach__task { display: flex; align-items: center; gap: 10px; margin: 2px 0 10px; padding: 8px 10px; background: #f3e3b6; border: 2px dashed #8a6a1c; font-weight: 600; transform: rotate(-0.6deg); }
+.coach .coach__back { color: #c9c0dc; border-color: #5a5078; background: none; }
+.coach .coach__back:hover { background: #2a2338; color: #fff; }
+.coach__task { display: flex; align-items: center; gap: 10px; margin: 2px 0 10px; padding: 8px 10px; background: #f3e3b6; color: #15121c; border: 2px dashed #8a6a1c; font-weight: 600; transform: rotate(-0.6deg); }
 .coach__box { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border: 2px solid #15121c; background: #fff8e6; color: #2c7a2c; font-size: 15px; font-weight: 700; }
 .coach__task--done { border-color: #2c7a2c; background: #dcefc9; animation: coach-tick 0.4s ease-out; }
 @keyframes coach-tick { 40% { transform: rotate(-0.6deg) scale(1.04); } }
 
-.coach--note { width: min(330px, calc(100vw - 16px)); padding: 10px 12px; font-size: 14px; }
-.coach--note p { margin: 0; }
-.coach__row { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 8px; }
-.coach__row .portrait { flex: none; border-width: 2px; }
-.coach--note.coach--task { box-shadow: 6px 6px 0 rgba(0, 0, 0, 0.75), 0 0 0 3px var(--ok); }
+.coach--note { width: min(420px, calc(100vw - 16px)); padding: 12px 14px; font-size: 14px; }
+.coach--note p { margin: 12px 0 10px; }
+.coach--note.coach--task { border-color: var(--ok); }
+.coach--note.coach--task::before { border-color: var(--ok); }
 /* Waiting for the player: clicks go through to whatever it covers (a card, a spot); only its own buttons take them. */
 .coach--note.coach--task { pointer-events: none; }
 .coach--note.coach--task button { pointer-events: auto; }
 /* The arrow at its target, on the side facing it. */
-.coach--note::before { content: ''; position: absolute; width: 14px; height: 14px; background: #fff8e6; border: 3px solid #15121c; display: none; }
+.coach--note::before { content: ''; position: absolute; width: 14px; height: 14px; background: #15111d; border: 3px solid var(--warn); display: none; }
 .coach--from-up::before { display: block; top: -10px; left: calc(var(--arrow) - 10px); border-right: none; border-bottom: none; transform: rotate(45deg); }
 .coach--from-down::before { display: block; bottom: -10px; left: calc(var(--arrow) - 10px); border-left: none; border-top: none; transform: rotate(45deg); }
 .coach--from-left::before { display: block; left: -10px; top: calc(var(--arrow) - 10px); border-right: none; border-top: none; transform: rotate(45deg); }
@@ -229,3 +234,17 @@
 .real-story p { line-height: 1.5; }
 .real-story__sources a { color: #c9b27a; }
 .briefing__real { margin-top: 10px; }
+
+/* ▶ / ◀ in buttons (Button.tsx arrows()): a drawn triangle, centred on the caps, with air around it. Sizes in em of the
+   button's nominal size; the heading font is drawn at twice that (fonts.css). */
+.arr { display: inline-block; width: 0; height: 0; vertical-align: middle; position: relative; top: -0.1em; border-top: 0.5em solid transparent; border-bottom: 0.5em solid transparent; }
+.arr--r { border-left: 0.75em solid currentColor; margin-left: 1em; }
+.arr--l { border-right: 0.75em solid currentColor; margin-right: 1em; }
+.arr--r + .arr--r { margin-left: 0.25em; }
+.arr--solo { margin: 0; }
+
+/* The lesson's height ruler: his three possible heights side by side, at the map's scale. */
+.coach__ruler { display: flex; justify-content: center; align-items: flex-end; gap: 28px; margin: 0 0 12px; padding: 12px 0 8px; background: #2a2438; border: 2px dashed #4a4266; }
+.coach__ruler figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.coach__ruler img { display: block; image-rendering: pixelated; filter: drop-shadow(0 0 3px rgba(255, 61, 85, 0.5)); }
+.coach__ruler figcaption { font-size: 12px; color: #c9c0dc; }

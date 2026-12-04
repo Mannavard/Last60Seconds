@@ -15,7 +15,7 @@
   --warn: #f0c050;
   --violet: #b9a2ff;
 
-  --font-head: 'Press Start 2P', monospace;
+  --font-head: 'Head', 'Press Start 2P', monospace;
   --font-text: 'IBM Plex Mono', 'Courier New', monospace;
 
   --gutter: 16px;

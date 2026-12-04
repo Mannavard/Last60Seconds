@@ -63,6 +63,8 @@ export interface CoachStep {
   run?: boolean;
   /** Freezes the hunt while open (the lesson's look at him in light). */
   freeze?: boolean;
+  /** On this page (from 0) the note draws his three possible heights at the map's scale, to compare with him. */
+  ruler?: number;
   /** A task note that sits low in the middle of the screen, not beside a huge target (the whole map). */
   low?: boolean;
   /** Own buttons instead of "Понятно": the welcome offer at a new game, the offer of the trial case after the tour. */
@@ -142,9 +144,9 @@ export const COACH: Record<string, CoachStep> = {
     target: '.snd--new, .night__rumor',
     tags: { high: 'good' },
     text: [
-      'Здесь всё, что слышно из-за двери. Одно слышно точно, другое — «не уверен»: могло и почудиться. Сегодня вы всё услышите верно.',
-      'Первое: шаги неровные, он волочит ногу. С такой ногой наверх не лезут.',
-      'Туда, где {high}, он, скорее всего, не сунется: это отмечено значком {safe} под звуком. Такие же значки теперь на подходящих укрытиях. Но гарантии нет: бывает, что он жжёт или крушит всё подряд.',
+      'Это шум: всё, что слышно в доме. Что-то — точно, что-то — «не уверен»: могло и почудиться. Сегодня вы всё расслышите верно.',
+      'Шаги неровные, он волочит ногу. С такой ногой наверх не лезут.',
+      'Значит, туда, где {high}, он вряд ли полезет — отсюда {safe}. Такой же значок теперь у подходящих укрытий: там надёжнее, но не наверняка.',
     ],
   },
   'n1-ear': {
@@ -152,8 +154,8 @@ export const COACH: Record<string, CoachStep> = {
     target: '.snd--new, .night__rumor',
     tags: { noise: 'bad' },
     text: [
-      'Второе: шаги стихли у самой двери. Он стоит и слушает.',
-      'Кто охотится на слух, первым идёт туда, где {noise}: скрипит, звенит, гудит. Это отмечено значком {danger}: он предупреждает об опасности. Таким же значком я пометила опасные укрытия.',
+      'Шаги стихли у самой двери. Он стоит и слушает.',
+      'Кто охотится на слух, первым идёт туда, где {noise}: скрипит, звенит, гудит. Отсюда {danger}. Таким же значком я пометила опасные укрытия.',
     ],
   },
   'n1-hide': {
@@ -179,7 +181,11 @@ export const COACH: Record<string, CoachStep> = {
     id: 'n1-light',
     target: '.hunter',
     freeze: true,
-    text: 'Стоп. Он вышел на свет — теперь его можно рассмотреть. В темноте он тень, а тут виден рост. Запомните его.',
+    ruler: 1,
+    text: [
+      'Стоп. Он вышел на свет — теперь его можно рассмотреть. В темноте он тень, а тут виден рост.',
+      'Рост бывает трёх видов. Сравните его с ними и запомните, на какой он похож.',
+    ],
   },
   'n1-result': {
     id: 'n1-result',

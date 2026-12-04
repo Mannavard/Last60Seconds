@@ -1,4 +1,18 @@
-import type { ComponentChildren } from 'preact';
+import { toChildArray, type ComponentChildren } from 'preact';
+
+/** ▶ and ◀ in a label become drawn triangles: the heading font has no such glyphs, and the fallback sits off-centre. */
+export function arrows(children: ComponentChildren): ComponentChildren {
+  return toChildArray(children).flatMap((c): ComponentChildren[] => {
+    if (typeof c !== 'string') return [c];
+    const parts = c.split(/ *([▶◀]) */).filter(Boolean);
+    const solo = parts.every((p) => p === '▶' || p === '◀');
+    return parts.map((part) =>
+      part === '▶' || part === '◀'
+        ? <span class={`arr arr--${part === '▶' ? 'r' : 'l'}${solo ? ' arr--solo' : ''}`} aria-hidden="true" />
+        : part,
+    );
+  });
+}
 
 interface Props {
   children: ComponentChildren;
@@ -23,7 +37,7 @@ export function Button({ children, onClick, variant = 'default', small, wide, di
       disabled={disabled}
       aria-selected={selected}
     >
-      {children}
+      {arrows(children)}
     </button>
   );
 }

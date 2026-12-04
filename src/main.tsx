@@ -8,6 +8,7 @@ import '@fontsource/ibm-plex-mono/cyrillic-600.css';
 import { App } from './app';
 import { initMusic } from './state/music';
 import { initCoach } from './state/tutorial';
+import './styles/fonts.css';
 import './styles/theme.css';
 import './styles/components.css';
 import './styles/scenes.css';
