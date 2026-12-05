@@ -197,8 +197,13 @@ function furnish(rng: Rng, g: G, rooms: Room[], roomOf: number[][], entry: Point
   };
   const touchesDoor = (x: number, y: number) =>
     [tiles[y - 1]?.[x], tiles[y + 1]?.[x], tiles[y]?.[x - 1], tiles[y]?.[x + 1]].some((t) => t === TILE.DOOR || t === TILE.ENTRY);
+  /** Floor kept clear in front of windows and balconies set into the outer wall. */
+  const reserved = new Set<string>();
+  /** Outer-wall tiles already holding a window or a balcony. */
+  const inWall = new Set<string>();
   const free = (r: Rect, room: Room, door = false) =>
-    tilesOf(r).every(({ x, y }) => tiles[y]?.[x] === TILE.FLOOR && roomOf[y][x] === room.id && (door ? !touchesDoor(x, y) : !nearDoorway(x, y)));
+    tilesOf(r).every(({ x, y }) =>
+      tiles[y]?.[x] === TILE.FLOOR && roomOf[y][x] === room.id && !reserved.has(`${x},${y}`) && (door ? !touchesDoor(x, y) : !nearDoorway(x, y)));
 
   /** Put it down if the house still works with it; otherwise take it back. */
   const commit = (def: FurnitureDef, r: Rect, side: Side, room: Room): Piece | null => {
@@ -226,11 +231,42 @@ function furnish(rng: Rng, g: G, rooms: Room[], roomOf: number[][], entry: Point
         : side === 'W' ? { x: room.x, y: room.y + at, w: depth, h: len }
           : { x: room.x + room.w - depth, y: room.y + at, w: depth, h: len };
 
+  /** The outer-wall tiles right behind a stretch of the room's edge. */
+  const outerWallRect = (room: Room, side: Side, len: number, at: number): Rect =>
+    side === 'N' ? { x: room.x + at, y: room.y - 1, w: len, h: 1 }
+      : side === 'S' ? { x: room.x + at, y: room.y + room.h, w: len, h: 1 }
+        : side === 'W' ? { x: room.x - 1, y: room.y + at, w: 1, h: len }
+          : { x: room.x + room.w, y: room.y + at, w: 1, h: len };
+
+  /**
+   * Windows, balconies and curtained windows are set into the thick outer wall itself:
+   * the wall tiles stay wall (nobody walks through), the floor in front of them stays clear.
+   */
+  const placeInWall = (def: FurnitureDef, room: Room): Piece | null => {
+    const cands: { r: Rect; front: Rect; side: Side }[] = [];
+    for (const side of SIDES) {
+      if (!outer(room, side)) continue;
+      const along = side === 'N' || side === 'S' ? room.w : room.h;
+      for (let at = 0; at + def.len <= along; at++) cands.push({ r: outerWallRect(room, side, def.len, at), front: wallRect(room, side, def.len, 1, at), side });
+    }
+    for (const c of rng.shuffle(cands)) {
+      if (!tilesOf(c.r).every(({ x, y }) => tiles[y][x] === TILE.WALL && !inWall.has(`${x},${y}`))) continue;
+      if (!free(c.front, room)) continue;
+      const piece: Piece = { def, ...c.r, side: c.side, roomId: room.id };
+      if (pieceAdj(g, piece).length === 0) continue;
+      for (const t of tilesOf(c.r)) inWall.add(`${t.x},${t.y}`);
+      for (const t of tilesOf(c.front)) reserved.add(`${t.x},${t.y}`);
+      pieces.push(piece);
+      return piece;
+    }
+    return null;
+  };
+
   const place = (def: FurnitureDef, room: Room): Piece | null => {
+    if (def.place === 'outer') return placeInWall(def, room);
     const cands: { r: Rect; side: Side }[] = [];
-    if (def.place === 'wall' || def.place === 'outer') {
+    if (def.place === 'wall') {
       for (const side of SIDES) {
-        if (def.place === 'outer' && !outer(room, side)) continue;
         const along = side === 'N' || side === 'S' ? room.w : room.h;
         for (let at = 0; at + def.len <= along; at++) cands.push({ r: wallRect(room, side, def.len, def.depth, at), side });
       }
@@ -339,7 +375,7 @@ function furnish(rng: Rng, g: G, rooms: Room[], roomOf: number[][], entry: Point
     p.template = tpl;
     used.add(p.def.spot);
     chosen++;
-    for (const t of tilesOf(p)) tiles[t.y][t.x] = TILE.FURNITURE;
+    if (p.def.place !== 'outer') for (const t of tilesOf(p)) tiles[t.y][t.x] = TILE.FURNITURE;
     return true;
   };
   const order = rng.shuffle(pieces);

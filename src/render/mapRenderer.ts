@@ -1,4 +1,5 @@
 import { TILE, type House } from '../core/types';
+import { FURNITURE } from '../data/furniture';
 import type { RoomType } from '../data/rooms';
 import { LIGHTS, paintFurniture } from './furniture';
 
@@ -140,7 +141,8 @@ export function renderHouse(house: House): HTMLCanvasElement {
 
   // Rugs on the floor first, then furniture top to bottom, each with a soft shadow.
   for (const p of [...pieces].sort((a, b) => Number(a.blocks) - Number(b.blocks) || a.y - b.y)) {
-    if (p.blocks) {
+    // Windows and balconies are part of the wall: no shadow of their own.
+    if (p.blocks && FURNITURE[p.kind]?.place !== 'outer') {
       g.fillStyle = 'rgba(0,0,0,.35)';
       g.fillRect(p.x * T + 2, p.y * T + 2, p.w * T, p.h * T);
     }

@@ -22,15 +22,21 @@ for (const def of Object.values(FURNITURE).filter((f) => f.spot && !NO_TWIN.has(
     const h = def.depth * T;
     const c = document.createElement('canvas');
     c.width = w + 4;
-    c.height = h + 4;
+    c.height = def.place === 'outer' ? h + T / 2 : h + 4;
     c.style.width = `${c.width * ZOOM}px`;
     c.style.height = `${c.height * ZOOM}px`;
     const g = c.getContext('2d')!;
     g.fillStyle = '#2a2236';
     g.fillRect(0, 0, c.width, c.height);
     g.fillStyle = '#4a4466';
-    g.fillRect(0, 0, c.width, 2); // the wall it stands against
-    paintFurniture(g, def.id, 2, 2, w, h, 'N', solid);
+    if (def.place === 'outer') {
+      // Set into the outer wall: wall on both sides, floor below.
+      g.fillRect(0, 0, c.width, T);
+      paintFurniture(g, def.id, 2, 0, w, h, 'N', solid);
+    } else {
+      g.fillRect(0, 0, c.width, 2); // the wall it stands against
+      paintFurniture(g, def.id, 2, 2, w, h, 'N', solid);
+    }
     const box = document.createElement('div');
     box.append(c);
     box.insertAdjacentHTML('beforeend', `<span>${solid ? 'двойник' : 'укрытие'}</span>`);

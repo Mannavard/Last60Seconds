@@ -30,6 +30,26 @@ const circle = (g: Ctx, c: string, x: number, y: number, r: number) => {
   g.fill();
 };
 
+/*
+ * Windows and balconies are set into the thick outer wall: the painter's rect is the wall itself,
+ * y = 0 the outside face, y = h the room side.
+ */
+const WALL_FILL = '#4a4566';
+const WALL_LIP = '#6d6794';
+const NIGHT = '#07061a';
+const niche = (g: Ctx, w: number, h: number) => {
+  rect(g, WALL_FILL, 0, 0, w, h);
+  rect(g, WALL_LIP, 0, 0, 1, h); // the reveal on both sides of the opening
+  rect(g, WALL_LIP, w - 1, 0, 1, h);
+  rect(g, '#3a3654', 1, 0, w - 2, h);
+};
+const pane = (g: Ctx, w: number, grille: boolean) => {
+  rect(g, C.glass, 1, 1, w - 2, 3);
+  rect(g, C.white, 1, 4, w - 2, 1);
+  rect(g, C.white, Math.round(w / 2), 1, 1, 3);
+  if (grille) for (let x = 3; x < w - 1; x += 3) rect(g, C.grey, x, 1, 1, 3);
+};
+
 const sofaBody = (g: Ctx, w: number, h: number, off: number) => {
   rect(g, C.redDark, 0, off, w, h - off);
   rect(g, C.red, 3, off + 3, w - 6, h - off - 4);
@@ -37,6 +57,33 @@ const sofaBody = (g: Ctx, w: number, h: number, off: number) => {
 };
 
 const P: Record<string, Painter> = {
+  window: (g, w, h) => {
+    // A deep niche in the wall, the window pushed wide open onto the ledge: night outside.
+    niche(g, w, h);
+    rect(g, NIGHT, 1, 0, w - 2, 5);
+    rect(g, '#151233', 2, 1, 1, 1);
+    frame(g, C.glass, C.white, 1, 5, w / 2 - 1, 5); // a sash swung into the niche
+    rect(g, '#5a5478', w / 2, 5, w / 2 - 1, h - 6); // the deep sill
+  },
+  curtain: (g, w, h) => {
+    // Window in a deep niche; heavy curtains drawn across it, pooled on the floor: room to stand behind.
+    niche(g, w, h);
+    pane(g, w, false);
+    rect(g, C.black, 1, 5, w - 2, 3);
+    rect(g, C.steel, 0, 7, w, 1);
+    for (let x = 0; x < w; x += 2) rect(g, x % 4 ? C.red : C.redDark, x, 8, 2, h - 8);
+    rect(g, C.redDark, 0, h - 1, w, 1);
+  },
+  balcony: (g, w, h) => {
+    // A loggia cut into the wall: a railing on the outside, a slab to stand on, the door left open.
+    rect(g, WALL_FILL, 0, 0, w, h);
+    rect(g, '#2e3448', 1, 0, w - 2, h - 2);
+    for (let x = 2; x < w - 2; x += 4) rect(g, '#262b3c', x, 2, 2, h - 5);
+    rect(g, C.grey, 1, 0, w - 2, 1);
+    for (let x = 1; x < w - 1; x += 2) rect(g, C.steel, x, 0, 1, 2);
+    rect(g, C.black, 1, 2, 3, h - 4); // a dark corner
+    frame(g, C.glass, C.white, w / 2, h - 2, w / 2 - 1, 2); // glass door, pushed open
+  },
   bed: (g, w, h) => {
     frame(g, C.woodLight, C.woodDark, 0, 0, w, h);
     rect(g, C.woodDark, 0, 0, w, 3); // headboard
@@ -235,29 +282,6 @@ const P: Record<string, Painter> = {
     circle(g, C.red, w / 2 - 1, h / 2 - 1, 1.5);
     circle(g, C.blue, w / 2 + 1, h / 2 + 1, 1.5);
   },
-  curtain: (g, w, h) => {
-    rect(g, C.glass, 2, 0, w - 4, 2); // window in the wall
-    for (let x = 0; x < w; x += 2) rect(g, x % 4 ? C.red : C.redDark, x, 1, 2, 4);
-    // Heavy curtains down to the floor, pooled in folds.
-    rect(g, C.red, 0, 1, 4, h - 1);
-    rect(g, C.red, w - 4, 1, 4, h - 1);
-    rect(g, C.redDark, 2, 3, 1, h - 3);
-    rect(g, C.redDark, w - 3, 3, 1, h - 3);
-    rect(g, C.redDark, 0, h - 1, 5, 1);
-    rect(g, C.redDark, w - 5, h - 1, 5, 1);
-  },
-  window: (g, w) => {
-    // Pushed wide open: the night outside, one sash swung into the room.
-    rect(g, C.black, 1, 0, w - 2, 3);
-    rect(g, C.white, 1, 3, w - 2, 1);
-    frame(g, C.glass, C.white, 1, 3, w / 2 - 1, 4);
-  },
-  balcony: (g, w, h) => {
-    rect(g, C.glass, 1, 0, w - 2, 3);
-    rect(g, C.white, w / 2, 0, 1, 3);
-    rect(g, 'rgba(150,190,255,.25)', 1, 3, w - 2, h - 4);
-    rect(g, C.black, 1, 3, 3, h - 4); // a dark corner by the door
-  },
   door: (g, w) => {
     // The door leaf, swung open flat against the wall.
     rect(g, C.woodDark, 0, 0, w - 2, 3);
@@ -349,6 +373,32 @@ const P: Record<string, Painter> = {
  * Same footprint and colours as in P, only the thing that decides "fits a person or not" changes.
  */
 const SOLID: Record<string, Painter> = {
+  window: (g, w, h) => {
+    // Shut, a grille on the glass, flower pots on a shallow sill.
+    niche(g, w, h);
+    pane(g, w, true);
+    rect(g, '#5a5478', 1, 5, w - 2, 3);
+    circle(g, C.green, w * 0.3, 6, 1.5);
+    circle(g, C.green, w * 0.7, 6, 1.5);
+  },
+  curtain: (g, w, h) => {
+    // Blinds down over the glass and a short valance: nothing reaches the floor.
+    niche(g, w, h);
+    pane(g, w, false);
+    for (let y = 1; y < 4; y += 1) rect(g, y % 2 ? C.white : '#b8b4c8', 1, y, w - 2, 1);
+    rect(g, C.red, 0, 5, w, 2);
+    for (let x = 1; x < w - 1; x += 2) rect(g, C.redDark, x, 5, 1, 2);
+    rect(g, '#5a5478', 1, 7, w - 2, 2);
+  },
+  balcony: (g, w, h) => {
+    // A French balcony: a railing right on the glass door, no floor out there.
+    niche(g, w, h);
+    rect(g, NIGHT, 1, 0, w - 2, 4);
+    for (let x = 1; x < w - 1; x += 2) rect(g, C.grey, x, 3, 1, 3);
+    rect(g, C.grey, 1, 5, w - 2, 1);
+    frame(g, C.glass, C.white, 1, 6, w - 2, 4);
+    rect(g, C.white, w / 2, 6, 1, 4);
+  },
   bed: (g, w, h) => {
     // On a solid platform with drawers: the mattress sits inside a wide wooden base.
     frame(g, C.wood, C.woodDark, 0, 0, w, h);
@@ -401,28 +451,6 @@ const SOLID: Record<string, Painter> = {
     for (let y = 5; y < h - 3; y += 4) rect(g, C.wood, 3, y, w - 6, 1);
     rect(g, C.white, w / 2 - 3, h / 2 - 2, 6, 4); // placemat
     circle(g, C.yellow, w / 2, h / 2, 1.5);
-  },
-  curtain: (g, w) => {
-    // Blinds and a short valance: nothing reaches the floor.
-    rect(g, C.glass, 2, 0, w - 4, 2);
-    rect(g, C.red, 0, 1, w, 2);
-    for (let x = 1; x < w - 1; x += 2) rect(g, C.redDark, x, 1, 1, 2);
-    rect(g, C.white, 2, 3, w - 4, 1);
-  },
-  window: (g, w) => {
-    // Shut, a grille on the glass, flower pots on the sill.
-    rect(g, C.glass, 1, 0, w - 2, 3);
-    for (let x = 2; x < w - 1; x += 3) rect(g, C.grey, x, 0, 1, 3);
-    rect(g, C.white, 1, 3, w - 2, 2);
-    circle(g, C.green, w * 0.3, 4, 1.5);
-    circle(g, C.green, w * 0.7, 4, 1.5);
-  },
-  balcony: (g, w) => {
-    // A French balcony: a railing on the closed glass door, no floor outside.
-    rect(g, C.glass, 1, 0, w - 2, 3);
-    rect(g, C.white, w / 2, 0, 1, 3);
-    rect(g, C.dark, 1, 3, w - 2, 1);
-    for (let x = 1; x < w - 1; x += 2) rect(g, C.grey, x, 2, 1, 2);
   },
   bathtub: (g, w, h) => bathOpen(g, w, h),
   shower: (g, w, h) => {

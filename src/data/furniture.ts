@@ -7,7 +7,7 @@ import type { RoomType } from './rooms';
 export type Placement =
   /** Back against a wall. */
   | 'wall'
-  /** Against an outer wall of the house (windows, balcony). */
+  /** Set into the outer wall itself (windows, balcony): its tiles stay wall, the floor in front stays clear. */
   | 'outer'
   /** Free-standing, a tile of air from the walls. */
   | 'center'

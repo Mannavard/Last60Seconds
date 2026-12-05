@@ -50,6 +50,20 @@ describe.each<Orientation>(['landscape', 'portrait'])('generateHouse (%s)', (ori
     }
   });
 
+  it('sets windows and balconies into the outer wall, the floor in front of them clear', () => {
+    for (const h of houses) {
+      const inWall = [...h.decor.filter((d) => FURNITURE[d.id]?.place === 'outer'), ...h.spots.filter((s) => FURNITURE[s.furniture].place === 'outer')];
+      for (const p of inWall) {
+        for (let y = p.y; y < p.y + p.h; y++) for (let x = p.x; x < p.x + p.w; x++) {
+          expect(x === 0 || y === 0 || x === h.w - 1 || y === h.h - 1).toBe(true);
+          const dx = p.side === 'W' ? 1 : p.side === 'E' ? -1 : 0;
+          const dy = p.side === 'N' ? 1 : p.side === 'S' ? -1 : 0;
+          expect(isWalkable(h, x + dx, y + dy)).toBe(true);
+        }
+      }
+    }
+  });
+
   it('puts every chair at a table or a desk, never alone in a corner', () => {
     type R = { x: number; y: number; w: number; h: number };
     const touches = (a: R, b: R) =>
@@ -76,7 +90,7 @@ describe.each<Orientation>(['landscape', 'portrait'])('generateHouse (%s)', (ori
         if (isWalkable(h, x, y)) expect(dist[y][x]).toBeGreaterThanOrEqual(0);
       }
       for (const s of h.spots) {
-        expect(h.tiles[s.y][s.x]).toBe(TILE.FURNITURE);
+        expect(h.tiles[s.y][s.x]).toBe(FURNITURE[s.furniture].place === 'outer' ? TILE.WALL : TILE.FURNITURE);
         expect(s.w * s.h).toBeGreaterThanOrEqual(1);
         expect(s.adj.length).toBeGreaterThan(0);
         expect(s.doorDistance).toBeGreaterThan(0);
@@ -108,7 +122,8 @@ describe.each<Orientation>(['landscape', 'portrait'])('generateHouse (%s)', (ori
         for (let y = d.y; y < d.y + d.h; y++) for (let x = d.x; x < d.x + d.w; x++) {
           expect(taken.has(`${x},${y}`)).toBe(false);
           taken.add(`${x},${y}`);
-          expect(h.tiles[y][x]).toBe('template' in d ? TILE.FURNITURE : TILE.DECOR);
+          const kind = 'template' in d ? d.furniture : d.id;
+          expect(h.tiles[y][x]).toBe(FURNITURE[kind].place === 'outer' ? TILE.WALL : 'template' in d ? TILE.FURNITURE : TILE.DECOR);
         }
       }
     }
