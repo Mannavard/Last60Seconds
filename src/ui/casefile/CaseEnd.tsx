@@ -12,7 +12,7 @@ import { PACT_REWARD } from '../../data/meta';
 import { PERKS, type PerkId } from '../../data/office';
 import { ARCHIVE_CASES } from '../../data/archive';
 import { victimsFor, type Victim } from '../../data/victims';
-import { Rng } from '../../core/rng';
+import { paperIssue } from '../../data/newspaper';
 import { progress, updateProgress } from '../../state/progress';
 import { endRun, run } from '../../state/run';
 import { clearNight } from '../../state/night';
@@ -82,7 +82,7 @@ export function DeskVerdict() {
 
   if (step === 'case') return <CaseStep c={ctx} next={() => setStep('result')} />;
   if (step === 'result') return <ResultStep key="result" c={ctx} next={afterResult} />;
-  return <FlashStep key="flash" c={ctx} done={toOffice} />;
+  return <FlashStep key="flash" done={toOffice} />;
 }
 
 // ================================================================ 1 · THE CASE
@@ -337,9 +337,6 @@ function ResultStep({ c, next }: { c: Ctx; next: () => void }) {
   );
 }
 
-const MONTHS = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
-const DAYS = ['Воскресенье', 'Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота'];
-const WEATHER = ['Дождь, +4°', 'Туман, +2°', 'Ясно, −3°', 'Мокрый снег, 0°', 'Ветер, +6°'];
 
 /** What lies on the left: the evening paper, or Dr. Welz's note after the training, or the true story / the ending. */
 /** «это был не он» about the one arrested by mistake. */
@@ -379,8 +376,8 @@ function LeftPaper({ c }: { c: Ctx }) {
       </div>
     );
   }
-  const rng = new Rng(`paper-${r.seed}`);
-  const day = new Date(Date.now() + 86400000 * (1 + (v.caseId % 2)));
+  // The issue: dated by how many cases are behind, the residents' mood by the city's panic now.
+  const paper = paperIssue(String(r.seed), progress.value.closed, v.panic ?? progress.value.panic, ok);
   const arrested = v.kind === 'wrong' ? r.cs.suspects[v.suspect] : null;
   const place = info.district.split(',')[0];
   const tool = traitName('tool', r.cs.killer.tool).toLowerCase();
@@ -390,7 +387,7 @@ function LeftPaper({ c }: { c: Ctx }) {
       <header class="np-mast">
         <p class="np-mast__ears"><span>ВЕЧЕРНИЙ ВЫПУСК</span><span>ГОРОДСКАЯ ГАЗЕТА</span></p>
         <h1 class="np-mast__name">ВЕЧЕРНИЙ ВЕСТНИК</h1>
-        <p class="np-mast__line"><span>{DAYS[day.getDay()]}, {day.getDate()} {MONTHS[day.getMonth()]}</span><span>Выпуск № {200 + progress.value.closed}</span><span>{rng.pick(WEATHER)}</span></p>
+        <p class="np-mast__line"><span>{paper.date}</span><span>Выпуск № {paper.issue}</span><span>{paper.weather}</span></p>
       </header>
       <div class="np-grid">
         <article class="np-lead">
@@ -406,30 +403,31 @@ function LeftPaper({ c }: { c: Ctx }) {
               {ok ? (
                 <>
                   <p>{place}: задержан{she ? 'а' : ''} {killer.job}. При обыске изъят {tool}.</p>
-                  <p>{c.nights > 1 ? `Жители впервые за много ночей не запирают двери.` : 'Жители наконец спят спокойно.'}</p>
+                  <p>{paper.mood}</p>
                   <p>В отделе от подробностей отказались: «Следствие продолжается».</p>
                 </>
               ) : (
                 <>
                   <p>{arrested ? `${arrested.name} (${arrested.job}) отпущен${arrested.she ? 'а' : ''}: обвинение снято.` : 'Следствие не успело.'} В городе {c.city} найдена новая жертва, почерк тот же.</p>
                   <p>Ещё одна — двумя днями позже. Позже установлено, кто убийца: {killer.name}, {killer.job}.</p>
+                  <p>{paper.mood}</p>
                   <p>Отдел от комментариев отказался.</p>
                 </>
               )}
             </div>
           </div>
           <section class="np-second">
-            <h3>ЗИМА БЛИЗКО: КОТЕЛЬНЫЕ ПЕРЕХОДЯТ НА НОЧНОЙ РЕЖИМ</h3>
+            <h3>{paper.second.h}</h3>
             <div class="np-cols np-cols--2">
-              <p>С понедельника три городские котельные работают круглосуточно. Жалобы на холодные батареи принимают по телефону диспетчерской.</p>
-              <p>Управа просит жителей частного сектора проверить печи и дымоходы до первых морозов.</p>
+              <p>{paper.second.a}</p>
+              <p>{paper.second.b}</p>
             </div>
           </section>
         </article>
         <aside class="np-side">
-          <section><h4>ГОРОД</h4><p>Мост на Заводской закрыт на ремонт до конца месяца. Объезд — через рынок.</p></section>
-          <section><h4>ПОГОДА</h4><p>Дожди до понедельника. Ночью до +1°, ветер северный.</p></section>
-          <section><h4>ОБЪЯВЛЕНИЯ</h4><p>Сдаётся комната, ул. Садовая. Тихим.</p><p>Куплю пишущую машинку. Спросить Марту.</p><p>Пропал рыжий кот, ул. Полевая.</p></section>
+          <section><h4>ГОРОД</h4><p>{paper.city}</p></section>
+          <section><h4>ПОГОДА</h4><p>{paper.forecast}</p></section>
+          <section><h4>ОБЪЯВЛЕНИЯ</h4>{paper.ads.map((a) => <p key={a}>{a}</p>)}</section>
         </aside>
       </div>
       <i class="np-fold" />
@@ -442,24 +440,7 @@ function LeftPaper({ c }: { c: Ctx }) {
 /** Day work and what it is called on the card; every other perk is night work. */
 const DAY_PERKS: Partial<Record<PerkId, string>> = { quietWatch: 'РАССЛЕДОВАНИЕ · НАБЛЮДЕНИЕ', quietAsk: 'РАССЛЕДОВАНИЕ · ДОПРОСЫ', friendlyWarrant: 'РАССЛЕДОВАНИЕ · ОБЫСК' };
 
-/** The moment of this case a card grew from: only what really happened in it. */
-function momentOf(id: PerkId, c: Ctx, k: number): string {
-  const { r } = c;
-  const who = (i: number | undefined) => (i === undefined ? null : short(r.cs.suspects[i]?.name ?? ''));
-  if (id === 'quietAsk' && r.interrogated.length) return `Допрос: ${who(r.interrogated[0])}.`;
-  if (id === 'quietWatch' && r.watched.length) return `Наблюдение: ${who(r.watched[0])}.`;
-  if (id === 'friendlyWarrant' && r.searched.length) return `Обыск у: ${who(r.searched[0])}.`;
-  if (DAY_PERKS[id]) return 'Между погружениями.';
-  // Each night card points at its own night: the ones you died in first, then the others in order.
-  const died = r.diedNights ?? [];
-  const nights = [...died, ...Array.from({ length: r.cs.night }, (_, i) => i + 1).filter((n) => !died.includes(n))];
-  const night = nights[k % nights.length];
-  const v = c.victims[night - 1];
-  const lost = died.includes(night);
-  return `${v ? v.name : `Жертва ${night}`}${lost ? ': не успел.' : '.'}`;
-}
-
-function FlashStep({ c, done }: { c: Ctx; done: () => void }) {
+function FlashStep({ done }: { done: () => void }) {
   const t = useClock();
   const offer = progress.value.perkOffer;
   const take = (id: PerkId) => {
@@ -474,13 +455,11 @@ function FlashStep({ c, done }: { c: Ctx; done: () => void }) {
           <div class="k-flash__cards z-cards">
             {offer.map((id, i) => {
               const day = DAY_PERKS[id];
-              const k = offer.slice(0, i).filter((x) => !DAY_PERKS[x]).length;
               return (
                 <button key={id} type="button" class={`z-perk z-perk--${day ? 'day' : 'night'}${shown(t, 400 + i * 250)}`} onClick={() => take(id)}>
                   <span class="z-perk__tag">{day ?? 'ПОГРУЖЕНИЕ'}</span>
                   <b>{PERKS[id].name}</b>
                   <span class="z-perk__desc">{PERKS[id].desc}</span>
-                  <span class="z-perk__from">{momentOf(id, c, k)}</span>
                 </button>
               );
             })}

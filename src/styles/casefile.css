@@ -230,7 +230,6 @@
 .z-perk__tag { background: var(--c); color: #0c0b1c; font-family: var(--font-head); font-size: 13px; line-height: 1.8; letter-spacing: 1px; padding: 4px 0; }
 .z-perk b { font-family: var(--font-head); font-weight: normal; font-size: 24px; line-height: 1.7; color: var(--c); margin-top: 40px; padding: 0 18px; }
 .z-perk__desc { font-size: 16px; line-height: 1.45; color: #e2def0; padding: 0 22px; }
-.z-perk__from { margin-top: auto; margin-inline: 22px; padding-top: 12px; border-top: 1px dashed #3a3468; font-size: 13px; line-height: 1.4; font-style: italic; color: var(--dim); }
 .z-flash__h { opacity: 0; transition: opacity .5s; }
 .z-flash__h.is-in { opacity: 1; }
 .k-result .k-pen, .k-result .k-pen { display: none; }
