@@ -30,6 +30,12 @@ const circle = (g: Ctx, c: string, x: number, y: number, r: number) => {
   g.fill();
 };
 
+const sofaBody = (g: Ctx, w: number, h: number, off: number) => {
+  rect(g, C.redDark, 0, off, w, h - off);
+  rect(g, C.red, 3, off + 3, w - 6, h - off - 4);
+  for (let x = 3 + (w - 6) / 3; x < w - 4; x += (w - 6) / 3) rect(g, C.redDark, x, off + 4, 1, h - off - 6);
+};
+
 const P: Record<string, Painter> = {
   bed: (g, w, h) => {
     frame(g, C.woodLight, C.woodDark, 0, 0, w, h);
@@ -37,8 +43,14 @@ const P: Record<string, Painter> = {
     rect(g, C.white, 2, 3, w - 4, h - 5);
     rect(g, '#fff', 3, 4, w / 2 - 4, 6); // pillows
     rect(g, '#fff', w / 2 + 1, 4, w / 2 - 4, 6);
-    rect(g, C.pink, 2, h * 0.38, w - 4, h * 0.62 - 2); // blanket
-    rect(g, '#d9a2bd', 2, h * 0.38, w - 4, 3); // fold
+    rect(g, C.black, 0, 3, 1, h * 0.38 - 3); // on legs: darkness under the frame
+    rect(g, C.black, w - 1, 3, 1, h * 0.38 - 3);
+    // The blanket hangs over the sides down to the floor: room underneath.
+    rect(g, C.pink, 0, h * 0.38, w, h * 0.62);
+    rect(g, '#d9a2bd', 0, h * 0.38, w, 3); // fold
+    rect(g, '#9a6080', 0, h * 0.38 + 3, 1, h * 0.62 - 3);
+    rect(g, '#9a6080', w - 1, h * 0.38 + 3, 1, h * 0.62 - 3);
+    rect(g, '#9a6080', 0, h - 1, w, 1);
   },
   nightstand: (g, w, h) => {
     frame(g, C.wood, C.woodDark, 2, 1, w - 4, h - 3);
@@ -46,9 +58,9 @@ const P: Record<string, Painter> = {
   },
   wardrobe: (g, w, h) => {
     frame(g, C.wood, C.woodDark, 0, 0, w, h - 1);
-    rect(g, C.woodDark, w / 2, 1, 1, h - 3);
-    rect(g, C.yellow, w / 2 - 3, h - 4, 1, 2);
-    rect(g, C.yellow, w / 2 + 2, h - 4, 1, 2);
+    rect(g, C.black, w / 2 - 1, 1, 3, h - 3); // a door left ajar, dark inside
+    rect(g, C.woodLight, w / 2 - 4, h - 1, 4, 1); // its edge sticking out
+    rect(g, C.yellow, w / 2 + 3, h - 4, 1, 2);
   },
   furs: (g, w, h) => {
     P.wardrobe(g, w, h);
@@ -60,9 +72,8 @@ const P: Record<string, Painter> = {
     for (let x = 3; x < w - 2; x += 3) rect(g, C.woodDark, x, 2, 1, h - 4);
   },
   sofa: (g, w, h) => {
-    rect(g, C.redDark, 0, 0, w, h);
-    rect(g, C.red, 3, 4, w - 6, h - 5);
-    for (let x = 3 + (w - 6) / 3; x < w - 4; x += (w - 6) / 3) rect(g, C.redDark, x, 5, 1, h - 7);
+    rect(g, C.black, 1, 0, w - 2, 3); // pulled off the wall: a gap behind the back
+    sofaBody(g, w, h, 3);
   },
   armchair: (g, w, h) => {
     rect(g, '#4a5a7a', 1, 0, w - 2, h - 1);
@@ -83,9 +94,12 @@ const P: Record<string, Painter> = {
     for (let x = 1, i = 0; x < w - 2; x += 2, i++) rect(g, cols[(i * 7) % cols.length], x, 1, 2, h - 5);
   },
   table: (g, w, h) => {
-    rect(g, C.woodDark, 1, 1, w - 2, h - 2);
-    rect(g, C.white, 2, 2, w - 4, h - 4);
+    // A long tablecloth down to the floor on every side, folds at the hem.
+    rect(g, '#b8aca4', 0, 0, w, h);
+    rect(g, C.white, 1, 1, w - 2, h - 2);
     for (let x = 2; x < w - 2; x += 4) for (let y = 2; y < h - 2; y += 4) if (((x + y) / 4) % 2 === 0) rect(g, '#d8c8c0', x, y, 2, 2);
+    for (let x = 2; x < w - 1; x += 4) { rect(g, '#b8aca4', x, 0, 1, 2); rect(g, '#b8aca4', x, h - 2, 1, 2); }
+    for (let y = 2; y < h - 1; y += 4) { rect(g, '#b8aca4', 0, y, 2, 1); rect(g, '#b8aca4', w - 2, y, 2, 1); }
     circle(g, C.yellow, w / 2, h / 2, 2);
   },
   chair: (g, w, h) => {
@@ -117,9 +131,11 @@ const P: Record<string, Painter> = {
   },
   bathtub: (g, w, h) => {
     frame(g, C.white, C.grey, 0, 0, w, h);
-    rect(g, C.water, 2, 2, w - 4, h - 4);
-    rect(g, C.glass, 3, 3, w / 3, 1);
-    rect(g, C.steel, 1, h / 2 - 1, 2, 2);
+    rect(g, C.water, 2, 2, w - 4, 2);
+    // An opaque shower curtain drawn along the whole tub.
+    rect(g, C.steel, 1, 4, w - 2, 1);
+    rect(g, '#c8d4dc', 1, 5, w - 2, h - 6);
+    for (let x = 3; x < w - 2; x += 3) rect(g, '#9aacb8', x, 5, 1, h - 6);
   },
   shower: (g, w, h) => {
     rect(g, '#9cb8c8', 0, 0, w, h);
@@ -149,9 +165,12 @@ const P: Record<string, Painter> = {
     circle(g, C.glass, w / 2, h / 2, 2.5);
   },
   laundry: (g, w, h) => {
-    circle(g, C.white, w * 0.4, h * 0.55, 4);
-    circle(g, C.pink, w * 0.65, h * 0.45, 3);
-    circle(g, C.blue, w * 0.35, h * 0.35, 2.5);
+    // A heap of towels and clothes taller than a crouching person.
+    circle(g, '#9a9488', w / 2, h / 2, w / 2);
+    circle(g, C.white, w * 0.35, h * 0.6, 3.5);
+    circle(g, C.pink, w * 0.68, h * 0.55, 3.5);
+    circle(g, C.blue, w * 0.4, h * 0.3, 3);
+    circle(g, '#d8c890', w * 0.7, h * 0.25, 2.5);
   },
   chest: (g, w, h) => {
     frame(g, C.wood, C.woodDark, 0, 1, w, h - 2);
@@ -170,19 +189,22 @@ const P: Record<string, Painter> = {
     for (let x = 3; x < w - 2; x += 4) circle(g, x % 8 ? '#c86a5a' : '#d8b04a', x, h / 2 - 1, 1.8);
   },
   pipes: (g, w, h) => {
-    rect(g, C.grey, 0, 2, w, 2);
-    rect(g, C.steel, 0, 6, w, 2);
-    rect(g, C.red, w / 3, 1, 2, 4);
-    rect(g, C.water, w - 5, h - 3, 3, 1);
+    rect(g, C.black, 0, 0, w, 3); // standing off the wall: a gap behind them
+    rect(g, C.grey, 0, 3, w, 3);
+    rect(g, C.steel, 0, 7, w, 3);
+    rect(g, C.red, w / 3, 2, 2, 5);
+    rect(g, C.water, w - 5, h - 1, 3, 1);
   },
   boiler: (g, w, h) => {
+    rect(g, C.black, 0, 0, w, 3); // space behind the big tank
     circle(g, C.grey, w / 2, h / 2, Math.min(w, h) / 2 - 1);
     circle(g, C.steel, w / 2, h / 2, Math.min(w, h) / 2 - 3);
     circle(g, C.red, w / 2 + 1, h / 2 - 1, 1);
   },
   stairs: (g, w, h) => {
     rect(g, C.woodDark, 0, 0, w, h);
-    for (let y = 1; y < h; y += 3) rect(g, C.woodLight, 1, y, w - 2, 2);
+    for (let y = 1; y < h; y += 3) rect(g, C.woodLight, 1, y, w - 3, 2);
+    rect(g, C.black, w - 3, 2, 3, h / 2); // open underneath: a dark hollow beside the steps
   },
   ladder: (g, w, h) => {
     rect(g, C.woodDark, 2, 0, 1, h);
@@ -198,9 +220,11 @@ const P: Record<string, Painter> = {
   },
   coats: (g, w, h) => {
     rect(g, C.woodDark, 0, 0, w, 2);
-    rect(g, '#6a4a3a', 1, 2, 4, h - 4);
-    rect(g, C.blue, 5, 2, 3, h - 5);
-    rect(g, '#5a6a4a', 8, 2, 3, h - 3);
+    // Long winter coats down to the floor.
+    rect(g, '#6a4a3a', 1, 2, 4, h - 2);
+    rect(g, C.blue, 5, 2, 3, h - 2);
+    rect(g, '#5a6a4a', 8, 2, 3, h - 2);
+    rect(g, '#3a2a22', 0, h - 1, w, 1);
   },
   shoes: (g, w, h) => {
     rect(g, C.woodDark, 0, 0, w, h - 3);
@@ -214,18 +238,25 @@ const P: Record<string, Painter> = {
   curtain: (g, w, h) => {
     rect(g, C.glass, 2, 0, w - 4, 2); // window in the wall
     for (let x = 0; x < w; x += 2) rect(g, x % 4 ? C.red : C.redDark, x, 1, 2, 4);
-    rect(g, C.red, 0, 1, 3, h - 3);
-    rect(g, C.red, w - 3, 1, 3, h - 3);
+    // Heavy curtains down to the floor, pooled in folds.
+    rect(g, C.red, 0, 1, 4, h - 1);
+    rect(g, C.red, w - 4, 1, 4, h - 1);
+    rect(g, C.redDark, 2, 3, 1, h - 3);
+    rect(g, C.redDark, w - 3, 3, 1, h - 3);
+    rect(g, C.redDark, 0, h - 1, 5, 1);
+    rect(g, C.redDark, w - 5, h - 1, 5, 1);
   },
   window: (g, w) => {
-    rect(g, C.glass, 1, 0, w - 2, 3);
+    // Pushed wide open: the night outside, one sash swung into the room.
+    rect(g, C.black, 1, 0, w - 2, 3);
     rect(g, C.white, 1, 3, w - 2, 1);
-    rect(g, C.white, w / 2, 0, 1, 3);
+    frame(g, C.glass, C.white, 1, 3, w / 2 - 1, 4);
   },
   balcony: (g, w, h) => {
     rect(g, C.glass, 1, 0, w - 2, 3);
     rect(g, C.white, w / 2, 0, 1, 3);
     rect(g, 'rgba(150,190,255,.25)', 1, 3, w - 2, h - 4);
+    rect(g, C.black, 1, 3, 3, h - 4); // a dark corner by the door
   },
   door: (g, w) => {
     // The door leaf, swung open flat against the wall.
@@ -313,10 +344,141 @@ const P: Record<string, Painter> = {
   },
 };
 
+/**
+ * The same furniture where nobody could hide: what a real person would see at a glance.
+ * Same footprint and colours as in P, only the thing that decides "fits a person or not" changes.
+ */
+const SOLID: Record<string, Painter> = {
+  bed: (g, w, h) => {
+    // On a solid platform with drawers: the mattress sits inside a wide wooden base.
+    frame(g, C.wood, C.woodDark, 0, 0, w, h);
+    rect(g, C.woodDark, 0, 0, w, 3);
+    rect(g, C.white, 3, 3, w - 6, h - 6);
+    rect(g, '#fff', 4, 4, w / 2 - 5, 6);
+    rect(g, '#fff', w / 2 + 1, 4, w / 2 - 5, 6);
+    rect(g, C.pink, 3, h * 0.38, w - 6, h * 0.62 - 3);
+    rect(g, '#d9a2bd', 3, h * 0.38, w - 6, 3);
+    for (const y of [h * 0.5, h * 0.8]) { rect(g, C.yellow, 1, y, 1, 2); rect(g, C.yellow, w - 2, y, 1, 2); }
+  },
+  wardrobe: (g, w, h) => {
+    // Open shelves: folded clothes, the back wall seen through.
+    rect(g, C.woodDark, 0, 0, w, h - 1);
+    rect(g, C.dark, 1, 1, w - 2, h - 3);
+    rect(g, C.woodDark, w / 2, 1, 1, h - 3);
+    const cols = [C.blue, C.white, C.pink, '#5a6a4a'];
+    for (let x = 2, i = 0; x < w - 2; x += 4, i++) if (x !== w / 2) rect(g, cols[i % cols.length], x, 2, 3, h - 5);
+  },
+  furs: (g, w, h) => {
+    // A shallow chest of drawers, no doors at all.
+    frame(g, C.wood, C.woodDark, 0, 0, w, h - 3);
+    rect(g, C.woodDark, 1, (h - 3) / 2, w - 2, 1);
+    for (const x of [w / 4, (w * 3) / 4]) rect(g, C.yellow, x, 2, 2, 1);
+  },
+  closet: (g, w, h) => {
+    // An open clothes rail with short shirts, the floor visible under them.
+    rect(g, C.steel, 0, 1, w, 1);
+    const cols = [C.white, C.blue, C.pink, '#5a6a4a', C.yellow];
+    for (let x = 1, i = 0; x < w - 2; x += 3, i++) rect(g, cols[i % cols.length], x, 2, 2, h / 2 - 1);
+  },
+  coats: (g, w, h) => {
+    // Short jackets on wall hooks, floor below.
+    rect(g, C.woodDark, 0, 0, w, 2);
+    rect(g, '#6a4a3a', 1, 2, 4, h / 2 - 1);
+    rect(g, C.blue, 7, 2, 4, h / 2 - 2);
+  },
+  stairs: (g, w, h) => {
+    // The space under the steps is closed in: a cupboard front.
+    rect(g, C.woodDark, 0, 0, w, h);
+    for (let y = 1; y < h; y += 3) rect(g, C.woodLight, 1, y, w - 3, 2);
+    rect(g, C.wood, w - 3, 2, 3, h / 2);
+    rect(g, C.yellow, w - 2, h / 4, 1, 2);
+  },
+  sofa: (g, w, h) => sofaBody(g, w, h, 0),
+  table: (g, w, h) => {
+    // A bare wooden table: the floor shows all round, nothing hangs down.
+    rect(g, C.woodDark, 2, 2, w - 4, h - 4);
+    rect(g, C.woodLight, 3, 3, w - 6, h - 6);
+    for (let y = 5; y < h - 3; y += 4) rect(g, C.wood, 3, y, w - 6, 1);
+    rect(g, C.white, w / 2 - 3, h / 2 - 2, 6, 4); // placemat
+    circle(g, C.yellow, w / 2, h / 2, 1.5);
+  },
+  curtain: (g, w) => {
+    // Blinds and a short valance: nothing reaches the floor.
+    rect(g, C.glass, 2, 0, w - 4, 2);
+    rect(g, C.red, 0, 1, w, 2);
+    for (let x = 1; x < w - 1; x += 2) rect(g, C.redDark, x, 1, 1, 2);
+    rect(g, C.white, 2, 3, w - 4, 1);
+  },
+  window: (g, w) => {
+    // Shut, a grille on the glass, flower pots on the sill.
+    rect(g, C.glass, 1, 0, w - 2, 3);
+    for (let x = 2; x < w - 1; x += 3) rect(g, C.grey, x, 0, 1, 3);
+    rect(g, C.white, 1, 3, w - 2, 2);
+    circle(g, C.green, w * 0.3, 4, 1.5);
+    circle(g, C.green, w * 0.7, 4, 1.5);
+  },
+  balcony: (g, w) => {
+    // A French balcony: a railing on the closed glass door, no floor outside.
+    rect(g, C.glass, 1, 0, w - 2, 3);
+    rect(g, C.white, w / 2, 0, 1, 3);
+    rect(g, C.dark, 1, 3, w - 2, 1);
+    for (let x = 1; x < w - 1; x += 2) rect(g, C.grey, x, 2, 1, 2);
+  },
+  bathtub: (g, w, h) => bathOpen(g, w, h),
+  shower: (g, w, h) => {
+    // Clear glass: an empty tray, the drain plainly visible.
+    rect(g, '#2a3a40', 0, 0, w, h);
+    g.strokeStyle = C.glass;
+    g.lineWidth = 1;
+    g.strokeRect(0.5, 0.5, w - 1, h - 1);
+    circle(g, C.grey, w / 2, h / 2, 1.5);
+    rect(g, C.white, 0, h - 1, w, 1);
+  },
+  laundry: (g, w, h) => {
+    // A small basket with a few things in it.
+    frame(g, '#c8c4bc', '#8a867e', w / 2 - 3, h / 2 - 2, 6, 5);
+    rect(g, C.pink, w / 2 - 2, h / 2 - 1, 2, 2);
+    rect(g, C.blue, w / 2, h / 2, 2, 2);
+  },
+  pipes: (g, w) => {
+    // Thin pipes clamped flat to the wall.
+    rect(g, C.grey, 0, 0, w, 1);
+    rect(g, C.steel, 0, 2, w, 1);
+    for (let x = 3; x < w; x += 8) rect(g, C.dark, x, 0, 1, 3);
+  },
+  boiler: (g, w) => {
+    // A small boiler on the wall, the floor under it empty.
+    frame(g, C.white, C.grey, w / 2 - 3, 0, 6, 5);
+    circle(g, C.red, w / 2, 2, 1);
+  },
+  boxes: (g, w, h) => {
+    // One low row of flat boxes.
+    frame(g, C.card, '#8a6030', 1, 1, w / 2 - 2, h / 2);
+    frame(g, C.card, '#8a6030', w / 2 + 1, 1, w / 2 - 2, h / 2);
+    rect(g, '#d8c090', 2, h / 4, w / 2 - 4, 1);
+    rect(g, '#d8c090', w / 2 + 2, h / 4, w / 2 - 4, 1);
+  },
+  chest: (g, w, h) => {
+    // Lid thrown open against the wall, packed to the top.
+    rect(g, C.woodDark, 0, 0, w, 2);
+    frame(g, C.wood, C.woodDark, 0, 3, w, h - 4);
+    const cols = [C.white, C.pink, C.blue, C.yellow, '#5a6a4a'];
+    for (let x = 1, i = 0; x < w - 2; x += 3, i++) rect(g, cols[i % cols.length], x + 1, 4, 2, h - 7);
+  },
+};
+
+/** The bath as it was: no curtain, water in plain view. */
+function bathOpen(g: Ctx, w: number, h: number) {
+  frame(g, C.white, C.grey, 0, 0, w, h);
+  rect(g, C.water, 2, 2, w - 4, h - 4);
+  rect(g, C.glass, 3, 3, w / 3, 1);
+  rect(g, C.steel, 1, h / 2 - 1, 2, 2);
+}
+
 const generic: Painter = (g, w, h) => frame(g, C.wood, C.woodDark, 0, 0, w, h);
 
-/** Paint `kind` into the pixel rect (x, y, w, h), its back against `side`. */
-export function paintFurniture(g: Ctx, kind: string, x: number, y: number, w: number, h: number, side: Side): void {
+/** Paint `kind` into the pixel rect (x, y, w, h), its back against `side`. `solid`: the twin nobody could hide in. */
+export function paintFurniture(g: Ctx, kind: string, x: number, y: number, w: number, h: number, side: Side, solid = false): void {
   const vertical = side === 'W' || side === 'E';
   const cw = vertical ? h : w;
   const ch = vertical ? w : h;
@@ -325,7 +487,7 @@ export function paintFurniture(g: Ctx, kind: string, x: number, y: number, w: nu
   g.translate(x + w / 2, y + h / 2);
   g.rotate(angle);
   g.translate(-cw / 2, -ch / 2);
-  (P[kind] ?? generic)(g, cw, ch);
+  ((solid ? SOLID[kind] : undefined) ?? P[kind] ?? generic)(g, cw, ch);
   g.restore();
 }
 

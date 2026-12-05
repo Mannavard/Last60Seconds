@@ -72,6 +72,11 @@ export interface PlacedDecor {
   roomId: number;
   /** false for rugs: drawn under everything, walkable. */
   blocks: boolean;
+  /**
+   * Furniture one could hide in, but not tonight: drawn as its "solid" twin
+   * (bare table, bed on a platform, open shelves) so the house never shows a hiding place it doesn't have.
+   */
+  solid?: boolean;
 }
 
 export interface House extends Grid {

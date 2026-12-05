@@ -2,6 +2,7 @@ import { BALANCE } from '../data/balance';
 import { BIG_ROOM_ORDER, type RoomType } from '../data/rooms';
 import { FILLERS, FILL_TARGET, FURNITURE, RECIPES, type FurnitureDef } from '../data/furniture';
 import { SPOT_TEMPLATES, type SpotTemplate } from '../data/spots';
+import { TAG_IDS } from '../data/tags';
 import { distanceMap, isWalkable, walkableNeighbours } from './path';
 import type { Rng } from './rng';
 import { TILE, type House, type Orientation, type PlacedDecor, type PlacedSpot, type Point, type Room, type Side, type Tile } from './types';
@@ -116,7 +117,7 @@ function tryHouse(rng: Rng, orientation: Orientation): House | null {
   const spots = finaliseSpots(grid, placed.filter((p) => p.template), entry, W, H);
   const decor: PlacedDecor[] = placed
     .filter((p) => !p.template)
-    .map((p) => ({ id: p.def.id, x: p.x, y: p.y, w: p.w, h: p.h, side: p.side, roomId: p.roomId, blocks: p.def.blocks !== false }));
+    .map((p) => ({ id: p.def.id, x: p.x, y: p.y, w: p.w, h: p.h, side: p.side, roomId: p.roomId, blocks: p.def.blocks !== false, solid: !!p.def.spot }));
   return { ...grid, orientation, roomOf, rooms, entry, spots, decor };
 }
 
@@ -173,6 +174,9 @@ function pieceAdj(g: G, p: Rect): Point[] {
   }
   return out;
 }
+
+/** Furniture that is only there to hide in: no twin, it's left out unless it's a spot tonight. */
+const ONLY_AS_SPOT = new Set(['door', 'cellar', 'ladder']);
 
 /**
  * Furnish every room by its recipe: real-sized pieces against walls or free-standing,
@@ -324,20 +328,50 @@ function furnish(rng: Rng, g: G, rooms: Room[], roomOf: number[][], entry: Point
   }
 
   // Tonight's 10 hiding spots: different kinds, from all the furniture one could hide in.
+  // Every room gets at least one first, so no room is a dead end to run into.
   const byId = new Map(SPOT_TEMPLATES.map((t) => [t.id, t]));
   const used = new Set<string>();
   let chosen = 0;
-  for (const p of rng.shuffle(pieces)) {
-    if (chosen >= BALANCE.spotsPerHouse || !p.def.spot || used.has(p.def.spot)) continue;
+  const take = (p: Piece): boolean => {
+    if (chosen >= BALANCE.spotsPerHouse || p.template || !p.def.spot || used.has(p.def.spot)) return false;
     const tpl = byId.get(p.def.spot);
-    if (!tpl) continue;
+    if (!tpl) return false;
     p.template = tpl;
     used.add(p.def.spot);
     chosen++;
     for (const t of tilesOf(p)) tiles[t.y][t.x] = TILE.FURNITURE;
+    return true;
+  };
+  const order = rng.shuffle(pieces);
+  const tagsOf = (p: Piece) => (p.def.spot ? byId.get(p.def.spot)?.tags ?? [] : []);
+  const covered = new Set<string>();
+  const cover = (p: Piece) => tagsOf(p).forEach((t) => covered.add(t));
+  // Pieces that bring tags we don't have yet come first, so every tag a trait reacts to shows up.
+  const fresh = (p: Piece) => tagsOf(p).filter((t) => !covered.has(t)).length;
+  const byFresh = (list: Piece[]) => [...list].sort((a, b) => fresh(b) - fresh(a));
+  // Rooms with the fewest choices pick first, so a shared kind doesn't leave one of them empty.
+  const choices = (room: Room) => new Set(order.filter((p) => p.roomId === room.id && p.def.spot).map((p) => p.def.spot)).size;
+  for (const room of [...rooms].sort((a, b) => choices(a) - choices(b))) {
+    const p = byFresh(order.filter((q) => q.roomId === room.id)).find(take);
+    if (!p) return null;
+    cover(p);
   }
+  // Then any tag still missing, if the house has furniture that carries it.
+  for (const tag of TAG_IDS) {
+    if (covered.has(tag)) continue;
+    const p = byFresh(order.filter((q) => tagsOf(q).includes(tag))).find(take);
+    if (p) cover(p);
+  }
+  for (const p of order) take(p);
   if (chosen < BALANCE.spotsPerHouse) return null;
-  return [...rugs, ...pieces];
+  // A door left open, a floor hatch, a ladder up to the attic only exist to hide in: if they aren't
+  // tonight's spots, the house simply doesn't have them. The rest stays, drawn as a twin nobody fits in.
+  const kept = pieces.filter((p) => {
+    if (p.template || !ONLY_AS_SPOT.has(p.def.id)) return true;
+    for (const t of tilesOf(p)) tiles[t.y][t.x] = TILE.FLOOR;
+    return false;
+  });
+  return [...rugs, ...kept];
 }
 
 function finaliseSpots(g: G, raw: Piece[], entry: Point, W: number, H: number): PlacedSpot[] {

@@ -132,10 +132,10 @@ export function renderHouse(house: House): HTMLCanvasElement {
     }
   }
 
-  // Everything standing in the house, hiding spots included, drawn the same way.
+  // Everything standing in the house. Furniture one could hide in but can't tonight is drawn as its solid twin.
   const pieces = [
-    ...house.decor.map((d) => ({ kind: d.id, x: d.x, y: d.y, w: d.w, h: d.h, side: d.side, blocks: d.blocks })),
-    ...house.spots.map((s) => ({ kind: s.furniture, x: s.x, y: s.y, w: s.w, h: s.h, side: s.side, blocks: true })),
+    ...house.decor.map((d) => ({ kind: d.id, x: d.x, y: d.y, w: d.w, h: d.h, side: d.side, blocks: d.blocks, solid: !!d.solid })),
+    ...house.spots.map((s) => ({ kind: s.furniture, x: s.x, y: s.y, w: s.w, h: s.h, side: s.side, blocks: true, solid: false })),
   ];
 
   // Rugs on the floor first, then furniture top to bottom, each with a soft shadow.
@@ -144,7 +144,7 @@ export function renderHouse(house: House): HTMLCanvasElement {
       g.fillStyle = 'rgba(0,0,0,.35)';
       g.fillRect(p.x * T + 2, p.y * T + 2, p.w * T, p.h * T);
     }
-    paintFurniture(g, p.kind, p.x * T, p.y * T, p.w * T, p.h * T, p.side);
+    paintFurniture(g, p.kind, p.x * T, p.y * T, p.w * T, p.h * T, p.side, p.solid);
   }
 
   // Pools of light: warm lamps and fire, cold windows and screens. The rest of the house stays dim.

@@ -4,6 +4,7 @@ import { distanceMap, isWalkable } from '../src/core/path';
 import { Rng } from '../src/core/rng';
 import { TILE, type Orientation } from '../src/core/types';
 import { BALANCE } from '../src/data/balance';
+import { FURNITURE } from '../src/data/furniture';
 import { SPOT_TEMPLATES } from '../src/data/spots';
 import { LAYERS, TRAITS } from '../src/data/traits';
 
@@ -19,6 +20,33 @@ describe.each<Orientation>(['landscape', 'portrait'])('generateHouse (%s)', (ori
       expect(h.spots).toHaveLength(BALANCE.spotsPerHouse);
       expect(new Set(h.spots.map((s) => s.template.id)).size).toBe(BALANCE.spotsPerHouse);
       expect(h.spots.map((s) => s.index)).toEqual([...Array(BALANCE.spotsPerHouse).keys()]);
+    }
+  });
+
+  it('gives every room at least one hiding spot', () => {
+    for (const h of houses) {
+      for (const r of h.rooms) expect(h.spots.some((s) => s.roomId === r.id)).toBe(true);
+    }
+  });
+
+  it('has a spot for every tag its furniture offers (water when there is a bath)', () => {
+    const tagsOf = new Map(SPOT_TEMPLATES.map((t) => [t.id, t.tags]));
+    const spotOf = new Map(Object.values(FURNITURE).filter((f) => f.spot).map((f) => [f.id, f.spot!]));
+    for (const h of houses) {
+      const have = new Set(h.spots.flatMap((s) => s.template.tags));
+      for (const d of h.decor) {
+        const spot = spotOf.get(d.id);
+        for (const tag of spot ? tagsOf.get(spot)! : []) expect(have.has(tag)).toBe(true);
+      }
+    }
+  });
+
+  it('draws furniture one could hide in as a solid twin when it is not a spot; no spare doors, hatches, ladders', () => {
+    for (const h of houses) {
+      for (const d of h.decor) {
+        expect(['door', 'cellar', 'ladder']).not.toContain(d.id);
+        expect(!!d.solid).toBe(!!FURNITURE[d.id]?.spot);
+      }
     }
   });
 
