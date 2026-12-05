@@ -305,6 +305,7 @@
 .cl-mini__photo .case-photo__stamp { display: none; }
 .cl-mini__name { margin-top: 10px !important; background: #ece6d6; border: 2px solid #4a3e30; padding: 2px 8px; font-family: var(--font-head); font-size: 14px; line-height: 1.95; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cl-mini__stamp { left: 18px; bottom: 14px; font-size: 18px; line-height: 1.8; border-width: 3px; padding: 0 8px; }
+.cl-mini.cl--training { background: #8fa0a8; }
 .cl-mini.cl--training .cl-mini__photo { filter: grayscale(.2) hue-rotate(160deg) brightness(.85); }
 .k-cases .k-cup, .k-cases .k-cup, .k-cases .k-cup, .k-cases .k-cup, .k-cases .k-cup { display: none; }
 .cl-name { white-space: normal; overflow: visible; font-size: 24px; }

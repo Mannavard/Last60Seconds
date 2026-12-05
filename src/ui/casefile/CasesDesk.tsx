@@ -37,7 +37,9 @@ function foldersOf(p: Progress): { work: Folder[]; shelf: Folder[] } {
   if (storyDone && allMemories(p) && !p.endingSeen) {
     work.push({ info: FINAL_CASE, kind: 'story', state: 'new', tab: 'ЗЕРКАЛО', num: 'ПОСЛЕДНЕЕ ДЕЛО' });
   }
-  if (p.tutorialDone) shelf.push(training);
+  // Done or skipped, the training stays in the pile under the real case (its tab peeks out on top),
+  // not among the closed ones; only with nothing else in work does it go to the shelf.
+  if (p.tutorialDone) (work.length > 0 ? work : shelf).push(training);
   for (const c of CASES) if (p.solvedCases.includes(c.id)) shelf.push({ info: c, kind: 'story', state: 'closed', tab: `№${c.id}`, num: '' });
   if (p.endingSeen) shelf.push({ info: FINAL_CASE, kind: 'story', state: 'closed', tab: 'ЗЕРКАЛО', num: '' });
   // After the story: an endless copycat and the case of the day, open any time.
