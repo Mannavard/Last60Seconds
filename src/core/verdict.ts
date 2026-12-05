@@ -1,6 +1,6 @@
-import { isKiller, proofAgainst } from './caseGen';
+import { isKiller, pickedTrait, proofAgainst } from './caseGen';
 import { BALANCE } from '../data/balance';
-import { addFlag, addPanic, gainShards, gainStar, hasTalent, loseStar, markSolved, offerPerks, type Progress } from './progress';
+import { addFlag, addPanic, gainShards, gainStar, hasTalent, loseStar, markSolved, offerPerks, type CaseFile, type Progress } from './progress';
 import { SHARDS } from '../data/memories';
 import { archiveFlag, isArchiveCase } from '../data/archive';
 import { caseById, FINAL_CASE, isRevengeCase, isTestCase, REVENGE_BASE, TRAINING_CASE } from '../data/cases';
@@ -41,9 +41,36 @@ export type Verdict = (
  */
 export function settleCase(p: Progress, run: Run, suspect: number | null): Verdict {
   const before = { starsBefore: p.stars, panicBefore: p.panic };
-  if (run.caseId === TRAINING_CASE.id) return { ...settleTraining(p, run, suspect), ...before };
+  if (run.caseId === TRAINING_CASE.id) {
+    const t = settleTraining(p, run, suspect);
+    if (t.kind === 'solved') fileCase(p, run, t);
+    return { ...t, ...before };
+  }
   const v = settle(p, run, suspect);
+  if (v.kind === 'solved') fileCase(p, run, v);
   return run.tutorial || run.caseId >= DAILY_MIN ? { ...v, ...before } : { ...v, ...afterCase(p, run, v), ...before };
+}
+
+/** Cases that stay on the shelf keep a record of how they were closed (the last time). */
+function fileCase(p: Progress, run: Run, v: Verdict & { kind: 'solved' }): void {
+  const id = run.caseId;
+  const kept = id === TRAINING_CASE.id || id === FINAL_CASE.id || isArchiveCase(id) || CASES.some((c) => c.id === id);
+  if (!kept) return;
+  const { cs } = run;
+  const who = cs.suspects[cs.killerIndex];
+  const debrief = Object.fromEntries(LAYERS.map((l) => {
+    const real = cs.killer[l] as string;
+    const guess = pickedTrait(cs, l);
+    const status = cs.revealed[l] ? 'fact' : !guess ? 'none' : guess === real ? 'right' : 'wrong';
+    return [l, status === 'wrong' ? { status, guess: guess! } : { status }];
+  })) as CaseFile['debrief'];
+  p.caseFiles = {
+    ...(p.caseFiles ?? {}),
+    [id]: {
+      name: who.name, job: who.job, she: Boolean(who.she), height: who.height ?? 'mid', killer: { ...cs.killer }, debrief,
+      dives: cs.night, maxDives: cs.maxNights, died: [...(run.diedNights ?? [])], reward: v.reward, proof: v.proof,
+    },
+  };
 }
 
 /**

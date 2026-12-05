@@ -81,7 +81,8 @@ function ShelfFolder({ f, i }: { f: Folder; i: number }) {
     <button type="button" class={`cl-mini cl--${f.kind}`} style={rot(TILT[i % TILT.length])} onClick={() => open(f)}>
       <span class="cl-mini__tab">{f.tab}</span>
       {/* The tab already says «ПОДРАЖАТЕЛЬ»: the name drops its «(подражатель №N)». */}
-      <p class="cl-mini__name">«{f.info.title.replace(/\s*\(.*\)$/, '')}»</p>
+      {/* The case of the day: the tab names it, the label keeps only the date. */}
+      <p class="cl-mini__name">{f.tab === 'ДЕЛО ДНЯ' ? f.info.title.replace(/^.*·\s*/, '') : `«${f.info.title.replace(/\s*\(.*\)$/, '')}»`}</p>
       <div class="cl-mini__photo"><CasePhoto info={f.info} /></div>
       {f.kind === 'story' && <Stamp cls="cl-mini__stamp">ЗАКРЫТО</Stamp>}
     </button>
@@ -91,6 +92,8 @@ function ShelfFolder({ f, i }: { f: Folder; i: number }) {
 export function CasesDesk() {
   const p = progress.value;
   const { work, shelf } = foldersOf(p);
+  const closed = shelf.filter((f) => f.kind !== 'extra');
+  const extra = shelf.filter((f) => f.kind === 'extra');
   const storyDone = CASES.every((c) => p.solvedCases.includes(c.id));
   const toOffice = () => reset('office');
   useEffect(() => {
@@ -108,10 +111,21 @@ export function CasesDesk() {
             <WorkFolder f={work[0]} />
           </div>
         )}
-        {shelf.length > 0 && (
-          <div class={`cl-shelf${shelf.length > 8 ? ' cl-shelf--dense' : ''}`}>
-            <span class="cl-shelf__label">ЗАКРЫТЫЕ · {shelf.filter((f) => f.kind === 'story').length}</span>
-            <div class="cl-shelf__grid">{shelf.map((f, i) => <ShelfFolder key={`${f.kind}${f.info.id}`} f={f} i={i} />)}</div>
+        {(closed.length > 0 || extra.length > 0) && (
+          <div class={`cl-shelf${closed.length > 4 ? ' cl-shelf--dense' : ''}`}>
+            {closed.length > 0 && (
+              <section class="cl-shelf__sec">
+                <span class="cl-shelf__label">ЗАКРЫТЫЕ · {closed.filter((f) => f.kind === 'story').length}</span>
+                <div class="cl-shelf__grid">{closed.map((f, i) => <ShelfFolder key={`${f.kind}${f.info.id}`} f={f} i={i} />)}</div>
+              </section>
+            )}
+            {/* Open any time, never closed: the copycat and the case of the day get their own small row. */}
+            {extra.length > 0 && (
+              <section class="cl-shelf__sec cl-shelf__sec--extra">
+                <span class="cl-shelf__label">ВНЕ СЮЖЕТА</span>
+                <div class="cl-shelf__grid">{extra.map((f, i) => <ShelfFolder key={`${f.kind}${f.info.id}`} f={f} i={i + 3} />)}</div>
+              </section>
+            )}
           </div>
         )}
         {/* After the story: the threat pact and the archive of real cases live in the office drawer. */}

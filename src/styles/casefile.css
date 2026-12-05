@@ -180,7 +180,7 @@
 .k-flash { position: absolute; inset: 60px 80px; display: flex; flex-direction: column; align-items: center; gap: 30px; }
 .k-flash__h { font-size: 30px; color: var(--cyan); text-shadow: 0 0 14px rgba(134, 236, 246, .5), 3px 3px 0 var(--cyan-dark); }
 .k-flash__cards { display: grid; grid-template-columns: repeat(3, 320px); gap: 28px; }
-.k-b2-case .k-cup, .k-b2-ev .k-cup { display: none; }
+.k-b2-case .k-cup, .k-b2-ev .k-cup, .k-b2-end .k-cup { display: none; }
 .k-b2__tabs { left: 100px; }
 .k-label .c-label__num { margin-bottom: 12px !important; }
 .k-cstamp { top: 285px; }
@@ -385,3 +385,22 @@
 .cl-shelf--dense .cl-mini__stamp { font-size: 14px; bottom: 10px; }
 .k-brief .k-scene { flex: 1 1 0; max-height: 262px; }
 .k-brief .k-scene .case-photo { aspect-ratio: auto; height: 100%; }
+/* The shelf in two parts: closed cases, then the ones outside the story (open any time) in a small row. */
+.cl-shelf { display: flex; flex-direction: column; gap: 30px; }
+.cl-shelf .cl-shelf__sec { position: relative; padding-top: 72px; }
+.cl-shelf .cl-shelf__sec .cl-shelf__label { top: 0; }
+.cl-shelf .cl-shelf__sec .cl-shelf__grid { position: static; }
+.cl-shelf__sec--extra .cl-shelf__grid { grid-auto-rows: 150px; }
+.cl-shelf__sec--extra .cl-mini { height: 150px; }
+.cl-shelf__sec--extra .cl-mini__photo { display: none; }
+.cl-mini.cl--extra { background: #a89a74; }
+/* A closed case reopened: the result tab and a stamp on the brief. */
+.k-b2__tab--end { background: #ece6d6; }
+.k-closed-stamp { position: absolute; right: 18px; top: 46px; font-size: 22px; transform: rotate(-8deg); z-index: 2; }
+.k-end .k-sheet { display: flex; flex-direction: column; gap: 6px; }
+.k-end__who { position: relative; }
+.k-end__line { display: flex; justify-content: space-between; gap: 12px; border-bottom: 1px solid #b8ab90; padding: 3px 0; font-size: 13.5px; }
+.k-end__line span { color: var(--ink-dim); }
+.k-end__stamp { align-self: flex-end; margin-top: auto; font-size: 24px; transform: rotate(-6deg); }
+.k-end__h { margin-top: 10px !important; }
+.k-end .f-mug { justify-content: center; }

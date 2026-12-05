@@ -74,6 +74,25 @@ export interface Progress {
   fugitives: Fugitive[];
   /** The current service — one roguelike run (Part 34). */
   service: Service;
+  /** What a closed case looked like when it was closed (story, archive, final, training), by case id: reopened, it shows this. */
+  caseFiles: Record<number, CaseFile>;
+}
+
+/** The record of a closed case: who it was, how it went, what the agent got right. */
+export interface CaseFile {
+  name: string;
+  job: string;
+  she: boolean;
+  height: 'low' | 'mid' | 'tall';
+  killer: Killer;
+  /** Per layer: told in the briefing, guessed right, guessed wrong (and what), or no guess. */
+  debrief: Record<LayerId, { status: 'fact' | 'right' | 'wrong' | 'none'; guess?: string }>;
+  /** Dives used of those given, and the ones the agent died in. */
+  dives: number;
+  maxDives: number;
+  died: number[];
+  reward: number;
+  proof: number;
 }
 
 /** A killer who got away: comes back `dueIn` closed cases later as a revenge case. */
@@ -119,7 +138,7 @@ export function defaultProgress(): Progress {
     version: 1, unlockedCase: 1, solvedCases: [], stars: MAX_STARS, budget: 0, seenTraits: [], introSeen: false, tutorialDone: false, welcomed: false, tourPending: false, coachSeen: [],
     stock: startStock(), loadout: ['uv'], perks: [], perkOffer: [], copycats: 0, pact: [], trophies: [], trophy: null, goals: [], daily: {}, difficulty: 'normal',
     shards: 0, shardsTotal: 0, endingSeen: false, cabinet: {}, flags: [], heard: {}, closed: 0, talkedAt: {}, lastCase: null, reactedTo: {}, recentLines: {},
-    panic: 0, fugitives: [], service: newService(1, 0),
+    panic: 0, fugitives: [], service: newService(1, 0), caseFiles: {},
   };
 }
 

@@ -3,12 +3,12 @@ import type { JSX } from 'preact';
 import { BALANCE } from '../../data/balance';
 import { caseById, caseLabel, DAILY_MIN, isRevengeCase, knownHint, REVENGE_BASE, revengeCase, type BagLook, type CaseInfo } from '../../data/cases';
 import { authority, suspectsFor } from '../../core/run';
-import { difficultyOf } from '../../core/progress';
-import { LAYER_NAMES, TRAITS, type LayerId, type TraitDef } from '../../data/traits';
+import { difficultyOf, type CaseFile } from '../../core/progress';
+import { LAYER_NAMES, LAYERS, TRAITS, type LayerId, type TraitDef } from '../../data/traits';
 import { GADGETS } from '../../data/office';
 import { PACT, TROPHIES } from '../../data/meta';
 import { ARCHIVE_CASES, archiveFlag } from '../../data/archive';
-import { victimsFor } from '../../data/victims';
+import { victimsFor, type Victim } from '../../data/victims';
 import { progress } from '../../state/progress';
 import { startRun } from '../../state/run';
 import { clearNight } from '../../state/night';
@@ -17,7 +17,7 @@ import { arrows, Button } from '../components/Button';
 import { CasePhoto } from '../components/CasePhoto';
 import { RealStory } from '../components/RealStory';
 import { back, go, route } from '../router';
-import { Desk, Face, rot, Stage } from './parts';
+import { Desk, Face, Mug, rot, Stage, Stamp } from './parts';
 
 /** Victim rows that fit on the right flap. */
 const SHOWN_VICTIMS = 6;
@@ -53,11 +53,14 @@ function BagContents({ look }: { look: BagLook }) {
 export function DeskBriefing() {
   const caseId = (route.value.params?.caseId as number | undefined) ?? 1;
   const p = progress.value;
-  const [tab, setTab] = useState<'case' | 'ev'>('case');
   // A returning killer keeps the name the papers gave him the first time.
   const fugitive = isRevengeCase(caseId) ? p.fugitives.find((f) => f.n === caseId - REVENGE_BASE) : undefined;
   const info: CaseInfo = fugitive ? revengeCase(fugitive.n, fugitive.title) : caseById(caseId);
   const plain = caseId === 0 || caseId >= DAILY_MIN;
+  // A closed case keeps the record of how it was closed: reopened, it opens on that.
+  const file = p.caseFiles?.[info.id];
+  const closed = Boolean(file) || p.solvedCases.includes(info.id);
+  const [tab, setTab] = useState<'case' | 'ev' | 'end'>(closed ? 'end' : 'case');
   const nights = plain ? BALANCE.maxNights : authority(p.stars).nights;
   const victims = victimsFor(info.id, Math.max(info.victims, nights));
   const known = knownHint(info);
@@ -121,11 +124,17 @@ export function DeskBriefing() {
             <button type="button" role="tab" aria-selected={tab === 'ev'} class={`k-b2__tab k-b2__tab--ev${tab === 'ev' ? ' is-on' : ''}`} onClick={() => setTab('ev')}>
               ВЕЩДОКИ · {exhibits.length}
             </button>
+            {closed && (
+              <button type="button" role="tab" aria-selected={tab === 'end'} class={`k-b2__tab k-b2__tab--end${tab === 'end' ? ' is-on' : ''}`} onClick={() => setTab('end')}>
+                ИТОГ
+              </button>
+            )}
           </div>
-          {tab === 'case' ? (
+          {tab === 'end' ? <ClosedFile info={info} file={file} /> : tab === 'case' ? (
             <div class="k-manila k-manila--open k-b2c">
               <div class="k-flap">
                 <div class="f-paper k-brief" style={rot(-0.6)}>
+                  {closed && <Stamp cls="k-closed-stamp">ЗАКРЫТО</Stamp>}
                   <p class="k-small">{info.id === 0 ? 'ОТДЕЛ 60 · УЧЕБНОЕ ДЕЛО' : `ОТДЕЛ 60 · ДЕЛО ${caseLabel(info.id)}`}</p>
                   <h1 class="k-title">«{info.title.toUpperCase()}»</h1>
                   <p class="f-dim">{info.district}</p>
@@ -183,8 +192,79 @@ export function DeskBriefing() {
       </Desk>
       <div class="f-foot k-foot">
         <p class="f-facts">Подозреваемых <b>{suspects}</b> · С собой <b>{carry}</b></p>
-        <Button variant="danger" onClick={enter}>ПОГРУЗИТЬСЯ ▶</Button>
+        <Button variant="danger" onClick={enter}>{closed ? 'ПРОЙТИ ЗАНОВО ▶' : 'ПОГРУЗИТЬСЯ ▶'}</Button>
       </div>
     </Stage>
+  );
+}
+
+const DIVE_WORD = { alive: 'выжил', dead: 'погиб', unused: 'не понадобилось' } as const;
+const HEIGHT_WORD = { low: 'невысокого роста', mid: 'среднего роста', tall: 'высокого роста' } as const;
+
+/** The closed case: who it was, the dives, what the agent read right — as it stood when the case was closed. */
+function ClosedFile({ info, file }: { info: CaseInfo; file: CaseFile | undefined }) {
+  if (!file) {
+    return (
+      <div class="k-manila k-manila--open k-b2c k-end">
+        <div class="k-flap"><div class="f-paper k-sheet"><h4>ЗАКЛЮЧЕНИЕ</h4><p class="f-dim">Дело закрыто раньше, чем Отдел начал хранить заключения. Пройди его заново — запись появится.</p></div></div>
+        <div class="k-fold" />
+        <div class="k-flap" />
+      </div>
+    );
+  }
+  const victims: Victim[] = victimsFor(info.id, Math.max(info.victims, file.maxDives)).slice(0, file.maxDives);
+  const weapon = traitName('tool', file.killer.tool).toLowerCase();
+  return (
+    <div class="k-manila k-manila--open k-b2c k-end">
+      <div class="k-flap">
+        <div class="f-paper k-sheet k-end__who" style={rot(-0.5)}>
+          <h4>ЗАКЛЮЧЕНИЕ</h4>
+          <div class="k-concl__who k-concl__who--big">
+            <Mug k={5} she={file.she} height={file.height} />
+            <div>
+              <p class="f-strong">{file.name}</p>
+              <p>{file.job}, {HEIGHT_WORD[file.height]}.</p>
+              <p>При обыске найден {weapon}.</p>
+            </div>
+          </div>
+          <p class="k-end__line"><span>Погружений</span><b class="f-hand">{file.dives} из {file.maxDives}</b></p>
+          <p class="k-end__line"><span>Улик против {file.she ? 'неё' : 'него'}</span><b class="f-hand">{file.proof}</b></p>
+          {file.reward > 0 && <p class="k-end__line"><span>Выплачено</span><b class="f-hand">${file.reward}</b></p>}
+          <Stamp cls="k-end__stamp">ДЕЛО ЗАКРЫТО</Stamp>
+        </div>
+      </div>
+      <div class="k-fold" />
+      <div class="k-flap">
+        <span class="c-prong" />
+        <div class="f-paper k-sheet">
+          <h4>ПОГРУЖЕНИЯ</h4>
+          <div class="k-dives">
+            {victims.map((v, i) => {
+              const dive = i + 1 > file.dives ? 'unused' : file.died.includes(i + 1) ? 'dead' : 'alive';
+              return (
+                <div key={v.name} class={`k-dives__row is-${dive}`}>
+                  <Face v={v} k={2} />
+                  <span>{v.name}</span>
+                  <i>{DIVE_WORD[dive]}</i>
+                </div>
+              );
+            })}
+          </div>
+          <h4 class="k-end__h">РАЗБОР</h4>
+          <ul class="f-debrief">
+            {LAYERS.map((l) => {
+              const d = file.debrief[l];
+              return (
+                <li key={l} class={`is-${d.status}`}>
+                  <span class="k">{LAYER_NAMES[l]}</span>
+                  <b>{traitName(l, file.killer[l])}</b>
+                  <span class="n">{d.status === 'fact' ? 'было известно' : d.status === 'right' ? 'угадал' : d.status === 'wrong' ? `думал: ${traitName(l, d.guess ?? '')}` : 'догадки не было'}</span>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      </div>
+    </div>
   );
 }
