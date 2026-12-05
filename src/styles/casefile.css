@@ -216,7 +216,9 @@
 .z-next__t { font-family: var(--font-head); font-size: 18px; line-height: 1.7; color: var(--fg); }
 .z-next__s { font-size: 13px; color: var(--dim); }
 .z-next--bad { border-color: var(--red-dark); background: #1a0c16; }
-.z-go { opacity: 0; transition: opacity .4s; }
+.z-go { opacity: 0; transition: opacity .4s; margin-top: auto; }
+/* With the next-case card above it, that card already takes the free space: the button sits right under it, at the bottom. */
+.z-next ~ .z-go { margin-top: 0; }
 .z-go.is-in { opacity: 1; }
 .z-go .btn { width: 100%; min-width: 0; }
 .z-cards { grid-template-columns: repeat(3, 330px); }

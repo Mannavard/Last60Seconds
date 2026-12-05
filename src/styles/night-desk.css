@@ -7,19 +7,13 @@
   gap: 10px 14px;
   padding: 12px 16px;
 }
-.dsk-top { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr minmax(360px, 560px) 1fr; align-items: center; gap: 18px; font-family: var(--font-head); }
-.dsk-top .hud__night { font-size: 11px; color: var(--dim); white-space: nowrap; }
-.dsk-top__end { justify-self: end; }
-/* The clock: big, in the middle above the map — the one thing to keep an eye on before he comes. */
-.night--desk .dsk-clock { display: flex; flex-direction: column; gap: 6px; padding: 8px 14px 10px; background: var(--panel); border: 3px solid var(--line); box-shadow: 4px 4px 0 #000; }
-.dsk-clock__row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-.dsk-top .night-side__phase { font-size: 16px; white-space: nowrap; }
-.dsk-top .night-side__secs { margin: -10px 0 -8px; font-size: 34px; line-height: 1.7; color: var(--fg); min-width: 2ch; text-align: right; }
-.night--desk .dsk-clock .hud__timer { flex: none; height: 16px; border-width: 3px; }
-.night--hot .dsk-clock { border-color: var(--red); }
+/* The clock: one slim row across the top — phase, a thick bar, big seconds. */
+.dsk-top { grid-column: 1 / -1; display: flex; flex-direction: row; align-items: center; gap: 14px; font-family: var(--font-head); }
+.dsk-top .night-side__phase { font-size: 14px; white-space: nowrap; }
+.night--desk .dsk-top .hud__timer { flex: 1; height: 14px; }
+.dsk-top .night-side__secs { margin: 0; font-size: 22px; min-width: 2ch; text-align: right; }
 .night--hot .dsk-top .night-side__secs { color: var(--red); animation: clock-hot 1s steps(2) infinite; }
 @keyframes clock-hot { 50% { opacity: 0.45; } }
-.dsk-top__diff { font-size: 8px; color: var(--dim); padding: 4px 6px; border: 1px solid var(--line); }
 .dsk-left, .dsk-right { display: flex; flex-direction: column; gap: 6px; min-height: 0; overflow-y: auto; scrollbar-width: thin; padding: 3px; margin: -3px; }
 .dsk-left > *, .dsk-right > * { flex-shrink: 0; }
 .night--desk h3 { margin: 0 0 2px; }

@@ -18,8 +18,6 @@ import { PaperIcon } from '../components/PaperIcon';
 import { SoundToggle } from '../components/SoundToggle';
 import { SpotStrip } from '../components/SpotStrip';
 import { DeskSearch, DeskSounds, DeskTools, RoomList } from '../components/NightDesk';
-import { DIFFICULTIES } from '../../data/difficulty';
-import { progress } from '../../state/progress';
 import { go, reset } from '../router';
 import { useDesktop } from '../useDesktop';
 import { COACH } from '../../data/tutorial';
@@ -164,21 +162,14 @@ export function Night() {
 
   if (desk) {
     // Desktop: the sounds on the left, the map in the middle, the spots by room on the right, tools along the bottom.
-    const diffName = r.tutorial ? '' : DIFFICULTIES[r.tutorial ? 'easy' : progress.value.difficulty]?.name ?? '';
     return (
       <div class={`night night--desk${hot ? ' night--hot' : ''}${ph === 'purge' && finished.value ? ' night--done' : ''}${ph === 'purge' && ghost.value ? ' night--ghost' : ''}`}>
         <Flash />
         {diving.value && <Dive />}
-        <header class="dsk-top">
-          <span class="hud__night">ЖЕРТВА {r.cs.night} ИЗ {r.cs.maxNights}</span>
-          <div class="night-side__clock dsk-clock">
-            <div class="dsk-clock__row">
-              <span class="night-side__phase">{ph === 'purge' ? (finished.value ? 'УБИЙЦА УШЁЛ' : ghost.value ? 'ПРИЗРАК' : 'ОХОТА') : phaseName}</span>
-              {ph !== 'purge' && <span class="night-side__secs" data-overlap-ok>{Math.ceil(timeLeft.value)}</span>}
-            </div>
-            {ph !== 'purge' && timer}
-          </div>
-          <span class="dsk-top__end">{diffName && <span class="dsk-top__diff">{diffName}</span>}</span>
+        <header class="night-side__clock dsk-top">
+          <span class="night-side__phase">{ph === 'purge' ? (finished.value ? 'УБИЙЦА УШЁЛ' : ghost.value ? 'ПРИЗРАК' : 'ОХОТА') : phaseName}</span>
+          {timer}
+          <span class="night-side__secs">{ph === 'purge' ? '' : Math.ceil(timeLeft.value)}</span>
         </header>
         <aside class="dsk-left">
           {ph !== 'purge' && <DeskSounds inside={inside} />}
@@ -218,7 +209,6 @@ export function Night() {
       <Flash />
       {diving.value && <Dive />}
       <div class={`hud${hot ? ' hud--hot' : ''}`}>
-        <span class="hud__night">ЖЕРТВА {r.cs.night}/{r.cs.maxNights}</span>
         <span class="hud__phase">{ph === 'purge' ? (finished.value ? 'УБИЙЦА УШЁЛ' : 'ОХОТА') : phaseName}</span>
         {timer}
         <span class="hud__secs">{ph === 'purge' ? '' : Math.ceil(timeLeft.value)}</span>
