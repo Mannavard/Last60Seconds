@@ -144,7 +144,7 @@ export function markUvUsed(): void {
 /** The player died tonight (a flawless case wins a star back). */
 export function recordDeath(): void {
   const cur = run.value;
-  if (cur) run.value = { ...cur, deaths: cur.deaths + 1 };
+  if (cur) run.value = { ...cur, deaths: cur.deaths + 1, diedNights: [...(cur.diedNights ?? []), cur.cs.night] };
 }
 
 /** Apply a day action to a copy of the run; keep it only if it worked. */

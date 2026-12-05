@@ -4,6 +4,7 @@ import { signal } from '@preact/signals';
 export type ScreenId =
   | 'menu'
   | 'intro'
+  | 'cases'
   | 'briefing'
   | 'night'
   | 'dossier'

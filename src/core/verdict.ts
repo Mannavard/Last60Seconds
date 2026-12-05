@@ -28,6 +28,9 @@ export type Verdict = (
   /** The city's panic after this case, and whether this killer will be back. */
   panic?: number;
   fugitive?: boolean;
+  /** Reputation and panic before this case was settled: the result screen shows what changed. */
+  starsBefore?: number;
+  panicBefore?: number;
   /** The service (run) as it stands after this case; `end` is set when it just ended. */
   service?: { number: number; cases: number; caught: number; lost: number; end: 'dismissed' | 'completed' | null; shards: number };
 };
@@ -37,9 +40,10 @@ export type Verdict = (
  * `suspect` = arrested index, or null if the player let the last night pass.
  */
 export function settleCase(p: Progress, run: Run, suspect: number | null): Verdict {
-  if (run.caseId === TRAINING_CASE.id) return settleTraining(p, run, suspect);
+  const before = { starsBefore: p.stars, panicBefore: p.panic };
+  if (run.caseId === TRAINING_CASE.id) return { ...settleTraining(p, run, suspect), ...before };
   const v = settle(p, run, suspect);
-  return run.tutorial || run.caseId >= DAILY_MIN ? v : { ...v, ...afterCase(p, run, v) };
+  return run.tutorial || run.caseId >= DAILY_MIN ? { ...v, ...before } : { ...v, ...afterCase(p, run, v), ...before };
 }
 
 /**
@@ -140,6 +144,8 @@ function settle(p: Progress, run: Run, suspect: number | null): Verdict {
     const goals = checkGoals(p, run, true, ending, memories);
     return { kind: 'solved', caseId, suspect, reward, savedNights, flawless, ending, proof, memories, trophies, goals };
   }
+  // A story case lost: its folder comes back stamped «ПОВТОРНО».
+  if (caseId < COPYCAT_BASE && !isArchiveCase(caseId) && !p.solvedCases.includes(caseId)) addFlag(p, `failed:${caseId}`);
   if (suspect !== null) {
     addFlag(p, 'wrong');
     const penalty = hasTalent(p, 'calm') ? REWARD.wrongArrest / 2 : REWARD.wrongArrest;

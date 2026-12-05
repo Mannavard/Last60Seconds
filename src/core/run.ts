@@ -37,6 +37,8 @@ export interface Run {
   observations: NightObservation[];
   /** Nights the player died in (a flawless case wins a star back). */
   deaths: number;
+  /** Which nights those were (1-based): the case file marks each victim's dive. Old saves lack it. */
+  diedNights?: number[];
   /** Suspects watched in this case (day, from a distance: only the fear shows). */
   watched: number[];
   /** Suspects interrogated in this case. */

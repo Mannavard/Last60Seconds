@@ -19,6 +19,7 @@ import './styles/dossier.css';
 import './styles/office.css';
 import './styles/journal-desk.css';
 import './styles/crt.css';
+import './styles/casefile.css';
 
 render(<App />, document.getElementById('app')!);
 

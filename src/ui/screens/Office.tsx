@@ -83,6 +83,8 @@ function DeskOffice({ initial }: { initial: HubPanel | null }) {
     (document.activeElement as HTMLElement | null)?.blur();
     if (a === 'exit') reset('menu');
     else if (a === 'encyclopedia') go('encyclopedia');
+    // The cases are a desk of their own: folders, not a list in the drawer.
+    else if (a === 'cases') go('cases');
     else setPanel((cur) => (cur === a ? null : a));
   };
 

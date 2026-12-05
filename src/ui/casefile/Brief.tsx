@@ -1,0 +1,170 @@
+import { useEffect, useState } from 'preact/hooks';
+import type { JSX } from 'preact';
+import { BALANCE } from '../../data/balance';
+import { caseById, caseLabel, DAILY_MIN, isRevengeCase, knownHint, REVENGE_BASE, revengeCase, type CaseInfo } from '../../data/cases';
+import { authority, suspectsFor } from '../../core/run';
+import { difficultyOf } from '../../core/progress';
+import { LAYER_NAMES, TRAITS, type LayerId, type TraitDef } from '../../data/traits';
+import { GADGETS } from '../../data/office';
+import { PACT, TROPHIES } from '../../data/meta';
+import { ARCHIVE_CASES, archiveFlag } from '../../data/archive';
+import { victimsFor } from '../../data/victims';
+import { progress } from '../../state/progress';
+import { startRun } from '../../state/run';
+import { clearNight } from '../../state/night';
+import { resetPurge } from '../../state/purgePlayer';
+import { Button } from '../components/Button';
+import { CasePhoto } from '../components/CasePhoto';
+import { RealStory } from '../components/RealStory';
+import { back, go, route } from '../router';
+import { Desk, Face, rot, Stage } from './parts';
+
+/** Victim rows that fit on the right flap. */
+const SHOWN_VICTIMS = 6;
+/** Lines of the inventory: what police sent, then blanks for what the nights will add. */
+const OPIS_LINES = 7;
+
+const traitName = (l: LayerId, id: string) => (TRAITS[l] as Record<string, TraitDef>)[id]?.name ?? id;
+
+/** One exhibit as it lies in the box. */
+interface Exhibit { title: string; from: string; note?: string; body: JSX.Element }
+
+/** The case as it reaches the desk (desktop): the folder, and the box of what police sent with it. */
+export function DeskBriefing() {
+  const caseId = (route.value.params?.caseId as number | undefined) ?? 1;
+  const p = progress.value;
+  const [tab, setTab] = useState<'case' | 'ev'>('case');
+  // A returning killer keeps the name the papers gave him the first time.
+  const fugitive = isRevengeCase(caseId) ? p.fugitives.find((f) => f.n === caseId - REVENGE_BASE) : undefined;
+  const info: CaseInfo = fugitive ? revengeCase(fugitive.n, fugitive.title) : caseById(caseId);
+  const plain = caseId === 0 || caseId >= DAILY_MIN;
+  const nights = plain ? BALANCE.maxNights : authority(p.stars).nights;
+  const victims = victimsFor(info.id, Math.max(info.victims, nights));
+  const known = knownHint(info);
+  const old = ARCHIVE_CASES.find((c) => c.id === info.id);
+  const suspects = suspectsFor(info, plain ? 0 : difficultyOf(p).moreSuspects);
+  const carry = [
+    ...p.loadout.map((g) => `${GADGETS[g].name} ×${p.stock[g] ?? 0}`),
+    ...TROPHIES.filter((t) => t.id === p.trophy).map((t) => t.name),
+  ].join(', ') || 'ничего';
+
+  const enter = () => {
+    // A fresh attempt starts from a clean night: nothing of the last house, purge or morning stays.
+    clearNight();
+    resetPurge();
+    startRun(info.id);
+    go('night');
+  };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') back();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  const exhibits: Exhibit[] = [
+    { title: 'Снимок с места', from: 'Полиция', body: <span class="k-snap"><CasePhoto info={info} /></span> },
+  ];
+  if (known) {
+    const t = traitName(known.layer, known.trait);
+    exhibits.push({ title: 'Акт экспертизы', from: 'Экспертиза', note: `${LAYER_NAMES[known.layer]}: ${t}`, body: <p class="k-item__text">{known.text}</p> });
+  }
+  if (fugitive) {
+    const guesses = Object.entries(fugitive.marks).filter(([, m]) => m === 'yes').map(([k]) => k.split(':') as [LayerId, string]);
+    exhibits.push({
+      title: 'Старая доска', from: 'Отдел 60', note: 'твои записи о нём',
+      body: (
+        <div class="k-item__text">
+          {fugitive.revealed.map((l) => <p key={l}>{LAYER_NAMES[l]}: <b>{traitName(l, fugitive.killer[l])}</b></p>)}
+          {guesses.map(([l, id]) => <p key={`${l}${id}`} class="f-hand">{LAYER_NAMES[l]}: {traitName(l, id)}?</p>)}
+          {!fugitive.revealed.length && !guesses.length && <p class="f-dim">Записей почти нет.</p>}
+        </div>
+      ),
+    });
+  }
+  const threats = [
+    ...(info.extraChecks ? [`Дотошный: каждую ночь проверяет на ${info.extraChecks} укрытие больше.`] : []),
+    ...(info.pact ?? []).map((id) => `${PACT[id].name}: ${PACT[id].desc}`),
+  ];
+
+  return (
+    <Stage id={`b2-${tab}`}>
+      <button type="button" class="f-back" onClick={back}>◀ В ДЕЛА</button>
+      <Desk>
+        <div class={`k-b2 k-b2--${tab}`}>
+          <div class="k-b2__tabs" role="tablist">
+            <button type="button" role="tab" aria-selected={tab === 'case'} class={`k-b2__tab k-b2__tab--case${tab === 'case' ? ' is-on' : ''}`} onClick={() => setTab('case')}>
+              {info.id === 0 ? 'УЧЕБНОЕ ДЕЛО' : `ДЕЛО ${caseLabel(info.id)}`}
+            </button>
+            <button type="button" role="tab" aria-selected={tab === 'ev'} class={`k-b2__tab k-b2__tab--ev${tab === 'ev' ? ' is-on' : ''}`} onClick={() => setTab('ev')}>
+              ВЕЩДОКИ · {exhibits.length}
+            </button>
+          </div>
+          {tab === 'case' ? (
+            <div class="k-manila k-manila--open k-b2c">
+              <div class="k-flap">
+                <div class="f-paper k-brief" style={rot(-0.6)}>
+                  <p class="k-small">{info.id === 0 ? 'ОТДЕЛ 60 · УЧЕБНОЕ ДЕЛО' : `ОТДЕЛ 60 · ДЕЛО ${caseLabel(info.id)}`}</p>
+                  <h1 class="k-title">«{info.title.toUpperCase()}»</h1>
+                  <p class="f-dim">{info.district}</p>
+                  <div class="k-scene"><CasePhoto info={info} large /></div>
+                  {info.plot.map((l) => <p key={l}>{l}</p>)}
+                  {threats.map((l) => <p key={l} class="k-threat">{l}</p>)}
+                  {known
+                    ? <p class="k-known">Известно: {known.text[0].toLowerCase() + known.text.slice(1)} <u>{LAYER_NAMES[known.layer]} — {traitName(known.layer, known.trait).toLowerCase()}.</u></p>
+                    : fugitive ? <p class="k-known">Известно: <u>твоя старая доска по нему — в вещдоках.</u></p>
+                    : <p class="k-known f-dim">Известно: ничего. Придётся начинать с нуля.</p>}
+                </div>
+              </div>
+              <div class="k-fold" />
+              <div class="k-flap">
+                <span class="c-prong" />
+                <div class="f-paper k-sheet">
+                  <h4>ПОТЕРПЕВШИЕ · {victims.length}</h4>
+                  {victims.slice(0, SHOWN_VICTIMS).map((v, i) => (
+                    <div key={v.name} class="k-victim">
+                      <Face v={v} />
+                      <div class="k-victim__text">
+                        <p class="f-strong">{v.name}, {v.age}</p>
+                        <p class="f-dim">{v.who} · {v.address}</p>
+                      </div>
+                      <div class="k-victim__side">{i < nights && <span class="k-night">ночь {i + 1}</span>}</div>
+                    </div>
+                  ))}
+                  {victims.length > SHOWN_VICTIMS && <p class="f-dim k-more">и ещё {victims.length - SHOWN_VICTIMS}</p>}
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div class="k-ev k-b2ev">
+              <div class="k-ev__floor">
+                {exhibits.map((e, i) => (
+                  <div key={e.title} class={`k-item k-item--${i === 0 ? 'photo' : 'paper'} k-p${i}`} style={rot([-6, 4, -2, 3][i % 4])}>
+                    {e.body}
+                    <span class="k-tag"><b>№{i + 1}</b> {e.title}{e.note && <small>{e.note}</small>}</span>
+                  </div>
+                ))}
+                {old && p.flags.includes(archiveFlag(old.id)) && <div class="k-real"><RealStory story={old.real} /></div>}
+                <div class="f-paper k-opis" style={rot(1)}>
+                  <h4>ОПИСЬ</h4>
+                  <table>
+                    <thead><tr><th>№</th><th>Предмет</th><th>Откуда</th></tr></thead>
+                    <tbody>
+                      {exhibits.map((e, i) => <tr key={e.title}><td>{i + 1}</td><td>{e.title}</td><td class="f-hand">{e.from}</td></tr>)}
+                      {Array.from({ length: OPIS_LINES - exhibits.length }, (_, i) => <tr key={`b${i}`}><td>{exhibits.length + i + 1}</td><td /><td /></tr>)}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      </Desk>
+      <div class="f-foot k-foot">
+        <p class="f-facts">Подозреваемых <b>{suspects}</b> · Ночей до отъезда <b>{nights}</b> · С собой <b>{carry}</b></p>
+        <Button variant="danger" onClick={enter}>ПОГРУЗИТЬСЯ ▶</Button>
+      </div>
+    </Stage>
+  );
+}
