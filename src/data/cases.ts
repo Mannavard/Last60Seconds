@@ -180,7 +180,7 @@ export function copycatCase(n: number): CaseInfo {
     district: pick(DISTRICTS, n * 5 + 2),
     victims: 2 + (n % 4),
     teaser: 'Подражатель. Без зацепок.',
-    plot: [pick(LINES, n), 'Ни одной зацепки в брифинге. Только ты, его привычки и пять ночей.'],
+    plot: [pick(LINES, n), 'Ни одной зацепки в брифинге. Только ты, его привычки и пять чужих воспоминаний.'],
     photo: { x: 40 + ((n * 17) % 40), y: 35 + ((n * 11) % 40), zoom: 1.8 + (n % 3) * 0.4 },
   };
 }
@@ -219,7 +219,7 @@ export function dailyCase(id: number = dailyId()): CaseInfo {
     title: `Дело дня · ${String(d).padStart(2, '0')}.${String(m).padStart(2, '0')}.${y}`,
     district: pick(DISTRICTS, id),
     victims: 1 + (id % 5),
-    teaser: 'Одно дело на всех. Чем меньше ночей — тем лучше.',
+    teaser: 'Одно дело на всех. Чем меньше погружений — тем лучше.',
     plot: ['Сегодня у всех агентов Отдела 60 одно и то же дело. Один и тот же убийца, одни и те же дома.', pick(LINES, id)],
     photo: { x: 40 + (id % 40), y: 35 + ((id >> 3) % 40), zoom: 2 },
   };

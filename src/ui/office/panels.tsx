@@ -148,7 +148,7 @@ function ServiceStatus() {
         <span class="stars-inline">{'★'.repeat(p.stars)}{'☆'.repeat(MAX_STARS - p.stars)}</span>
       </p>
       <p class="dim">
-        Полномочия: {a.nights} ночей на дело.
+        Полномочия: погружений на дело — {a.nights}.
         {' '}Паника: <span class="panic">{'▮'.repeat(p.panic)}{'▯'.repeat(BALANCE.panic.max - p.panic)}</span>
         {waiting ? ` · упущенных на свободе: ${waiting}` : ''}
       </p>
@@ -184,7 +184,7 @@ export function GearPanel() {
   return (
     <div class="hub-panel__body">
       <h3>ГАДЖЕТЫ · с собой {p.loadout.length} из {LOADOUT_SIZE}</h3>
-      <p class="dim">Расходники: каждого по одному со старта, дальше — докупать. УФ тратится при включении, остальное — за ночь.</p>
+      <p class="dim">Расходники: каждого по одному со старта, дальше — докупать. УФ тратится при включении, остальное — за погружение.</p>
       <div class="office__grid">
         {(Object.keys(GADGETS) as GadgetId[]).map((id) => {
           const g = GADGETS[id];
@@ -302,7 +302,7 @@ export function SettingsPanel() {
       <p class="dim">{DIFFICULTIES[p.difficulty].name}: {DIFFICULTIES[p.difficulty].desc} Сменить можно перед новой службой — в папке дел.</p>
       <h3>РЕПУТАЦИЯ</h3>
       <p class="dim">
-        <span class="stars-inline">{'★'.repeat(p.stars)}{'☆'.repeat(MAX_STARS - p.stars)}</span> Звёзды — доверие Отдела и твои полномочия: сколько ночей дают на дело. Ошибся с арестом или упустил убийцу — минус звезда, паника в городе растёт, а он вернётся. Раскрыл с уликами и ни разу не погиб при погружении — звезда возвращается. Без звёзд — отстранение и новая служба.
+        <span class="stars-inline">{'★'.repeat(p.stars)}{'☆'.repeat(MAX_STARS - p.stars)}</span> Звёзды — доверие Отдела и твои полномочия: сколько погружений дают на дело. Ошибся с арестом или упустил убийцу — минус звезда, паника в городе растёт, а он вернётся. Раскрыл с уликами и ни разу не погиб при погружении — звезда возвращается. Без звёзд — отстранение и новая служба.
       </p>
       <h3>ВЫХОД</h3>
       <Button variant="ghost" onClick={() => reset('menu')}>ВЫЙТИ В ГЛАВНОЕ МЕНЮ</Button>

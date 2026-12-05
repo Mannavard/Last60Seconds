@@ -402,7 +402,7 @@ export function DeskNotes({ r }: { r: Run }) {
                     <ul>
                       {list.map((it, j) => (
                         <Fragment key={j}>
-                          {(j === 0 || list[j - 1].night !== it.night) && <li class="jd-night">Ночь {it.night}</li>}
+                          {(j === 0 || list[j - 1].night !== it.night) && <li class="jd-night">Жертва {it.night}</li>}
                           <Entry it={it} />
                         </Fragment>
                       ))}

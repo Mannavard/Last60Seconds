@@ -149,9 +149,9 @@ export function Dossier() {
     <>
       <Button variant="danger" onClick={() => { setArresting(true); setTab('board'); }}>АРЕСТОВАТЬ</Button>
       {isLastNight(r) ? (
-        <Button onClick={() => setConfirmEscape(true)}>ДОЖДАТЬСЯ УТРА</Button>
+        <Button onClick={() => setConfirmEscape(true)}>ОТПУСТИТЬ</Button>
       ) : (
-        <Button onClick={() => { nextNight(); reset('night'); }}>ПОГРУЗИТЬСЯ · НОЧЬ {cs.night + 1} ▶</Button>
+        <Button onClick={() => { nextNight(); reset('night'); }}>ПОГРУЗИТЬСЯ ▶</Button>
       )}
     </>
   );
@@ -214,10 +214,10 @@ export function Dossier() {
 
       {confirmEscape && (
         <Modal title="ОТПУСТИТЬ?" onClose={() => setConfirmEscape(false)}>
-          <p>Это была последняя ночь. Утром он уедет в другой город — и там всё начнётся заново.</p>
+          <p>Это была последняя жертва: чужих воспоминаний больше нет. Он уедет в другой город — и там всё начнётся заново.</p>
           <p class="dim">Минус звезда репутации и штраф.</p>
           <div class="modal__actions">
-            <Button onClick={() => finish(null)}>ДОЖДАТЬСЯ УТРА</Button>
+            <Button onClick={() => finish(null)}>ОТПУСТИТЬ</Button>
             <Button variant="danger" onClick={() => { setConfirmEscape(false); setArresting(true); }}>ВСЁ-ТАКИ АРЕСТОВАТЬ</Button>
           </div>
         </Modal>
@@ -228,9 +228,9 @@ export function Dossier() {
   if (desk) {
     const picked = sel === null ? null : cs.suspects[sel];
     const nextBtn = isLastNight(r) ? (
-      <Button onClick={() => setConfirmEscape(true)}>ДОЖДАТЬСЯ УТРА</Button>
+      <Button onClick={() => setConfirmEscape(true)}>ОТПУСТИТЬ</Button>
     ) : (
-      <Button onClick={() => { nextNight(); reset('night'); }}>ПОГРУЗИТЬСЯ · НОЧЬ {cs.night + 1} ▶</Button>
+      <Button onClick={() => { nextNight(); reset('night'); }}>ПОГРУЗИТЬСЯ ▶</Button>
     );
     // A picked person: the step goes to him at once. Nobody picked: the old way — the step, then his card.
     const watch = () => (picked ? showDay(`НАБЛЮДЕНИЕ: ${picked.name}`, dayWatch(picked.index)) : act('watch'));
@@ -267,7 +267,7 @@ export function Dossier() {
           <>
             <DeskTabs r={r} tab={deskTab} onTab={setDeskTab} fits={fits} />
             {(dayOpen || !lesson) && <DeskAlert r={r} word={alertWord(r.alert)} ghost={ghost} />}
-            <span class="dossier__nights">Ночь {cs.night}/{cs.maxNights}</span>
+            <span class="dossier__nights">Жертва {cs.night} из {cs.maxNights}</span>
           </>
         }
       >
@@ -284,7 +284,7 @@ export function Dossier() {
   }
 
   return (
-    <Screen desk="board" title="ДОСКА РАССЛЕДОВАНИЯ" footer={footer} headerRight={<span class="dossier__nights">Ночь {cs.night}/{cs.maxNights}{lesson && !dayOpen ? '' : ` · он ${alertWord(r.alert)}`}</span>}>
+    <Screen desk="board" title="ДОСКА РАССЛЕДОВАНИЯ" footer={footer} headerRight={<span class="dossier__nights">Жертва {cs.night} из {cs.maxNights}{lesson && !dayOpen ? '' : ` · он ${alertWord(r.alert)}`}</span>}>
       <div class="tabs journal__tabs" role="tablist">
         {JTABS.map((t) => (
           <button key={t.id} type="button" class="btn btn--small" data-tab={t.id} aria-selected={tab === t.id} onClick={() => setTab(t.id)}>{t.label}</button>
@@ -296,11 +296,11 @@ export function Dossier() {
           <h3>ЗАМЕТКИ</h3>
           {cs.notes.length > 0 && (
             <details open>
-              <summary>Днём ({cs.notes.length})</summary>
+              <summary>Между погружениями ({cs.notes.length})</summary>
               {[...cs.notes].reverse().map((e) => <EvidenceCard key={e.id} evidence={e} suspects={cs.suspects} />)}
             </details>
           )}
-          {nightsSeen.length === 0 && r.rumors.length === 0 && cs.found.length === 0 && cs.notes.length === 0 && <p class="dim">Пока пусто. Переживи ночь — и запиши, что видел.</p>}
+          {nightsSeen.length === 0 && r.rumors.length === 0 && cs.found.length === 0 && cs.notes.length === 0 && <p class="dim">Пока пусто. Переживи погружение — и запиши, что видел.</p>}
           {cs.found.length > 0 && (
             <details open>
               <summary>Улики ({cs.found.length} из {cs.deck.length})</summary>
@@ -315,7 +315,7 @@ export function Dossier() {
           )}
           {nightsSeen.map((nightNo, i) => (
             <details key={nightNo} open={i === 0}>
-              <summary>Ночь {nightNo}</summary>
+              <summary>Жертва {nightNo}</summary>
               <Observations items={r.observations.filter((o) => o.night === nightNo)} />
             </details>
           ))}
@@ -324,7 +324,7 @@ export function Dossier() {
               <summary>За дверью ({r.rumors.length}) — можно ослышаться</summary>
               <ul>
                 {[...r.rumors].reverse().map((x, i) => (
-                  <li key={i}><span class="dim">н{x.night}:</span> {x.text}</li>
+                  <li key={i}><span class="dim">№{x.night}:</span> {x.text}</li>
                 ))}
               </ul>
             </details>
@@ -385,12 +385,12 @@ export function Dossier() {
           <p class="dim dossier__help">
             {arresting
               ? 'Ошибёшься — газета и минус звезда. Без улик против него даже верный арест почти ничего не принесёт.'
-              : 'Досье Отдела: чутьё и повадки каждого известны, страхи — нет. Кто противоречит доске — погашен сам, алиби вычёркивает навсегда. Тап — вычеркнуть вручную.'}
+              : 'Досье Отдела: чутьё и повадки каждого известны, слабости — нет. Кто противоречит доске — погашен сам, алиби вычёркивает навсегда. Тап — вычеркнуть вручную.'}
           </p>
           {dayOpen && (
             <div class="day panel">
               <div class="day__head">
-                <b>ДЕНЬ</b>
+                <b>РАССЛЕДОВАНИЕ</b>
                 <span class="dim">он {alertWord(r.alert)}</span>
               </div>
               <div class="alert-bar" aria-label={`Настороженность: ${Math.min(r.alert, BALANCE.alert.flee)}%`}>
@@ -403,12 +403,12 @@ export function Dossier() {
                 <button type="button" class="btn btn--small" data-act="search" disabled={!canAct(r)} onClick={() => act('search')}>ОБЫСК +{costs.search}%</button>
               </div>
               <p class="dim day__help">
-                Наблюдение тихо покажет только страх человека. Допрос — и страх, и ответ о той ночи, и вычеркнет того, у кого есть бумага: «история» и «алиби нет» бывают и у невиновных, и у него.
+                Наблюдение тихо покажет только слабость человека. Допрос — и слабость, и ответ о той ночи, и вычеркнет того, у кого есть бумага: «история» и «алиби нет» бывают и у невиновных, и у него.
                 Обыск у него найдёт орудие, у невиновного — иногда подтверждение его истории.
               </p>
               <p class="dim day__help">
                 Каждый допрос и обыск доходит до него. Перевалит за 100% — уедет сразу, и дело провалено.
-                {' '}Ещё выдержит: наблюдений {left.watch}, допросов {left.ask}{left.search ? ` или обысков ${left.search}` : ', обыск — уже нет'}. Ночей это не тратит.
+                {' '}Ещё выдержит: наблюдений {left.watch}, допросов {left.ask}{left.search ? ` или обысков ${left.search}` : ', обыск — уже нет'}. Погружений это не тратит.
               </p>
             </div>
           )}

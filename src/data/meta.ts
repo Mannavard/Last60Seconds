@@ -6,10 +6,10 @@ export type PactId = 'liars' | 'thorough' | 'dark' | 'rushed' | 'mute' | 'hasty'
 
 export const PACT: Record<PactId, { name: string; desc: string }> = {
   liars: { name: 'Гулкий подъезд', desc: 'У двери легко ослышаться: признак верен лишь в 60% случаев.' },
-  thorough: { name: 'Дотошный', desc: '+1 проверка каждую ночь.' },
+  thorough: { name: 'Дотошный', desc: '+1 проверка в каждом погружении.' },
   dark: { name: 'Без света', desc: 'УФ-фонарь не работает.' },
   rushed: { name: 'Спешка', desc: '−3 с на разведку.' },
-  mute: { name: 'Глухая дверь', desc: '−1 признак у двери за ночь.' },
+  mute: { name: 'Глухая дверь', desc: '−1 признак у двери за погружение.' },
   hasty: { name: 'Он быстрее', desc: '−2 с, чтобы спрятаться.' },
 };
 export const PACT_REWARD = 0.2;
@@ -30,10 +30,10 @@ export const TROPHIES: readonly Trophy[] = [
   { id: 'tool:shock', name: 'Шокер', desc: '+1 заряд УФ-фонаря.', effect: 'foresight' },
   { id: 'tool:knife', name: 'Складной нож', desc: 'Обыск на 0.7 с быстрее.', effect: 'quiet' },
   { id: 'tool:hammer', name: 'Молоток', desc: '+3 с, чтобы спрятаться.', effect: 'cold' },
-  { id: 'pattern:pedant', name: 'Мел педанта', desc: '+1 признак у двери за ночь.', effect: 'whisper' },
+  { id: 'pattern:pedant', name: 'Мел педанта', desc: '+1 признак у двери за погружение.', effect: 'whisper' },
   { id: 'pattern:brawler', name: 'Дверная цепочка', desc: '+4 с на разведку.', effect: 'patience' },
   { id: 'pattern:sadist', name: 'Кастет', desc: 'Погибнув, запоминаешь на 1 наблюдение больше.', effect: 'bodyMemory' },
-  { id: 'pattern:returner', name: 'Связка ключей', desc: 'Один признак у двери за ночь — всегда верный.', effect: 'beast' },
+  { id: 'pattern:returner', name: 'Связка ключей', desc: 'Один признак у двери за погружение — всегда верный.', effect: 'beast' },
 ];
 
 /* ---------- The case of a lifetime: goals that pay in memory shards ---------- */
@@ -66,7 +66,7 @@ const caught = (c: GoalContext, layer: string, ids: readonly string[]) => ids.ev
 export const GOALS: readonly Goal[] = [
   { id: 'first', text: 'Раскрыть первое дело', shards: 2, done: (c) => c.solved },
   { id: 'flawless', text: 'Раскрыть дело, ни разу не погибнув при погружении', shards: 3, done: (c) => c.solved && c.deaths === 0 },
-  { id: 'fast', text: 'Раскрыть дело за 2 ночи', shards: 3, done: (c) => c.solved && c.night <= 2 },
+  { id: 'fast', text: 'Раскрыть дело за 2 погружения', shards: 3, done: (c) => c.solved && c.night <= 2 },
   { id: 'facts', text: 'Знать 3 черты убийцы как факт к аресту', shards: 3, done: (c) => c.solved && c.facts >= 3 },
   { id: 'interrogate', text: 'Раскрыть дело, допросив подозреваемого', shards: 2, done: (c) => c.solved && c.interrogated },
   { id: 'noUv', text: 'Раскрыть дело без УФ-фонаря', shards: 2, done: (c) => c.solved && !c.tookUv },

@@ -32,8 +32,8 @@ export const CABINET: readonly CabinetSlot[] = [
   {
     cost: 5,
     options: [
-      { id: 'beast', name: 'Чутьё зверя', desc: 'Один признак у двери за ночь — всегда верный.' },
-      { id: 'whisper', name: 'Шёпот за дверью', desc: '+1 признак у двери за ночь.' },
+      { id: 'beast', name: 'Чутьё зверя', desc: 'Один признак у двери за погружение — всегда верный.' },
+      { id: 'whisper', name: 'Шёпот за дверью', desc: '+1 признак у двери за погружение.' },
     ],
   },
   {
@@ -47,7 +47,7 @@ export const CABINET: readonly CabinetSlot[] = [
     cost: 12,
     options: [
       { id: 'bodyMemory', name: 'Память тела', desc: 'Погибнув, запоминаешь на 1 наблюдение больше.' },
-      { id: 'foresight', name: 'Предчувствие', desc: '+1 заряд УФ-фонаря за ночь (если он с собой).' },
+      { id: 'foresight', name: 'Предчувствие', desc: '+1 заряд УФ-фонаря за погружение (если он с собой).' },
     ],
   },
   {

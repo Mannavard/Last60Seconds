@@ -13,9 +13,9 @@ export interface GadgetDef {
 
 export const GADGETS: Record<GadgetId, GadgetDef> = {
   uv: { id: 'uv', name: 'УФ-лампа', desc: 'Одна вспышка: до прихода убийцы подсвечивает комнату со следами улики.', price: 600 },
-  peephole: { id: 'peephole', name: 'Широкий глазок', desc: 'На одну ночь: у двери видно, что у него в руке, — точный признак оружия.', price: 350 },
-  camera: { id: 'camera', name: 'Камера у подъезда', desc: 'На одну ночь: запись того, как он входит, — точный признак его страха.', price: 400 },
-  monitor: { id: 'monitor', name: 'Радионяня на площадке', desc: 'На одну ночь: всё, что слышно у двери, — без ошибок.', price: 250 },
+  peephole: { id: 'peephole', name: 'Широкий глазок', desc: 'На одно погружение: у двери видно, что у него в руке, — точный признак оружия.', price: 350 },
+  camera: { id: 'camera', name: 'Камера у подъезда', desc: 'На одно погружение: запись того, как он входит, — точный признак его слабости.', price: 400 },
+  monitor: { id: 'monitor', name: 'Радионяня на площадке', desc: 'На одно погружение: всё, что слышно у двери, — без ошибок.', price: 250 },
 };
 
 export const LOADOUT_SIZE = 2;
@@ -35,7 +35,7 @@ export const PERKS: Record<PerkId, PerkDef> = {
   longRecon: { id: 'longRecon', name: 'Тихий шаг', desc: '+4 с на разведку.' },
   fastSearch: { id: 'fastSearch', name: 'Намётанный глаз', desc: 'Обыск укрытия — 1.5 с вместо 2.5.' },
   steadyHands: { id: 'steadyHands', name: 'Холодная голова', desc: '+3 с, чтобы спрятаться.' },
-  sharpEar: { id: 'sharpEar', name: 'Чуткий сон', desc: '+1 признак у двери каждую ночь.' },
+  sharpEar: { id: 'sharpEar', name: 'Чуткий сон', desc: '+1 признак у двери в каждом погружении.' },
   secondLook: { id: 'secondLook', name: 'Последний взгляд', desc: 'Погибнув, запоминаешь 2 наблюдения, а не одно.' },
   quietWatch: { id: 'quietWatch', name: 'Незаметный взгляд', desc: 'Наблюдение настораживает его на 5%, а не на 15%.' },
   quietAsk: { id: 'quietAsk', name: 'Тихий допрос', desc: 'Допрос настораживает его на 15%, а не на 25%.' },

@@ -81,7 +81,7 @@ export function Briefing() {
           {(info.pact?.length || info.extraChecks) ? (
             <div class="clue-box clue-box--threat">
               <h3>ЧТО ПРОТИВ ТЕБЯ</h3>
-              {info.extraChecks ? <p>Дотошный: каждую ночь проверяет на {info.extraChecks} укрытие больше.</p> : null}
+              {info.extraChecks ? <p>Дотошный: в каждом погружении проверяет на {info.extraChecks} укрытие больше.</p> : null}
               {info.pact?.map((id) => <p key={id}>{PACT[id].name}: {PACT[id].desc}</p>)}
             </div>
           ) : null}

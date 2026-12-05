@@ -58,7 +58,7 @@ export interface TraitDef {
 
 export const LAYER_NAMES: Record<LayerId, string> = {
   sense: 'Чутьё',
-  phobia: 'Фобия',
+  phobia: 'Слабость',
   pattern: 'Повадка',
   tool: 'Оружие',
 };

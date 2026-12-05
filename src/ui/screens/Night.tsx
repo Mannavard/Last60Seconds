@@ -169,12 +169,16 @@ export function Night() {
       <div class={`night night--desk${hot ? ' night--hot' : ''}${ph === 'purge' && finished.value ? ' night--done' : ''}${ph === 'purge' && ghost.value ? ' night--ghost' : ''}`}>
         <Flash />
         {diving.value && <Dive />}
-        <header class="night-side__clock dsk-top">
-          <span class="hud__night">НОЧЬ {r.cs.night}/{r.cs.maxNights}</span>
-          <span class="night-side__phase">{ph === 'purge' ? (finished.value ? 'УБИЙЦА УШЁЛ' : ghost.value ? 'ПРИЗРАК' : 'ОХОТА') : phaseName}</span>
-          {timer}
-          <span class="night-side__secs">{ph === 'purge' ? '' : Math.ceil(timeLeft.value)}</span>
-          {diffName && <span class="dsk-top__diff">{diffName}</span>}
+        <header class="dsk-top">
+          <span class="hud__night">ЖЕРТВА {r.cs.night} ИЗ {r.cs.maxNights}</span>
+          <div class="night-side__clock dsk-clock">
+            <div class="dsk-clock__row">
+              <span class="night-side__phase">{ph === 'purge' ? (finished.value ? 'УБИЙЦА УШЁЛ' : ghost.value ? 'ПРИЗРАК' : 'ОХОТА') : phaseName}</span>
+              {ph !== 'purge' && <span class="night-side__secs" data-overlap-ok>{Math.ceil(timeLeft.value)}</span>}
+            </div>
+            {ph !== 'purge' && timer}
+          </div>
+          <span class="dsk-top__end">{diffName && <span class="dsk-top__diff">{diffName}</span>}</span>
         </header>
         <aside class="dsk-left">
           {ph !== 'purge' && <DeskSounds inside={inside} />}
@@ -214,7 +218,7 @@ export function Night() {
       <Flash />
       {diving.value && <Dive />}
       <div class={`hud${hot ? ' hud--hot' : ''}`}>
-        <span class="hud__night">НОЧЬ {r.cs.night}/{r.cs.maxNights}</span>
+        <span class="hud__night">ЖЕРТВА {r.cs.night}/{r.cs.maxNights}</span>
         <span class="hud__phase">{ph === 'purge' ? (finished.value ? 'УБИЙЦА УШЁЛ' : 'ОХОТА') : phaseName}</span>
         {timer}
         <span class="hud__secs">{ph === 'purge' ? '' : Math.ceil(timeLeft.value)}</span>
@@ -256,9 +260,9 @@ function Dive() {
   return (
     <div class="dive" role="dialog" aria-modal="true" aria-labelledby="dive-title">
       <div class="dive__card panel">
-        <span class="dive__kicker">ПОГРУЖЕНИЕ {r.cs.night} ИЗ {r.cs.maxNights}</span>
+        <span class="dive__kicker">ЖЕРТВА {r.cs.night} ИЗ {r.cs.maxNights}</span>
         <h2 id="dive-title">ЧУЖАЯ ПАМЯТЬ</h2>
-        <p>Вы — жертва, за минуту до его прихода. Время пойдёт, когда будете готовы.</p>
+        <p>Вы — жертва, за минуту до прихода убийцы. Время пойдёт, когда будете готовы.</p>
         <Button variant="go" onClick={startDive}>ГОТОВ ▶</Button>
       </div>
     </div>
@@ -314,7 +318,7 @@ function NightResult() {
       : o.fire === 'burned'
         ? `Тебя он не нашёл. Но огонь добрался до тебя раньше, чем ты до выхода.${carried}`
         : o.survived
-          ? `${FIRE_LINE[o.fire ?? ''] ?? ''}Он ушёл. Всё, что ты увидел и услышал за ночь, — на доску.`
+          ? `${FIRE_LINE[o.fire ?? ''] ?? ''}Он ушёл. Всё, что ты увидел и услышал, — на доску.`
           : `Он нашёл тебя ${o.killedAtOrder}-м по счёту.${carried}`;
 
   const carriedAny = clues.length > 0 || nightMemories.value.length > 0 || lost;

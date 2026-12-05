@@ -149,7 +149,7 @@ export function DeskTools() {
         {passive.map((x) => (
           <div key={x} class="tool tool--passive" title={GADGETS[x].desc}>
             <span class="tool__name">{GADGETS[x].name}</span>
-            <span class="tool__st">на эту ночь</span>
+            <span class="tool__st">на это погружение</span>
           </div>
         ))}
         {!g.length && <div class="tool tool--none"><span class="tool__st">без предметов</span></div>}

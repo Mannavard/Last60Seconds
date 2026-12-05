@@ -60,7 +60,7 @@ export function observe(run: Run, index: number, costs: DayCosts = BASE_COSTS): 
   const say = (t: string) => forPerson(t, person);
   if (isCleared(run.cs, index)) return { ok: false, reason: say('{Его|Её} алиби уже проверено. {Он|Она} ни при чём.') };
   if (run.watched.includes(index)) return { ok: false, reason: say('За {ним|ней} уже следили. Ничего нового.') };
-  if (phobiaSeen(run.cs, index)) return { ok: false, reason: say('{Его|Её} страх тебе уже известен. Следить незачем.') };
+  if (phobiaSeen(run.cs, index)) return { ok: false, reason: say('{Его|Её} слабость тебе уже известна. Следить незачем.') };
   run.watched.push(index);
   seePhobia(run.cs, index);
   const note = addNote(run, `Наблюдение: ${person.name}`, { kind: 'note', about: index, text: say(TRAITS.phobia[person.traits.phobia].watch ?? '') });

@@ -83,7 +83,7 @@ export function Verdict() {
         <p>{killer.name}, {killer.job}. При обыске найден {TRAITS.tool[r.cs.killer.tool].name.toLowerCase()}.</p>
         <div class="panel verdict__reward">
           <p>Награда: <b>${v.reward}</b></p>
-          <p class="dim">$1000 + $250 × {v.savedNights} сэкономленных ночей</p>
+          <p class="dim">$1000 + $250 × {v.savedNights} сэкономленных погружений</p>
           <p class="dim">
             {v.proof >= 2
               ? `Против него ${v.proof} из 3: повадки по доске, намёк, орудие — суд не сомневается.`

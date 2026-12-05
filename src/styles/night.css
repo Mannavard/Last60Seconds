@@ -5,10 +5,11 @@
 .hud__night { color: var(--dim); white-space: nowrap; }
 .hud__phase { white-space: nowrap; color: var(--cyan); }
 .hud--hot .hud__phase { color: var(--red); }
-.hud__timer { flex: 1; min-width: 50px; height: 12px; border: 3px solid var(--fg); background: #000; }
+.hud__timer { flex: 1; min-width: 50px; height: 16px; border: 3px solid var(--fg); background: #000; }
 .hud__timer > div { height: 100%; background: var(--cyan); transition: width 0.1s linear; }
 .hud--hot .hud__timer > div { background: var(--red); }
-.hud__secs { min-width: 18px; text-align: right; }
+.hud__secs { min-width: 2ch; text-align: right; font-size: 16px; }
+.hud--hot .hud__secs { color: var(--red); }
 @media (max-width: 480px) { .hud__night { display: none; } }
 
 .night__panel { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }

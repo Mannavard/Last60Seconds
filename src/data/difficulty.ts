@@ -23,7 +23,7 @@ export interface DifficultyDef {
 export const DIFFICULTIES: Record<Difficulty, DifficultyDef> = {
   easy: {
     id: 'easy', name: 'ЛЕГКО', allRooms: true, seeAfterDeath: true, keepEvidence: true, timeScale: 2, moreSuspects: 0,
-    desc: 'Времени вдвое больше. Видны все комнаты. Даже погибнув, досматриваешь ночь до конца. Найденная улика остаётся с тобой.',
+    desc: 'Времени вдвое больше. Видны все комнаты. Даже погибнув, досматриваешь погружение до конца. Найденная улика остаётся с тобой.',
   },
   normal: {
     id: 'normal', name: 'СРЕДНЕ', allRooms: true, seeAfterDeath: false, keepEvidence: true, timeScale: 1.5, moreSuspects: 4,

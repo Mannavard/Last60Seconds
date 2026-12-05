@@ -123,8 +123,8 @@ function CaseStep({ c, next }: { c: Ctx; next: () => void }) {
             <div class="k-fields">
               <p><span>Потерпевших</span><b class="f-hand">{Math.max(info.victims, c.nights)}{lostTo && <em class="k-plus"> + 2</em>}</b></p>
               <p><span>Обвиняемый</span><b class="f-hand">{ok ? short(killer.name) : arrested ? <s>{short(arrested.name)}</s> : '—'}</b></p>
-              <p><span>Ночей отработано</span><b class="f-hand">{r.cs.night} из {c.nights}</b></p>
-              <p><span>{ok ? 'Окончено' : 'Приостановлено'}</span><b class="f-hand">после {r.cs.night}-й ночи</b></p>
+              <p><span>Погружений</span><b class="f-hand">{r.cs.night} из {c.nights}</b></p>
+              <p><span>{ok ? 'Окончено' : 'Приостановлено'}</span><b class="f-hand">после {r.cs.night}-го погружения</b></p>
             </div>
           </div>
           <table class="c-route k-route">
@@ -141,7 +141,7 @@ function CaseStep({ c, next }: { c: Ctx; next: () => void }) {
           <span class="f-clip k-concl__clip" />
           <h4>{ok ? 'ЗАКЛЮЧЕНИЕ' : 'ПОСТАНОВЛЕНИЕ О ПРИОСТАНОВЛЕНИИ'}</h4>
           <div class="k-concl__who">
-            <Mug k={5} she={killer.she} height={killer.height} plate={ok ? `ночь ${r.cs.night}` : undefined} wanted={!ok} />
+            <Mug k={5} she={killer.she} height={killer.height} wanted={!ok} />
             <div>
               <p class="f-strong">{ok ? killer.name : `Установлен${killer.she ? 'а' : ''} позже: ${killer.name}`}</p>
               <p>{killer.job}, {height}.</p>
@@ -152,11 +152,11 @@ function CaseStep({ c, next }: { c: Ctx; next: () => void }) {
           </div>
           <h5>ПОГРУЖЕНИЯ</h5>
           <div class="k-dives">
-            {divesOf(c).map(({ v: p, night, dive }) => (
+            {divesOf(c).map(({ v: p, dive }) => (
               <div key={p.name} class={`k-dives__row is-${dive}`}>
                 <Face v={p} k={2} />
                 <span>{p.name}</span>
-                <i>{dive === 'unused' ? DIVE_WORD.unused : `ночь ${night} · ${DIVE_WORD[dive]}`}</i>
+                <i>{DIVE_WORD[dive]}</i>
               </div>
             ))}
             {lostTo && c.victims.slice(-2).map((p) => (
@@ -210,7 +210,7 @@ function moneyRows(c: Ctx, p = progress.value): { rows: Row[]; total: number; si
   rows.push({ label: 'Премия Отдела 60 за поимку', value: `$${REWARD.base}`, to: x });
   if (v.savedNights > 0) {
     x += REWARD.perSavedNight * v.savedNights;
-    rows.push({ label: `Сэкономлено ночей: ${v.savedNights} × $${REWARD.perSavedNight}`, value: `+$${REWARD.perSavedNight * v.savedNights}`, to: x });
+    rows.push({ label: `Сэкономлено погружений: ${v.savedNights} × $${REWARD.perSavedNight}`, value: `+$${REWARD.perSavedNight * v.savedNights}`, to: x });
   }
   if (r.pact.length) {
     const m = 1 + PACT_REWARD * r.pact.length;
@@ -440,7 +440,7 @@ function LeftPaper({ c }: { c: Ctx }) {
 // ================================================================ 3 · INTUITION FLASH
 
 /** Day work and what it is called on the card; every other perk is night work. */
-const DAY_PERKS: Partial<Record<PerkId, string>> = { quietWatch: 'ДЕНЬ · НАБЛЮДЕНИЕ', quietAsk: 'ДЕНЬ · ДОПРОСЫ', friendlyWarrant: 'ДЕНЬ · ОБЫСК' };
+const DAY_PERKS: Partial<Record<PerkId, string>> = { quietWatch: 'РАССЛЕДОВАНИЕ · НАБЛЮДЕНИЕ', quietAsk: 'РАССЛЕДОВАНИЕ · ДОПРОСЫ', friendlyWarrant: 'РАССЛЕДОВАНИЕ · ОБЫСК' };
 
 /** The moment of this case a card grew from: only what really happened in it. */
 function momentOf(id: PerkId, c: Ctx, k: number): string {
@@ -449,14 +449,14 @@ function momentOf(id: PerkId, c: Ctx, k: number): string {
   if (id === 'quietAsk' && r.interrogated.length) return `Допрос: ${who(r.interrogated[0])}.`;
   if (id === 'quietWatch' && r.watched.length) return `Наблюдение: ${who(r.watched[0])}.`;
   if (id === 'friendlyWarrant' && r.searched.length) return `Обыск у: ${who(r.searched[0])}.`;
-  if (DAY_PERKS[id]) return 'Днём, между погружениями.';
+  if (DAY_PERKS[id]) return 'Между погружениями.';
   // Each night card points at its own night: the ones you died in first, then the others in order.
   const died = r.diedNights ?? [];
   const nights = [...died, ...Array.from({ length: r.cs.night }, (_, i) => i + 1).filter((n) => !died.includes(n))];
   const night = nights[k % nights.length];
   const v = c.victims[night - 1];
   const lost = died.includes(night);
-  return `Ночь ${night}${v ? `, ${v.name}` : ''}${lost ? ': не успел.' : '.'}`;
+  return `${v ? v.name : `Жертва ${night}`}${lost ? ': не успел.' : '.'}`;
 }
 
 function FlashStep({ c, done }: { c: Ctx; done: () => void }) {
@@ -477,7 +477,7 @@ function FlashStep({ c, done }: { c: Ctx; done: () => void }) {
               const k = offer.slice(0, i).filter((x) => !DAY_PERKS[x]).length;
               return (
                 <button key={id} type="button" class={`z-perk z-perk--${day ? 'day' : 'night'}${shown(t, 400 + i * 250)}`} onClick={() => take(id)}>
-                  <span class="z-perk__tag">{day ?? 'НОЧЬ · ПОГРУЖЕНИЕ'}</span>
+                  <span class="z-perk__tag">{day ?? 'ПОГРУЖЕНИЕ'}</span>
                   <b>{PERKS[id].name}</b>
                   <span class="z-perk__desc">{PERKS[id].desc}</span>
                   <span class="z-perk__from">{momentOf(id, c, k)}</span>

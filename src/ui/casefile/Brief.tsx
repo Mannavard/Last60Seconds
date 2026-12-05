@@ -105,7 +105,7 @@ export function DeskBriefing() {
     });
   }
   const threats = [
-    ...(info.extraChecks ? [`Дотошный: каждую ночь проверяет на ${info.extraChecks} укрытие больше.`] : []),
+    ...(info.extraChecks ? [`Дотошный: в каждом погружении проверяет на ${info.extraChecks} укрытие больше.`] : []),
     ...(info.pact ?? []).map((id) => `${PACT[id].name}: ${PACT[id].desc}`),
   ];
 
