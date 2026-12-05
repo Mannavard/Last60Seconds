@@ -7,5 +7,5 @@ dist/
 *.tsbuildinfo
 screenshots/
 
-# raw generated art, before processing
+# raw art, before processing
 art/incoming/
