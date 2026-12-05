@@ -157,7 +157,7 @@
 .k-concl { position: absolute; left: 640px; top: 40px; width: 470px; height: 600px; display: flex; flex-direction: column; gap: 2px; }
 .k-concl__clip { left: auto; right: 40px; }
 .k-concl__who { display: grid; grid-template-columns: 120px 1fr; gap: 14px; height: 140px; margin-bottom: 4px; }
-.k-concl__who > div { display: flex; flex-direction: column; justify-content: center; gap: 3px; }
+.k-concl__who > div:not(.f-mug) { display: flex; flex-direction: column; justify-content: center; gap: 3px; }
 .k-concl__who--big { grid-template-columns: 160px 1fr; height: 190px; }
 .k-name { font-size: 17px; }
 .k-dives { display: flex; flex-direction: column; gap: 2px; font-size: 12.5px; }
