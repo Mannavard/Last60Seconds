@@ -47,3 +47,71 @@ export const BALK_PAUSE = 950;
 export const OUT_PAUSE = 2600;
 /** The brawler in the hall at the start, between you and the door. */
 export const BLOCK_PAUSE = 1700;
+
+/**
+ * «Подозрение»: passing a hiding place he stops dead, the torch snaps onto it, he creeps up,
+ * leans in, narrows his eyes, thinks — then strikes or walks on. Presentation only: where he
+ * strikes was decided before he came in; the weight only decides where he grows suspicious.
+ * It looks the same at a spot he'll hit and one he won't — only the windup gives a blow away.
+ */
+export interface Suspicion {
+  /** Chance he comes up to a spot he means to hit this way, not with a plain stop. */
+  onTarget: number;
+  /** Chance a fake-out stop is one too (0: his stops are plain — when he freezes, he hits). */
+  onDetour: number;
+  /** He freezes mid-step and the torch snaps onto it; without it (the pedant) he turns to it calmly. */
+  startle: boolean;
+  /** The last tiles to it: this many times slower — or he rushes them. */
+  creep: number | 'rush';
+  /** Leaning in, thinking: [little doubt, much doubt], ms. */
+  think: readonly [number, number];
+  /** Chance he walks off, stops, and turns back to it (the double take). */
+  release: number;
+  /** The freeze: [min, max] ms. */
+  halt: readonly [number, number];
+}
+
+export const SUSPICION: Record<PatternId, Suspicion> = {
+  // No start, no hurry: the same slow turn and the same long look every time — tells nothing.
+  pedant: { onTarget: 0.35, onDetour: 1, startle: false, creep: 1.7, think: [1500, 1500], release: 0, halt: [650, 650] },
+  // Freezes seldom and briefly — and when he does, he goes for it.
+  brawler: { onTarget: 0.4, onDetour: 0, startle: true, creep: 'rush', think: [250, 600], release: 0, halt: [250, 450] },
+  // Plays: long looks, walks off and comes back.
+  sadist: { onTarget: 0.4, onDetour: 1, startle: true, creep: 2.4, think: [900, 2900], release: 0.5, halt: [300, 900] },
+  // Can't let it go: the double take is his.
+  returner: { onTarget: 0.3, onDetour: 1, startle: true, creep: 2, think: [800, 2400], release: 0.55, halt: [500, 1000] },
+  // The canister is heavy: slow to come up, slow to decide.
+  arson: { onTarget: 0.3, onDetour: 1, startle: true, creep: 2.2, think: [900, 2300], release: 0, halt: [500, 900] },
+};
+/** The listener freezes longest: he heard something. */
+export const EAR_HALT: readonly [number, number] = [1100, 1700];
+/** The double take: turned back, the torch on it again. */
+export const LOOKBACK: readonly [number, number] = [800, 1400];
+
+/** He looks at no more than this many hiding places from a doorway (spread over the room). */
+export const SURVEY_MARKS = 4;
+/** The returner's look back over his shoulder: [turn, hold] ms. */
+export const OVER_SHOULDER: readonly [number, number] = [200, 450];
+
+/**
+ * How he looks a room over from its doorway, by habit:
+ *  - sweep: the torch goes from hiding place to hiding place in the room, slowly, one by one (`move` to
+ *    turn, `dwell` on each) — the pedant takes stock, the arsonist takes his time;
+ *  - snap: hop-hop-hop — the torch jerks to `count` quarters of the room, barely stopping;
+ *  - jerk: uneven darts, and back to one he's already looked at;
+ *  - over: looks it over — then over his shoulder, back at the way he came.
+ */
+export interface Survey {
+  style: 'sweep' | 'snap' | 'jerk' | 'over';
+  /** ms to swing the torch to the next point. */
+  move: number;
+  /** ms it rests there. */
+  dwell: number;
+}
+export const SURVEY: Record<PatternId, Survey> = {
+  pedant: { style: 'sweep', move: 300, dwell: 180 },
+  brawler: { style: 'snap', move: 40, dwell: 100 },
+  sadist: { style: 'jerk', move: 60, dwell: 150 },
+  returner: { style: 'over', move: 150, dwell: 130 },
+  arson: { style: 'sweep', move: 380, dwell: 110 },
+};

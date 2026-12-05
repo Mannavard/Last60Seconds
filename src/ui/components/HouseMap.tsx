@@ -95,7 +95,7 @@ export function HouseMap() {
   // At a stop he narrows his eyes only now and then — one stop in four, decided once per stop.
   if (pose !== 'stop') squint.current.key = '';
   else if (squint.current.key !== `${h?.x},${h?.y}`) squint.current = { key: `${h?.x},${h?.y}`, on: Math.random() < 0.25 };
-  const eyeMood = pose === 'stop' ? (squint.current.on ? 'squint' : '') : pose === 'raise' ? 'wide' : pose === 'twitch' ? 'twitch' : pose === 'match' ? 'glint' : pose === 'look' ? 'scan' : '';
+  const eyeMood = pose === 'stop' ? (squint.current.on ? 'squint' : '') : pose === 'raise' ? 'wide' : pose === 'twitch' ? 'twitch' : pose === 'lean' ? 'squint' : pose === 'look' ? 'scan' : '';
 
   // Light under the front door in the last seconds before he comes in (not when he's already inside).
   const doorLight = phase.value === 'door' && timeLeft.value <= 3.5 && n.lair === null;
@@ -257,7 +257,11 @@ export function HouseMap() {
         {inPurge && h && hunterSeen && (
           <div
             class={`hunter${hunterPose.value ? ` hunter--${hunterPose.value}` : ''}${limp.value ? ' hunter--limp' : ''}${shade ? ' hunter--shade' : ''}`}
-            style={{ left: pct(h.x - 0.2 + sw.x, house.w), top: pct(h.y + 0.967 - look.rows * cell + sw.y, house.h), width: pct(1.4, house.w), '--step': glide }}
+            style={{
+              left: pct(h.x - 0.2 + sw.x, house.w), top: pct(h.y + 0.967 - look.rows * cell + sw.y, house.h), width: pct(1.4, house.w), '--step': glide,
+              // Leaning in: toward where he looks.
+              '--lx': `${(Math.cos(rad) * 14).toFixed(1)}%`, '--ly': `${(Math.sin(rad) * 7).toFixed(1)}%`, '--lr': `${(Math.cos(rad) * 8).toFixed(1)}deg`,
+            }}
             aria-hidden="true"
           >
             <span class="hunter__body" style={{ '--rows': look.rows, '--eye-y': look.eyeY, '--eye-l': look.eyeL, '--eye-r': look.eyeR }}>

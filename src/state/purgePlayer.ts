@@ -5,7 +5,7 @@ import type { Observation } from '../core/observe';
 import type { Point } from '../core/types';
 import type { FireResult } from '../core/fire';
 import { BALANCE } from '../data/balance';
-import { BALK_PAUSE, BLOCK_PAUSE, EAR_LISTEN, GAIT, LIGHT_PAUSE, OUT_PAUSE } from '../data/gait';
+import { BALK_PAUSE, BLOCK_PAUSE, EAR_HALT, EAR_LISTEN, GAIT, LIGHT_PAUSE, LOOKBACK, OUT_PAUSE, OVER_SHOULDER, SURVEY, SURVEY_MARKS, SUSPICION } from '../data/gait';
 import type { BeatKind } from '../core/night';
 import { limitedViewRooms, night, purge } from './night';
 import { awardClues, awardNotes, recordDeath, recordObservations, run } from './run';
@@ -23,8 +23,11 @@ export const hunter = signal<Point | null>(null);
 /**
  * What he is doing right now. No marks over his head: a stop at a spot looks the same
  * whether he strikes or walks on — only the short windup ('raise') gives the blow away.
+ * 'halt': stopped dead, stiff; 'lean': leaning in toward a hiding place, eyes narrowed.
  */
-export type Pose = '' | 'stop' | 'raise' | 'look' | 'twitch' | 'match';
+export type Pose = '' | 'stop' | 'raise' | 'look' | 'twitch' | 'halt' | 'lean';
+/** How hard he peers, 0..1: the torch beam narrows and reaches further. */
+export const focus = signal(0);
 export const hunterPose = signal<Pose>('');
 /** Which way he faces, degrees (0 = right, 90 = down): his torch points there. */
 export const facing = signal(0);
@@ -97,6 +100,7 @@ export function resetPurge(): void {
   held.value = false;
   hunter.value = null;
   hunterPose.value = '';
+  focus.value = 0;
   facing.value = 0;
   stepMs.value = 110;
   limp.value = false;
@@ -140,17 +144,59 @@ export async function playPurge(): Promise<void> {
     const h = hunter.value;
     if (h && (to.x !== h.x || to.y !== h.y)) facing.value = (Math.atan2(to.y - h.y, to.x - h.x) * 180) / Math.PI;
   };
-  // Looking around: the torch swings one way, the other, and back.
-  const lookAround = async (ms: number): Promise<boolean> => {
-    const base = facing.value;
-    hunterPose.value = 'look';
-    for (const turn of [-80, 75, -30, 0]) {
-      facing.value = base + turn;
-      if (!(await wait(ms / 4, my))) return false;
+  /** An angle in -180..180, so nothing downstream ever counts a turn the long way. */
+  const norm = (a: number) => ((((a % 360) + 540) % 360) - 180);
+  /** Swings the torch to `to` degrees over `ms`, the short way round. */
+  const turnTo = async (to: number, ms: number): Promise<boolean> => {
+    const from = facing.value;
+    const delta = ((((to - from) % 360) + 540) % 360) - 180;
+    const n = Math.max(1, Math.round(ms / 45));
+    for (let i = 1; i <= n; i++) {
+      facing.value = norm(from + (delta * i) / n);
+      if (!(await wait(ms / n, my))) return false;
     }
+    return true;
+  };
+  const angleTo = (spot: number) => {
+    const h = hunter.value!;
+    const c = centre(spot);
+    return (Math.atan2(c.y - h.y, c.x - h.x) * 180) / Math.PI;
+  };
+  /**
+   * In a doorway he looks the room over, each in his own way (data/gait.ts SURVEY): the pedant's torch
+   * goes slowly from hiding place to hiding place; the brawler's jerks hop-hop-hop over the room; the
+   * sadist's darts and comes back to one; the returner looks it over — then back over his shoulder.
+   */
+  const survey = async (room: number | undefined): Promise<boolean> => {
+    const sv = SURVEY[killer.pattern];
+    const base = facing.value;
+    const rel = (a: number) => ((((a - base) % 360) + 540) % 360) - 180;
+    // The hiding places in front of him, left to right; an empty room gets looked over in quarters.
+    let marks = (room === undefined ? [] : n.spots.filter((s) => s.roomId === room).map((s) => rel(angleTo(s.index))))
+      .filter((a) => Math.abs(a) < 135)
+      .sort((a, b) => a - b);
+    if (marks.length > SURVEY_MARKS) marks = Array.from({ length: SURVEY_MARKS }, (_, i) => marks[Math.round((i * (marks.length - 1)) / (SURVEY_MARKS - 1))]);
+    // Hop-hop: one side, the other, back across; the others go over it left to right.
+    if (sv.style === 'snap') marks = [-70, 55, -25, 30];
+    else if (marks.length < 2) marks = [-65, -20, 25, 65];
+    if (sv.style === 'jerk') {
+      marks = [...marks].sort(() => Math.random() - 0.5);
+      marks.push(marks[Math.floor(Math.random() * marks.length)]);
+    }
+    hunterPose.value = sv.style === 'snap' ? 'halt' : 'look';
+    for (const a of marks) {
+      const dwell = sv.style === 'jerk' ? sv.dwell * (0.4 + Math.random() * 1.4) : sv.dwell;
+      if (!(await turnTo(base + a, sv.move)) || !(await wait(dwell, my))) return false;
+    }
+    if (sv.style === 'over') {
+      // Over his shoulder: the way he came.
+      if (!(await turnTo(base + 180, OVER_SHOULDER[0])) || !(await wait(OVER_SHOULDER[1], my))) return false;
+    }
+    if (!(await turnTo(base, sv.style === 'sweep' ? sv.move : 90))) return false;
     hunterPose.value = '';
     return true;
   };
+  const beam = killer.sense !== 'night';
   // Experiment: what you can't see from your spot, you only hear.
   const view = limitedViewRooms();
   const seen = (spot: number) => !view || ghost.value || view.has(n.spots[spot].roomId);
@@ -202,7 +248,7 @@ export async function playPurge(): Promise<void> {
   const beat = async (what: BeatKind, room?: number): Promise<boolean> => {
     switch (what) {
       case 'threshold':
-        return lookAround(between(gait.threshold));
+        return survey(room);
       case 'light':
         sfx.click();
         if (room !== undefined) litRooms.value = [...litRooms.value, room];
@@ -246,40 +292,58 @@ export async function playPurge(): Promise<void> {
 
   /**
    * He stops at a spot: the same whether he hits it or walks on. Long at yours, always.
-   * Returns false if interrupted.
+   * With `doubt` he leans in, narrows his eyes and thinks — longer the more he doubts (a «Подозрение»);
+   * `sure`: back from a double take, he barely stops. Returns false if interrupted.
    */
-  const stopAt = async (spot: number, strike: boolean): Promise<boolean> => {
+  const stopAt = async (spot: number, strike: boolean, doubt?: number, sure = false): Promise<boolean> => {
     sniffing.value = spot;
     hunterPose.value = 'stop';
     const c = centre(spot);
     face({ x: Math.round(c.x), y: Math.round(c.y) });
     const mine = spot === n.playerSpot;
     holding = mine;
-    const total = between(mine ? gait.mine : gait.stop);
-    // What each of them does while standing there.
-    if (killer.sense === 'smell') sfx.sniff();
-    if (killer.pattern === 'sadist') {
-      sfx.knock();
-      hunterPose.value = 'twitch';
-      if (!(await wait(total * 0.45, my))) return false;
-      hunterPose.value = 'stop';
-      if (Math.random() < 0.6) sfx.knock();
-      if (!(await wait(total * 0.55, my))) return false;
-    } else if (killer.pattern === 'arson') {
-      // He strikes a match, holds it… and shakes it out.
-      sfx.match();
-      hunterPose.value = 'match';
-      if (!(await wait(total * 0.6, my))) return false;
-      hunterPose.value = 'stop';
-      if (!(await wait(total * 0.4, my))) return false;
-    } else if (!(await wait(total, my))) return false;
+    if (doubt !== undefined) {
+      const sus = SUSPICION[killer.pattern];
+      let total = sus.think[0] + (sus.think[1] - sus.think[0]) * doubt;
+      if (killer.sense === 'sharp') total *= 1.25;
+      hunterPose.value = 'lean';
+      focus.value = 1;
+      if (killer.sense === 'smell') sfx.sniff();
+      const base = facing.value;
+      if (killer.sense === 'ear') facing.value = base + (Math.random() < 0.5 ? -14 : 14);
+      if (!(await wait(total * 0.5, my))) return false;
+      if (killer.pattern === 'sadist') sfx.knock();
+      if (killer.sense === 'ear') facing.value = base;
+      if (!(await wait(total * 0.5, my))) return false;
+    } else if (sure) {
+      if (!(await wait(260, my))) return false;
+    } else {
+      const total = between(mine ? gait.mine : gait.stop);
+      // What each of them does while standing there.
+      if (killer.sense === 'smell') sfx.sniff();
+      if (killer.pattern === 'sadist') {
+        sfx.knock();
+        hunterPose.value = 'twitch';
+        if (!(await wait(total * 0.45, my))) return false;
+        hunterPose.value = 'stop';
+        if (Math.random() < 0.6) sfx.knock();
+        if (!(await wait(total * 0.55, my))) return false;
+      } else if (!(await wait(total, my))) return false;
+    }
     if (strike) {
       hunterPose.value = 'raise';
       targeting.value = spot;
       if (!(await wait(gait.windup, my))) return false;
     }
+    focus.value = 0;
     holding = false;
     return true;
+  };
+  const walkedOn = (spot: number) => {
+    sniffing.value = null;
+    hunterPose.value = '';
+    focus.value = 0;
+    say(spot === n.playerSpot ? `Он стоял прямо у твоего укрытия… и ушёл.` : seen(spot) ? `Он постоял у ${spot + 1}… и пошёл дальше.` : 'Шаги стихли где-то в доме… и снова пошли.');
   };
   const tidy = async (): Promise<boolean> => {
     if (!gait.tidy) return true;
@@ -351,11 +415,18 @@ export async function playPurge(): Promise<void> {
       case 'walk': {
         const beats = new Map((step.beats ?? []).map((b) => [b.at, b]));
         const rushFrom = step.rush ? step.path.length - 4 : Infinity;
+        const creep = step.creep ? SUSPICION[killer.pattern].creep : 1;
+        const toward = typeof step.toward === 'number' ? step.toward : null;
+        if (step.creep) focus.value = 0.5;
         for (const [i, pt] of step.path.entries()) {
           const b = beats.get(i);
           if (b && !(await beat(b.what, b.room))) return;
           const fast = i >= rushFrom;
-          let ms = fast ? gait.rush : gait.tile * (1 + (Math.random() * 2 - 1) * gait.jitter);
+          const from = hunter.value;
+          const diagonal = Boolean(from && from.x !== pt.x && from.y !== pt.y);
+          let ms = fast ? gait.rush : gait.tile * (1 + (Math.random() * 2 - 1) * gait.jitter) * (typeof creep === 'number' ? creep : 1);
+          // A diagonal step is longer: the same pace, not a faster one.
+          if (diagonal) ms *= Math.SQRT2;
           steps++;
           if (lame) {
             // Step… drag. The dragging step is slow and the body leans.
@@ -367,9 +438,13 @@ export async function playPurge(): Promise<void> {
             sway.value = pt.x !== (hunter.value?.x ?? pt.x) ? { x: 0, y: k } : { x: k, y: 0 };
           }
           stepMs.value = ms;
-          face(pt);
+          // Creeping up, his eyes stay on it; walking, he looks a couple of steps ahead, not at his feet.
+          if (step.creep && toward !== null) {
+            const c = centre(toward);
+            face({ x: Math.round(c.x), y: Math.round(c.y) });
+          } else face(step.path[Math.min(i + 2, step.path.length - 1)]);
           // Passing close by, his eyes (and the torch) drift toward where you are — and move on.
-          if (me && !fast && !ghost.value && dist() < 5 && Math.random() < 0.3) face({ x: Math.round(me.x + me.w / 2 - 0.5), y: Math.round(me.y + me.h / 2 - 0.5) });
+          if (me && !fast && !step.creep && !ghost.value && dist() < 5 && Math.random() < 0.3) face({ x: Math.round(me.x + me.w / 2 - 0.5), y: Math.round(me.y + me.h / 2 - 0.5) });
           hunter.value = pt;
           tickFire();
           if (cut) break script;
@@ -378,6 +453,7 @@ export async function playPurge(): Promise<void> {
           // Footsteps get louder as he comes closer to you.
           const near = Math.max(0.25, Math.min(1.2, 1.3 - dist() / 12));
           if (lame && !(steps % 2)) sfx.drag();
+          else if (step.creep) sfx.step(0.4 * near);
           else if (fast || steps % 2 || killer.pattern === 'pedant') sfx.step((fast ? 1 : 0.8) * near);
           if (!(await wait(ms, my))) return;
         }
@@ -387,7 +463,8 @@ export async function playPurge(): Promise<void> {
       case 'block':
         // Between you and the door: he stands in the hall and looks the house over.
         say('Он встал в прихожей — между тобой и дверью.');
-        if (!(await lookAround(BLOCK_PAUSE))) return;
+        // He looks the hall over his way (the brawler: hop-hop-hop), then stands.
+        if (!(await survey(hunter.value ? roomAt(hunter.value) : undefined)) || !(await wait(BLOCK_PAUSE * 0.5, my))) return;
         break;
       case 'out':
         hunter.value = null;
@@ -402,13 +479,67 @@ export async function playPurge(): Promise<void> {
         say('Скрип. Он вернулся.');
         if (!(await wait(800, my))) return;
         break;
-      case 'sniff': {
-        if (!(await stopAt(step.spot, false))) return;
-        sniffing.value = null;
-        hunterPose.value = '';
+      case 'notice': {
+        // Passing by, he stops dead: the torch snaps onto it (the pedant only turns to it, slowly).
+        const sus = SUSPICION[killer.pattern];
         const mine = step.spot === n.playerSpot;
-        say(mine ? `Он стоял прямо у твоего укрытия… и ушёл.` : seen(step.spot) ? `Он постоял у ${step.spot + 1}… и пошёл дальше.` : 'Шаги стихли где-то в доме… и снова пошли.');
+        holding = mine;
+        sniffing.value = step.spot;
+        focus.value = 0.35;
+        const to = angleTo(step.spot);
+        if (step.startle) {
+          hunterPose.value = 'halt';
+          sfx.board();
+          if (!(await turnTo(to, 60))) return;
+        } else {
+          hunterPose.value = 'look';
+          if (!(await turnTo(to, 520))) return;
+        }
+        const num = step.spot + 1;
+        say(!seen(step.spot) ? 'Шаги оборвались.'
+          : !step.startle ? (mine ? 'Он медленно повернулся к твоему укрытию.' : `Он медленно повернулся к №${num}.`)
+          : beam ? (mine ? 'Он замер. Луч — на твоём укрытии.' : `Он замер. Луч — на №${num}.`)
+          : (mine ? 'Он замер — лицом к твоему укрытию.' : `Он замер — лицом к №${num}.`));
+        const ms = between(killer.sense === 'ear' ? EAR_HALT : sus.halt);
+        if (killer.sense === 'ear') {
+          // He heard something: the head tilts, listening.
+          if (!(await wait(ms * 0.5, my))) return;
+          facing.value = to + 12;
+          if (!(await wait(ms * 0.5, my))) return;
+          facing.value = to;
+        } else if (!(await wait(ms, my))) return;
+        hunterPose.value = 'stop';
+        break;
+      }
+      case 'sniff': {
+        if (!(await stopAt(step.spot, false, step.doubt))) return;
+        walkedOn(step.spot);
         if (!(await tidy())) return;
+        break;
+      }
+      case 'doubt': {
+        // At a spot he will hit, it looks the same: he leans in, thinks — and walks off.
+        if (!(await stopAt(step.spot, false, step.doubt))) return;
+        walkedOn(step.spot);
+        break;
+      }
+      case 'lookback': {
+        // The double take: a few steps off, he turns back to it.
+        const mine = step.spot === n.playerSpot;
+        holding = mine;
+        sniffing.value = step.spot;
+        hunterPose.value = 'halt';
+        focus.value = 0.6;
+        sfx.board();
+        if (!(await turnTo(angleTo(step.spot), 110))) return;
+        say(!seen(step.spot) ? 'Шаги снова стихли.'
+          : mine ? (beam ? 'Он обернулся. Луч — снова на тебе.' : 'Он обернулся — снова к тебе.')
+          : `Он обернулся к №${step.spot + 1}.`);
+        if (!(await wait(between(LOOKBACK), my))) return;
+        hunterPose.value = '';
+        sniffing.value = null;
+        focus.value = 0;
+        holding = false;
         break;
       }
       case 'strike': {
@@ -420,13 +551,14 @@ export async function playPurge(): Promise<void> {
           hunterPose.value = 'raise';
           targeting.value = step.spot;
           if (!(await wait(gait.windup, my))) return;
-        } else if (!(await stopAt(step.spot, true))) return;
+        } else if (!(await stopAt(step.spot, true, step.doubt, step.sure))) return;
         sfx.stab();
         vibrate(step.spot === n.playerSpot ? 400 : 60);
         struck.value = [...struck.value, step.spot];
         targeting.value = null;
         sniffing.value = null;
         hunterPose.value = '';
+        focus.value = 0;
         bloody = true;
         if (!seen(step.spot)) say('Удар где-то в доме.');
         else if (step.rage) say(rageLine ? `…и №${step.spot + 1}!` : `Он в ярости — крушит всё подряд: и №${step.spot + 1}!`);

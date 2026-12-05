@@ -161,7 +161,8 @@
 .hunter--raise img { filter: drop-shadow(0 0 5px rgba(255, 61, 85, 0.95)); }
 .hunter--twitch .hunter__body { animation: twitch 0.5s steps(1) infinite; }
 .hunter--look .hunter__body { animation: breathe 1.6s ease-in-out infinite; }
-.hunter--match img { filter: drop-shadow(0 0 6px rgba(255, 170, 60, 0.95)); animation: flicker 0.18s steps(2) infinite; }
+.hunter--halt .hunter__body { transform: translateY(-4%); transition: transform 0.06s; }
+.hunter--lean .hunter__body { transform: translate(var(--lx), var(--ly)) rotate(var(--lr)); transition: transform 0.7s ease-out; animation: breathe 2.2s ease-in-out infinite; }
 .hunter--limp .hunter__body { transform: rotate(9deg) translateY(4%); }
 /* In the dark: a shadow with eyes, the same shape whatever his height (core/sight.ts). Light shows him. */
 .hunter img { transition: filter 0.35s; }

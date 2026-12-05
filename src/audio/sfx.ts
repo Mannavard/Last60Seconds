@@ -102,8 +102,8 @@ export const sfx = {
   breaker: () => { tone(2000, 0.02, 'square', 0.05); noise(0.09, 0.5, 700); tone(70, 0.18, 'square', 0.07, -30); later(120, () => tone(50, 0.5, 'sine', 0.05, -20)); },
   /** A long uneasy breath out. */
   exhale: () => noise(0.55, 0.12, 450),
-  /** A match struck — and no whoosh after it. */
-  match: () => { noise(0.08, 0.3, 4000); later(90, () => noise(0.35, 0.06, 1800)); },
+  /** A floorboard under him as he stops dead: a low groan. */
+  board: () => { tone(120, 0.32, 'sawtooth', 0.035, -35); noise(0.06, 0.12, 400); },
   /** The pedant setting something straight: a soft wooden knock. */
   tidy: () => tone(140, 0.06, 'triangle', 0.08),
   lameSteps: () => { sfx.step(); later(260, sfx.drag); later(620, () => sfx.step()); later(880, sfx.drag); },

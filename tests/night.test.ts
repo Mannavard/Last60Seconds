@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { planPurge, randomKiller } from '../src/core/killer';
 import { buildPurgeScript, createNight, hide, makeRumors, resolveNight, runPurge, search, tracesRoom, type PurgeStep } from '../src/core/night';
-import { distanceMap, isWalkable } from '../src/core/path';
+import { canStep, distanceMap, isWalkable } from '../src/core/path';
+import { SUSPICION } from '../src/data/gait';
 import { Rng } from '../src/core/rng';
 import { BALANCE } from '../src/data/balance';
 import { FULL_POOL, LAYERS } from '../src/data/traits';
@@ -93,7 +94,8 @@ describe('buildPurgeScript', () => {
       for (const step of script as PurgeStep[]) {
         if (step.kind === 'walk') {
           for (const p of step.path) {
-            expect(Math.abs(p.x - pos.x) + Math.abs(p.y - pos.y)).toBe(1);
+            expect(Math.max(Math.abs(p.x - pos.x), Math.abs(p.y - pos.y))).toBe(1);
+            expect(canStep(night.house, pos.x, pos.y, p.x - pos.x, p.y - pos.y)).toBe(true);
             expect(isWalkable(night.house, p.x, p.y)).toBe(true);
             pos = p;
           }
@@ -132,7 +134,8 @@ describe('how he moves (suspense beats)', () => {
         if (st.kind === 'walk') {
           for (const b of st.beats ?? []) expect(b.at).toBeLessThan(st.path.length);
           for (const p of st.path) {
-            expect(Math.abs(p.x - pos.x) + Math.abs(p.y - pos.y)).toBe(1);
+            expect(Math.max(Math.abs(p.x - pos.x), Math.abs(p.y - pos.y))).toBe(1);
+            expect(canStep(night.house, pos.x, pos.y, p.x - pos.x, p.y - pos.y)).toBe(true);
             pos = p;
           }
           if (st.rush) expect(['brawler', 'sadist']).toContain(killer.pattern);
@@ -187,8 +190,9 @@ describe('how he moves (suspense beats)', () => {
           if (b.what !== 'listen' && b.what !== 'glance') continue;
           mid++;
           const [p, a, q] = [st.path[b.at - 2], st.path[b.at - 1], st.path[b.at]];
-          const d = { x: a.x - p.x, y: a.y - p.y };
-          expect({ x: q.x - a.x, y: q.y - a.y }).toEqual(d);
+          // Walking (near enough) straight: at most a 45° swing, open floor two steps ahead.
+          const d = { x: q.x - a.x, y: q.y - a.y };
+          expect(Math.abs(a.x - p.x - d.x) + Math.abs(a.y - p.y - d.y)).toBeLessThanOrEqual(1);
           expect(isWalkable(night.house, a.x + 2 * d.x, a.y + 2 * d.y)).toBe(true);
         }
       }
@@ -204,24 +208,28 @@ describe('fake-out stops', () => {
       hide(night, rng.int(0, 9));
       const plan = planPurge(night.spots, killer, { clearCount: night.clearCount, house: night.house });
       const script = buildPurgeScript(rng, night, plan);
-      let pos = night.house.entry;
       for (let i = 0; i < script.length; i++) {
         const st = script[i];
         if (st.kind === 'sniff' && !night.spots[st.spot].tags.has('noise')) {
           sniffs++;
-          // Where he stood before walking to the sniffed spot, and the target he went on to.
-          const walkIn = script[i - 1].kind === 'walk' ? (script[i - 1] as Extract<PurgeStep, { kind: 'walk' }>).path.length : 0;
-          const next = script[i + 1];
-          const walkOn = next.kind === 'walk' ? next.path.length : 0;
-          const origin = walkIn ? prevPos : pos;
+          // His way to it (a «Подозрение» splits it: walk, notice, creep) and on to where he was going.
+          const walks = (from: number, dir: 1 | -1) => {
+            let n = 0;
+            for (let j = from; j >= 0 && j < script.length; j += dir) {
+              const x = script[j];
+              if (x.kind === 'walk') n += x.path.length;
+              else if (x.kind !== 'notice' && x.kind !== 'lookback') break;
+            }
+            return n;
+          };
+          const walkIn = walks(i - 1, -1);
+          const walkOn = walks(i + 1, 1);
+          const origin = walkStart(script, i, night.house.entry);
+          const next = script.slice(i + 1).find((x) => (x.kind === 'walk' && x.toward !== st.spot) || x.kind === 'strike')!;
           const target = night.spots[(next.kind === 'walk' ? next.toward : (next as { spot: number }).spot) as number];
           const dist = distanceMap(night.house, origin);
           const direct = Math.min(...target.adj.map((p) => (dist[p.y][p.x] < 0 ? Infinity : dist[p.y][p.x])));
           expect(walkIn + walkOn - direct).toBeLessThanOrEqual(BALANCE.detour.maxExtra);
-        }
-        if (st.kind === 'walk') {
-          prevPos = pos;
-          pos = st.path[st.path.length - 1];
         }
       }
     }
@@ -229,7 +237,118 @@ describe('fake-out stops', () => {
   });
 });
 
-let prevPos = { x: 0, y: 0 };
+/** Where he stood before the walks that led up to step i. */
+function walkStart(script: readonly PurgeStep[], i: number, entry: { x: number; y: number }) {
+  let j = i - 1;
+  while (j >= 0 && (script[j].kind === 'walk' || script[j].kind === 'notice')) j--;
+  let pos = entry;
+  for (let m = 0; m <= j; m++) {
+    const x = script[m];
+    if (x.kind === 'walk') pos = x.path[x.path.length - 1];
+    if (x.kind === 'back' || x.kind === 'enter') pos = x.at;
+  }
+  return pos;
+}
+
+describe('«Подозрение»', () => {
+  const full = Array.from({ length: 300 }, (_, i) => {
+    const rng = new Rng(7700 + i);
+    const killer = randomKiller(rng, FULL_POOL);
+    const night = createNight(rng, killer, { orientation: i % 2 ? 'portrait' : 'landscape' });
+    hide(night, i % 10);
+    const plan = planPurge(night.spots, killer, { clearCount: night.clearCount, house: night.house });
+    return { rng, killer, night, plan, script: buildPurgeScript(rng.fork('s'), night, plan, { killer, arson: killer.pattern === 'arson' }) };
+  });
+
+  it('he stops, creeps up to the spot and leans in there; never more than a few a night', () => {
+    let seen = 0;
+    for (const { killer, night, plan, script } of full) {
+      expect(script.filter((s) => s.kind === 'notice').length).toBeLessThanOrEqual(BALANCE.suspect.max);
+      let pos = night.house.entry;
+      for (let i = 0; i < script.length; i++) {
+        const st = script[i];
+        if (st.kind === 'walk') pos = st.path[st.path.length - 1];
+        if (st.kind !== 'notice') continue;
+        seen++;
+        expect(st.startle).toBe(SUSPICION[killer.pattern].startle);
+        // Then the last tiles to it, and he stands at it: thinking, at a spot he'll hit or not.
+        let j = i + 1;
+        if (script[j].kind === 'walk') {
+          const w = script[j] as Extract<PurgeStep, { kind: 'walk' }>;
+          expect(w.toward).toBe(st.spot);
+          expect(w.path.length).toBeLessThanOrEqual(BALANCE.suspect.creep);
+          expect(Boolean(w.creep || w.rush)).toBe(true);
+          pos = w.path[w.path.length - 1];
+          j++;
+        }
+        const at = script[j];
+        expect(['sniff', 'doubt', 'strike']).toContain(at.kind);
+        expect((at as { spot: number }).spot).toBe(st.spot);
+        expect(night.spots[st.spot].adj).toContainEqual(pos);
+        if (at.kind === 'sniff') expect(plan.targets).not.toContain(st.spot);
+        else expect(plan.targets).toContain(st.spot);
+        if (at.kind !== 'strike') expect((at as { doubt?: number }).doubt).toBeGreaterThan(0);
+      }
+      // The brawler's stops are plain: when he freezes, he hits.
+      if (killer.pattern === 'brawler') for (const s of script) if (s.kind === 'sniff') expect(s.doubt).toBeUndefined();
+    }
+    expect(seen).toBeGreaterThan(150);
+  });
+
+  it('the double take is the sadist\'s and the returner\'s: he walks off, turns back — and hits only what was on his list', () => {
+    let takes = 0;
+    for (const { killer, plan, script } of full) {
+      for (let i = 0; i < script.length; i++) {
+        const st = script[i];
+        if (st.kind !== 'lookback') continue;
+        takes++;
+        expect(['sadist', 'returner']).toContain(killer.pattern);
+        const before = script.slice(0, i).reverse().find((s) => s.kind === 'sniff' || s.kind === 'doubt') as { kind: string; spot: number };
+        expect(before.spot).toBe(st.spot);
+        if (before.kind === 'doubt') {
+          const strike = script.slice(i).find((s) => s.kind === 'strike') as Extract<PurgeStep, { kind: 'strike' }>;
+          expect(strike.spot).toBe(st.spot);
+          expect(strike.sure).toBe(true);
+        } else expect(plan.targets).not.toContain(st.spot);
+      }
+    }
+    expect(takes).toBeGreaterThan(10);
+  });
+
+  it('it looks the same at your spot whether he hits it or not; the longest doubt is at the one next on his list', () => {
+    const at = (want: boolean) => full.flatMap(({ plan, script }) => script.flatMap((s) => (s.kind === 'sniff' && s.doubt !== undefined && (s.spot === plan.nextInLine) === want ? [s.doubt] : [])));
+    const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
+    expect(mean(at(true))).toBeGreaterThan(mean(at(false)));
+  });
+
+  it('he looks a room over from inside it, not from the doorway', () => {
+    let inside = 0;
+    let all = 0;
+    for (const { night, script } of full) {
+      for (const st of script) {
+        if (st.kind !== 'walk') continue;
+        for (const b of st.beats ?? []) {
+          if (b.what !== 'threshold' || b.at < 1) continue;
+          all++;
+          // He stands on path[at - 1]: in the room, and a step past its first tile.
+          const p = st.path[b.at - 1];
+          const before = st.path[b.at - 2];
+          if (night.house.roomOf[p.y][p.x] === b.room && before && night.house.roomOf[before.y][before.x] === b.room) inside++;
+        }
+      }
+    }
+    expect(all).toBeGreaterThan(100);
+    expect(inside / all).toBeGreaterThan(0.75);
+  });
+
+  it('he walks any way, not only along the grid', () => {
+    const diag = full.flatMap(({ night, script }) => {
+      let pos = night.house.entry;
+      return script.flatMap((s) => (s.kind === 'walk' ? s.path.map((p) => { const d = p.x !== pos.x && p.y !== pos.y; pos = p; return d; }) : []));
+    });
+    expect(diag.filter(Boolean).length / diag.length).toBeGreaterThan(0.15);
+  });
+});
 
 describe('resolveNight', () => {
   it('dies on a target, survives elsewhere; only the evidence gives a hard fact', () => {

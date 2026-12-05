@@ -8,6 +8,7 @@ import { chooseFires, resolveFire, type FireFate, type FireResult, type Ignition
 import { chooseLair, tellFor } from './intruder';
 import { AMBUSH_SEEN, LAIR_TRACE } from '../data/intruder';
 import { distanceMap, findPath, isWalkable } from './path';
+import { SUSPICION } from '../data/gait';
 import { shapeSeenClose } from './sight';
 import type { Rng } from './rng';
 import type { House, NightSpot, Orientation, Point } from './types';
@@ -214,16 +215,29 @@ export type PurgeStep =
    * `rush`: he runs the last tiles (the brawler). `beats`: where he stops on the way and why —
    * presentation only, the outcome never depends on them.
    */
-  | { kind: 'walk'; path: Point[]; toward: number | 'exit'; rush?: boolean; beats?: WalkBeat[] }
-  | { kind: 'sniff'; spot: number }
+  | { kind: 'walk'; path: Point[]; toward: number | 'exit'; rush?: boolean; creep?: boolean; beats?: WalkBeat[] }
+  /**
+   * «Подозрение»: he stops dead, the torch on a spot; `startle` — a jolt (not the pedant's calm turn).
+   * A `creep` walk up to it follows, then he leans in and thinks (`doubt` on the sniff / doubt / strike).
+   */
+  | { kind: 'notice'; spot: number; startle: boolean }
+  /** A stop at a spot he won't hit. `doubt` 0..1: he leaned in and thought — longer the nearer it came to his list. */
+  | { kind: 'sniff'; spot: number; doubt?: number }
+  /** He leans in at a spot he WILL hit — and walks off, as if he let it go (a lookback and the blow follow). */
+  | { kind: 'doubt'; spot: number; doubt: number }
+  /** The double take: a few steps off he turns back, the torch on it again. */
+  | { kind: 'lookback'; spot: number }
   /** The brawler stands in the hall first, between you and the door. */
   | { kind: 'block' }
   /** The returner walks out of the house… */
   | { kind: 'out' }
   /** …and comes back in. */
   | { kind: 'back'; at: Point }
-  /** `rage`: the sadist's fit — this blow follows the one before it without a pause. */
-  | { kind: 'strike'; spot: number; order: number; rage?: boolean }
+  /**
+   * `rage`: the sadist's fit — this blow follows the one before it without a pause.
+   * `doubt`: he leaned in and thought first; `sure`: back from a double take, he doesn't think again.
+   */
+  | { kind: 'strike'; spot: number; order: number; rage?: boolean; doubt?: number; sure?: boolean }
   /** `tick`: on the fire clock, when there is a fire. */
   | { kind: 'leave'; tick?: number };
 
@@ -283,9 +297,10 @@ export function buildPurgeScript(rng: Rng, night: NightState, plan: PurgePlan, o
   const clear = (path: Point[], i: number): boolean => {
     if (i < 2 || i >= path.length) return false;
     const a = path[i - 1];
-    const dx = a.x - path[i - 2].x;
-    const dy = a.y - path[i - 2].y;
-    return path[i].x - a.x === dx && path[i].y - a.y === dy && isWalkable(house, a.x + 2 * dx, a.y + 2 * dy);
+    const d = { x: path[i].x - a.x, y: path[i].y - a.y };
+    // Walking (near enough) straight: the step before swings at most 45° from this one.
+    const turn = Math.abs(a.x - path[i - 2].x - d.x) + Math.abs(a.y - path[i - 2].y - d.y);
+    return turn <= 1 && isWalkable(house, a.x + d.x, a.y + d.y) && isWalkable(house, a.x + 2 * d.x, a.y + 2 * d.y);
   };
 
   /** `out`: on his way out of the house, done with it — no more looking the rooms over. */
@@ -305,8 +320,17 @@ export function buildPurgeScript(rng: Rng, night: NightState, plan: PurgePlan, o
           : killer.sense === 'night' ? null
           : out ? null
           : 'threshold';
-        if (what) beats.push({ at: i, what, room: r });
-      } else if (i > 1 && i < path.length - 2 && g.chance(listen) && clear(path, i)) beats.push({ at: i, what: 'listen' });
+        // The switch and the fear are at the door; to look the room over he steps into it first
+        // (up to two tiles in), so the torch goes over the room — not back into the doorway.
+        let at = i;
+        if (what === 'threshold') for (let k = 2; k >= 1; k--) {
+          if (i + k < path.length && path.slice(i, i + k).every((q) => roomAt(q) === r)) {
+            at = i + k;
+            break;
+          }
+        }
+        if (what) beats.push({ at, what, room: r });
+      } else if (i > 1 && i < path.length - 2 && !beats.some((b) => b.at === i) && g.chance(listen) && clear(path, i)) beats.push({ at: i, what: 'listen' });
       if (r >= 0) room = r;
     });
     if (pattern === 'returner' && path.length > 6 && g.chance(0.45)) {
@@ -316,16 +340,46 @@ export function buildPurgeScript(rng: Rng, night: NightState, plan: PurgePlan, o
     return beats.sort((a, b) => a.at - b.at);
   };
 
-  const walkTo = (goals: Point[], toward: number | 'exit') => {
+  const go = (path: Point[], toward: number | 'exit', how: { creep?: boolean; rush?: boolean } = {}) => {
+    if (!path.length) return;
+    const beats = how.creep || how.rush ? [] : beatsOn(path, toward === 'exit');
+    const rush = how.rush || (!how.creep && pattern === 'brawler' && toward !== 'exit' && path.length > 2 && g.chance(0.65));
+    steps.push({ kind: 'walk', path, toward, ...(rush ? { rush } : {}), ...(how.creep ? { creep: true } : {}), ...(beats.length ? { beats } : {}) });
+    pos = path[path.length - 1];
+    if (clock !== null) clock += path.length;
+  };
+  const route = (goals: Point[], toward: number | 'exit'): Point[] => {
     const path = findPath(house, pos, goals);
     if (path === null) throw new Error(`buildPurgeScript: unreachable ${String(toward)}`);
-    if (path.length) {
-      const beats = beatsOn(path, toward === 'exit');
-      const rush = pattern === 'brawler' && toward !== 'exit' && path.length > 2 && g.chance(0.65);
-      steps.push({ kind: 'walk', path, toward, ...(rush ? { rush } : {}), ...(beats.length ? { beats } : {}) });
-      pos = path[path.length - 1];
-      if (clock !== null) clock += path.length;
-    }
+    return path;
+  };
+  const walkTo = (goals: Point[], toward: number | 'exit') => go(route(goals, toward), toward);
+
+  /* «Подозрение» (data/gait.ts): its own stream too — never changes where he goes or whom he hits. */
+  const sus = pattern ? SUSPICION[pattern] : null;
+  let suspicions = 0;
+  const others = plan.ranking.filter((r) => !plan.targets.includes(r.index)).map((r) => r.index);
+  /** How much he doubts at a spot: at one he'll pass, the nearer it came to his list the longer; at a target — any. */
+  const doubtAt = (spot: number): number => {
+    const i = others.indexOf(spot);
+    const base = i < 0 ? 0.35 + g.next() * 0.65 : 1 - (0.8 * i) / Math.max(1, others.length - 1);
+    return Math.round(Math.max(0.05, Math.min(1, base + (g.next() - 0.5) * 0.2)) * 100) / 100;
+  };
+  const wants = (chance: number) => Boolean(sus) && suspicions < BALANCE.suspect.max && g.chance(chance);
+  /** He walks up to a spot — passing by, he stops dead, then creeps the last tiles to it. */
+  const approach = (spot: number, suspicious: boolean) => {
+    const path = route(spots[spot].adj, spot);
+    if (!suspicious || !sus) return go(path, spot);
+    suspicions++;
+    const k = Math.min(BALANCE.suspect.creep, path.length);
+    go(path.slice(0, path.length - k), spot);
+    steps.push({ kind: 'notice', spot, startle: sus.startle });
+    go(path.slice(path.length - k), spot, sus.creep === 'rush' ? { rush: true } : { creep: true });
+  };
+  /** The first tiles of his way on from here (to `goals`): far enough to look back from. */
+  const offTo = (goals: Point[]): Point[] | null => {
+    const path = findPath(house, pos, goals);
+    return path && path.length >= 4 ? path.slice(0, 2) : null;
   };
 
   plan.targets.forEach((t, k) => {
@@ -368,14 +422,40 @@ export function buildPurgeScript(rng: Rng, night: NightState, plan: PurgePlan, o
           });
         if (cand.length) {
           const player = night.playerSpot;
-          const d = player !== null && cand.includes(player) && rng.chance(playerBias) ? player : rng.pick(cand);
+          // What draws him is what he wants: the spots nearest to his list, more often.
+          const d = player !== null && cand.includes(player) && rng.chance(playerBias) ? player : pickByRank(rng, cand, others);
           visited.add(d);
           detours++;
-          walkTo(spots[d].adj, d);
-          steps.push({ kind: 'sniff', spot: d });
+          const suspicious = wants(sus?.onDetour ?? 0);
+          approach(d, suspicious);
+          steps.push(suspicious ? { kind: 'sniff', spot: d, doubt: doubtAt(d) } : { kind: 'sniff', spot: d });
+          // The double take: a few steps on toward where he's going, he turns back to it.
+          const off = suspicious && sus && g.chance(sus.release) ? offTo(spots[t].adj) : null;
+          if (off) {
+            go(off, t);
+            steps.push({ kind: 'lookback', spot: d });
+          }
         }
       }
-      walkTo(spots[t].adj, t);
+      const suspicious = !comeback && wants(sus?.onTarget ?? 0);
+      approach(t, suspicious);
+      if (suspicious && sus && g.chance(sus.release)) {
+        // He leans in, thinks — walks off as if letting it go, turns back… and comes for it.
+        const next = plan.targets[k + 1];
+        const off = offTo(next !== undefined && !(plan.rage?.spots.includes(next)) ? spots[next].adj : [house.entry]);
+        if (off) {
+          steps.push({ kind: 'doubt', spot: t, doubt: doubtAt(t) });
+          go(off, t);
+          steps.push({ kind: 'lookback', spot: t });
+          go(route(spots[t].adj, t), t, sus.creep === 'rush' ? { rush: true } : { creep: true });
+          steps.push({ kind: 'strike', spot: t, order: k + 1, sure: true });
+          return;
+        }
+      }
+      if (suspicious) {
+        steps.push({ kind: 'strike', spot: t, order: k + 1, doubt: doubtAt(t) });
+        return;
+      }
     }
     steps.push({ kind: 'strike', spot: t, order: k + 1, ...(rage ? { rage } : {}) });
   });
@@ -392,6 +472,17 @@ export function buildPurgeScript(rng: Rng, night: NightState, plan: PurgePlan, o
   walkTo([house.entry], 'exit');
   steps.push(clock !== null ? { kind: 'leave', tick: clock } : { kind: 'leave' });
   return steps;
+}
+
+/** One of `cand`, the higher in his ranking (`order`, most wanted first) the likelier. */
+function pickByRank(rng: Rng, cand: readonly number[], order: readonly number[]): number {
+  const w = cand.map((i) => {
+    const at = order.indexOf(i);
+    return at < 0 ? 1 : order.length - at + 1;
+  });
+  let r = rng.next() * w.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < cand.length; i++) if ((r -= w[i]) < 0) return cand[i];
+  return cand[cand.length - 1];
 }
 
 /** Steps from the distance map's origin to the nearest tile next to a spot. */

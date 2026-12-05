@@ -3,7 +3,7 @@ import type { House } from '../../core/types';
 import type { Killer } from '../../data/traits';
 import { sfx } from '../../audio/sfx';
 import { drawLight, lookOf } from '../../render/light';
-import { facing, hunter, litRooms, speed, stepMs, sway } from '../../state/purgePlayer';
+import { facing, focus, hunter, litRooms, speed, stepMs, sway } from '../../state/purgePlayer';
 
 /** A switched-on room flickers as the bulb catches: on, dim, on. */
 const SWITCH_ON: readonly [ms: number, level: number][] = [[0, 0], [60, 1], [130, 0.3], [210, 1]];
@@ -39,6 +39,7 @@ export function HuntLight({ house, killer, on }: { house: House; killer: Killer 
     let movedAt = 0;
     let glide = 1;
     let face = facing.peek();
+    let peer = 0;
     let last = performance.now();
     let raf = 0;
 
@@ -59,10 +60,16 @@ export function HuntLight({ house, killer, on }: { house: House; killer: Killer 
         const k = Math.min(1, (now - movedAt) / Math.max(1, glide));
         pos = { x: from.x + (to.x - from.x) * k, y: from.y + (to.y - from.y) * k };
       }
-      // The torch turns quickly but not instantly, like a hand swinging it.
+      // The torch turns quickly but not instantly, like a hand swinging it — and always the short way
+      // round: from 170° to -170° is 20° past his shoulder, not a spin of 340° behind his back.
       const dt = now - last;
       last = now;
-      face += (facing.peek() - face) * (1 - Math.exp(-dt / 70));
+      const turn = ((((facing.peek() - face) % 360) + 540) % 360) - 180;
+      face += turn * (1 - Math.exp(-dt / 70));
+      // Peering: the beam narrows and reaches further, slowly, the way eyes narrow.
+      peer += (focus.peek() - peer) * (1 - Math.exp(-dt / 260));
+      const t = look.torch;
+      const torch = t && peer > 0.01 ? { range: t.range * (1 + 0.25 * peer), half: t.half * (1 - 0.5 * peer), power: Math.min(1, t.power * (1 + 0.2 * peer)) } : t;
       const lit = new Map<number, number>();
       for (const id of litRooms.peek()) {
         if (!litAt.has(id)) litAt.set(id, now);
@@ -70,7 +77,7 @@ export function HuntLight({ house, killer, on }: { house: House; killer: Killer 
       }
       const flicker = 0.96 + Math.sin(now / 97) * 0.02 + Math.sin(now / 41) * 0.02;
       const power = look.mains ? 1 : levelAt(CUT, now - start);
-      drawLight(d, w, scratch, { house, look, power, at: pos, facing: face, lit, flicker });
+      drawLight(d, w, scratch, { house, look: torch === t ? look : { ...look, torch }, power, at: pos, facing: face, lit, flicker });
       raf = requestAnimationFrame(frame);
     };
     raf = requestAnimationFrame(frame);

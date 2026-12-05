@@ -46,43 +46,64 @@ function crowding(g: Grid, x: number, y: number): number {
 const HUG = 1;
 const TURN = 2;
 const STEP = 1_000_000;
+const DIAG = 1_414_214;
+
+/** The 8 ways to step, clockwise from east: a turn costs by how far it swings. */
+const WAYS: readonly Point[] = [
+  { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }, { x: -1, y: 1 },
+  { x: -1, y: 0 }, { x: -1, y: -1 }, { x: 0, y: -1 }, { x: 1, y: -1 },
+];
+
+/** One step from (x, y) by (dx, dy): onto floor, and a diagonal never squeezes past a corner. */
+export function canStep(g: Grid, x: number, y: number, dx: number, dy: number): boolean {
+  if (!isWalkable(g, x + dx, y + dy)) return false;
+  return !dx || !dy || (isWalkable(g, x + dx, y) && isWalkable(g, x, y + dy));
+}
 
 /**
- * Shortest path from `from` to the nearest of `goals`: among the shortest ones, the one a person
- * would walk — through the middle of a room rather than along its walls, and turning as few times
- * as it can (no walking into a corner to turn there).
+ * Shortest path from `from` to the nearest of `goals`, the way a person walks it: any direction,
+ * not only along the grid — diagonally, and in straight lines across a room at whatever angle,
+ * through the middle of it rather than along its walls, turning as seldom as it can.
+ * Each step goes to one of the 8 tiles around (never squeezing between two corners).
  * Returned path excludes `from` and ends on a goal. `[]` if already on a goal, `null` if unreachable.
  */
 export function findPath(g: Grid, from: Point, goals: readonly Point[]): Point[] | null {
+  const grid = gridPath(g, from, goals);
+  return grid && straighten(g, from, grid);
+}
+
+/** The shortest 8-way path over the grid, through the middle of rooms and with few turns. */
+function gridPath(g: Grid, from: Point, goals: readonly Point[]): Point[] | null {
   const key = (p: Point) => p.y * g.w + p.x;
   const goalSet = new Set(goals.map(key));
   if (goalSet.has(key(from))) return [];
-  // A state is a tile and the direction he came into it by (4 = where he starts).
-  const S = (k: number, d: number) => k * 5 + d;
-  const best = new Map<number, number>([[S(key(from), 4), 0]]);
+  // A state is a tile and the direction he came into it by (8 = where he starts).
+  const S = (k: number, d: number) => k * 9 + d;
+  const best = new Map<number, number>([[S(key(from), 8), 0]]);
   const prev = new Map<number, number>();
   const heap = new Heap();
-  heap.push(0, S(key(from), 4));
+  heap.push(0, S(key(from), 8));
   while (heap.size) {
     const [cost, st] = heap.pop();
     if (cost !== best.get(st)) continue;
-    const k = Math.floor(st / 5);
-    const dIn = st % 5;
+    const k = Math.floor(st / 9);
+    const dIn = st % 9;
     if (goalSet.has(k)) {
       const path: Point[] = [];
-      for (let cur: number | undefined = st; cur !== undefined && Math.floor(cur / 5) !== key(from); cur = prev.get(cur)) {
-        const t = Math.floor(cur / 5);
+      for (let cur: number | undefined = st; cur !== undefined && Math.floor(cur / 9) !== key(from); cur = prev.get(cur)) {
+        const t = Math.floor(cur / 9);
         path.unshift({ x: t % g.w, y: Math.floor(t / g.w) });
       }
       return path;
     }
     const x = k % g.w;
     const y = Math.floor(k / g.w);
-    DIRS.forEach((d, di) => {
+    WAYS.forEach((d, di) => {
+      if (!canStep(g, x, y, d.x, d.y)) return;
       const qx = x + d.x;
       const qy = y + d.y;
-      if (!isWalkable(g, qx, qy)) return;
-      const next = cost + STEP + HUG * crowding(g, qx, qy) + (dIn !== 4 && dIn !== di ? TURN : 0);
+      const swing = dIn === 8 ? 0 : Math.min((di - dIn + 8) % 8, (dIn - di + 8) % 8);
+      const next = cost + (d.x && d.y ? DIAG : STEP) + HUG * crowding(g, qx, qy) + TURN * swing;
       const ns = S(qy * g.w + qx, di);
       const known = best.get(ns);
       if (known !== undefined && known <= next) return;
@@ -92,6 +113,47 @@ export function findPath(g: Grid, from: Point, goals: readonly Point[]): Point[]
     });
   }
   return null;
+}
+
+/** The tiles of a straight line from a to b (excluding a), one step each — or null if it can't be walked. */
+function line(g: Grid, a: Point, b: Point): Point[] | null {
+  const n = Math.max(Math.abs(b.x - a.x), Math.abs(b.y - a.y));
+  const out: Point[] = [];
+  let p = a;
+  for (let i = 1; i <= n; i++) {
+    const q = { x: Math.round(a.x + ((b.x - a.x) * i) / n), y: Math.round(a.y + ((b.y - a.y) * i) / n) };
+    if (!canStep(g, p.x, p.y, q.x - p.x, q.y - p.y)) return null;
+    out.push(q);
+    p = q;
+  }
+  return out;
+}
+
+/**
+ * Pulls a grid path straight: from each point, a straight line to the farthest point further on
+ * that can be walked — and that keeps as far from walls and furniture as the path it replaces.
+ * Never makes it longer (a straight line is the fewest steps), never moves its ends.
+ */
+function straighten(g: Grid, from: Point, path: Point[]): Point[] {
+  const pts = [from, ...path];
+  const out: Point[] = [];
+  let i = 0;
+  while (i < pts.length - 1) {
+    let next = i + 1;
+    let seg: Point[] = [pts[i + 1]];
+    for (let j = pts.length - 1; j > i + 1; j--) {
+      const l = line(g, pts[i], pts[j]);
+      if (!l || l.length > j - i) continue;
+      const tight = Math.max(...pts.slice(i + 1, j + 1).map((p) => crowding(g, p.x, p.y)));
+      if (l.some((p) => crowding(g, p.x, p.y) > tight)) continue;
+      next = j;
+      seg = l;
+      break;
+    }
+    out.push(...seg);
+    i = next;
+  }
+  return out;
 }
 
 /** A plain binary min-heap of [cost, state]. */
