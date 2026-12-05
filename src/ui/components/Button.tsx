@@ -2,10 +2,12 @@ import { toChildArray, type ComponentChildren } from 'preact';
 
 /** ▶ and ◀ in a label become drawn triangles: the heading font has no such glyphs, and the fallback sits off-centre. */
 export function arrows(children: ComponentChildren): ComponentChildren {
-  return toChildArray(children).flatMap((c): ComponentChildren[] => {
+  const list = toChildArray(children);
+  // Solo (no air around it) only when the whole label is arrows: "◀ " + {label} is two children, still a label.
+  const solo = list.every((c) => typeof c === 'string' && /^[\s▶◀]*$/.test(c));
+  return list.flatMap((c): ComponentChildren[] => {
     if (typeof c !== 'string') return [c];
     const parts = c.split(/ *([▶◀]) */).filter(Boolean);
-    const solo = parts.every((p) => p === '▶' || p === '◀');
     return parts.map((part) =>
       part === '▶' || part === '◀'
         ? <span class={`arr arr--${part === '▶' ? 'r' : 'l'}${solo ? ' arr--solo' : ''}`} aria-hidden="true" />

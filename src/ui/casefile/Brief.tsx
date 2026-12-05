@@ -13,7 +13,7 @@ import { progress } from '../../state/progress';
 import { startRun } from '../../state/run';
 import { clearNight } from '../../state/night';
 import { resetPurge } from '../../state/purgePlayer';
-import { Button } from '../components/Button';
+import { arrows, Button } from '../components/Button';
 import { CasePhoto } from '../components/CasePhoto';
 import { RealStory } from '../components/RealStory';
 import { back, go, route } from '../router';
@@ -111,7 +111,7 @@ export function DeskBriefing() {
 
   return (
     <Stage id={`b2-${tab}`}>
-      <button type="button" class="f-back" onClick={back}>◀ В ДЕЛА</button>
+      <button type="button" class="f-back" onClick={back}>{arrows('◀ В ДЕЛА')}</button>
       <Desk>
         <div class={`k-b2 k-b2--${tab}`}>
           <div class="k-b2__tabs" role="tablist">

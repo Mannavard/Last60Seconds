@@ -9,6 +9,7 @@ import { PEOPLE, type Person } from '../../data/people';
 import { progress, updateProgress } from '../../state/progress';
 import { CabinetPanel, CasesPanel, GearPanel, GoalsPanel, hasNews, PeoplePanel, SettingsPanel, TalkPanel } from '../office/panels';
 import { go, reset, route } from '../router';
+import { arrows } from '../components/Button';
 
 /**
  * The office of Department 60 — the game's main screen between cases.
@@ -235,7 +236,7 @@ function PhoneOffice({ initial }: { initial: HubPanel | null }) {
         {tab === 'cases' && <CasesPanel />}
         {tab === 'people' && (talk ? (
           <>
-            <button type="button" class="hub-phone__back" onClick={() => setTalk(null)}>◀ Все люди</button>
+            <button type="button" class="hub-phone__back" onClick={() => setTalk(null)}>{arrows('◀ Все люди')}</button>
             <TalkPanel key={talk} id={talk} />
           </>
         ) : (

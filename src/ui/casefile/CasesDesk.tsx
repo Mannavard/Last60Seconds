@@ -2,7 +2,7 @@ import { useEffect } from 'preact/hooks';
 import { allMemories, dueFugitives, type Progress } from '../../core/progress';
 import { CASES, copycatCase, dailyCase, dailyId, FINAL_CASE, revengeCase, TRAINING_CASE, type CaseInfo } from '../../data/cases';
 import { progress } from '../../state/progress';
-import { Button } from '../components/Button';
+import { arrows, Button } from '../components/Button';
 import { CasePhoto } from '../components/CasePhoto';
 import { go, reset } from '../router';
 import { Desk, Mug, rot, Stage, Stamp } from './parts';
@@ -101,7 +101,7 @@ export function CasesDesk() {
   return (
     <Stage id="cases">
       <Desk>
-        <button type="button" class="f-back" onClick={toOffice}>◀ В ОФИС</button>
+        <button type="button" class="f-back" onClick={toOffice}>{arrows('◀ В ОФИС')}</button>
         {work.length > 0 && (
           <div class="cl-workpile">
             {work.slice(1).map((f) => <WorkFolder key={`u${f.info.id}`} f={f} under />)}
