@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { JSX } from 'preact';
 import { BALANCE } from '../../data/balance';
-import { caseById, caseLabel, DAILY_MIN, isRevengeCase, knownHint, REVENGE_BASE, revengeCase, type CaseInfo } from '../../data/cases';
+import { caseById, caseLabel, DAILY_MIN, isRevengeCase, knownHint, REVENGE_BASE, revengeCase, type BagLook, type CaseInfo } from '../../data/cases';
 import { authority, suspectsFor } from '../../core/run';
 import { difficultyOf } from '../../core/progress';
 import { LAYER_NAMES, TRAITS, type LayerId, type TraitDef } from '../../data/traits';
@@ -27,7 +27,27 @@ const OPIS_LINES = 7;
 const traitName = (l: LayerId, id: string) => (TRAITS[l] as Record<string, TraitDef>)[id]?.name ?? id;
 
 /** One exhibit as it lies in the box. */
-interface Exhibit { title: string; from: string; note?: string; body: JSX.Element }
+interface Exhibit { kind: 'photo' | 'bag' | 'paper'; title: string; from: string; note?: string; body: JSX.Element }
+
+/** Where small loose things lie in a bag: left %, top %, turn. */
+const SCATTER: readonly (readonly [number, number, number])[] = [
+  [14, 14, 20], [46, 6, -35], [72, 20, 70], [24, 50, -60], [56, 44, 15], [80, 56, -20], [8, 76, 45], [40, 80, -80], [66, 82, 30],
+];
+
+/** What lies in an evidence bag, drawn in a few blocks. */
+function BagContents({ look }: { look: BagLook }) {
+  const scatter = (n: number) => SCATTER.slice(0, n).map(([x, y, r], i) => (
+    <i key={i} style={{ left: `${x}%`, top: `${y}%`, transform: `rotate(${r}deg)` }} />
+  ));
+  switch (look) {
+    case 'chips': return <span class="k-bag k-bag--chips">{scatter(9)}</span>;
+    case 'matches': return <span class="k-bag k-bag--matches">{scatter(5)}</span>;
+    case 'wrappers': return <span class="k-bag k-bag--wrappers">{scatter(5)}</span>;
+    case 'cord': return <span class="k-bag k-bag--cord"><i class="k-cord__loop" /><i class="k-cord__tail" /><i class="k-cord__plug" /></span>;
+    case 'cast': return <span class="k-bag k-bag--cast"><i class="k-cast__sole" /><i class="k-cast__heel" /></span>;
+    case 'clock': return <span class="k-bag k-bag--clock"><i class="k-clock__face"><b class="k-clock__h" /><b class="k-clock__m" /></i></span>;
+  }
+}
 
 /** The case as it reaches the desk (desktop): the folder, and the box of what police sent with it. */
 export function DeskBriefing() {
@@ -64,16 +84,17 @@ export function DeskBriefing() {
   }, []);
 
   const exhibits: Exhibit[] = [
-    { title: 'Снимок с места', from: 'Полиция', body: <span class="k-snap"><CasePhoto info={info} /></span> },
+    { kind: 'photo', title: 'Снимок с места', from: 'Полиция', body: <span class="k-snap"><CasePhoto info={info} /></span> },
   ];
+  if (info.bag) exhibits.push({ kind: 'bag', title: info.bag.title, from: info.bag.from, note: info.bag.note, body: <BagContents look={info.bag.look} /> });
   if (known) {
     const t = traitName(known.layer, known.trait);
-    exhibits.push({ title: 'Акт экспертизы', from: 'Экспертиза', note: `${LAYER_NAMES[known.layer]}: ${t}`, body: <p class="k-item__text">{known.text}</p> });
+    exhibits.push({ kind: 'paper', title: 'Акт экспертизы', from: 'Экспертиза', note: `${LAYER_NAMES[known.layer]}: ${t}`, body: <p class="k-item__text">{known.text}</p> });
   }
   if (fugitive) {
     const guesses = Object.entries(fugitive.marks).filter(([, m]) => m === 'yes').map(([k]) => k.split(':') as [LayerId, string]);
     exhibits.push({
-      title: 'Старая доска', from: 'Отдел 60', note: 'твои записи о нём',
+      kind: 'paper', title: 'Старая доска', from: 'Отдел 60', note: 'твои записи о нём',
       body: (
         <div class="k-item__text">
           {fugitive.revealed.map((l) => <p key={l}>{LAYER_NAMES[l]}: <b>{traitName(l, fugitive.killer[l])}</b></p>)}
@@ -122,14 +143,13 @@ export function DeskBriefing() {
                 <span class="c-prong" />
                 <div class="f-paper k-sheet">
                   <h4>ПОТЕРПЕВШИЕ · {victims.length}</h4>
-                  {victims.slice(0, SHOWN_VICTIMS).map((v, i) => (
+                  {victims.slice(0, SHOWN_VICTIMS).map((v) => (
                     <div key={v.name} class="k-victim">
                       <Face v={v} />
                       <div class="k-victim__text">
                         <p class="f-strong">{v.name}, {v.age}</p>
                         <p class="f-dim">{v.who} · {v.address}</p>
                       </div>
-                      <div class="k-victim__side">{i < nights && <span class="k-night">ночь {i + 1}</span>}</div>
                     </div>
                   ))}
                   {victims.length > SHOWN_VICTIMS && <p class="f-dim k-more">и ещё {victims.length - SHOWN_VICTIMS}</p>}
@@ -140,7 +160,7 @@ export function DeskBriefing() {
             <div class="k-ev k-b2ev">
               <div class="k-ev__floor">
                 {exhibits.map((e, i) => (
-                  <div key={e.title} class={`k-item k-item--${i === 0 ? 'photo' : 'paper'} k-p${i}`} style={rot([-6, 4, -2, 3][i % 4])}>
+                  <div key={e.title} class={`k-item k-item--${e.kind} k-p${i}`} style={rot([-6, 4, -2, 3][i % 4])}>
                     {e.body}
                     <span class="k-tag"><b>№{i + 1}</b> {e.title}{e.note && <small>{e.note}</small>}</span>
                   </div>
@@ -162,7 +182,7 @@ export function DeskBriefing() {
         </div>
       </Desk>
       <div class="f-foot k-foot">
-        <p class="f-facts">Подозреваемых <b>{suspects}</b> · Ночей до отъезда <b>{nights}</b> · С собой <b>{carry}</b></p>
+        <p class="f-facts">Подозреваемых <b>{suspects}</b> · С собой <b>{carry}</b></p>
         <Button variant="danger" onClick={enter}>ПОГРУЗИТЬСЯ ▶</Button>
       </div>
     </Stage>

@@ -40,7 +40,14 @@ export interface CaseInfo {
   extraChecks?: number;
   /** …and the night itself is against you (the same conditions as the copycats' pact). */
   pact?: readonly PactId[];
+  /** What police bagged at the scene: only things the plot already tells, never a hidden trait. */
+  bag?: CaseBag;
 }
+
+/** How a bag's contents are drawn. */
+export type BagLook = 'chips' | 'cord' | 'cast' | 'clock' | 'matches' | 'wrappers';
+/** One evidence bag from the scene. */
+export interface CaseBag { title: string; note: string; from: string; look: BagLook }
 
 /**
  * Authored shell of every case. The killer himself is generated each run:
@@ -58,6 +65,7 @@ export const CASES: readonly CaseInfo[] = [
       'Соседи ничего не слышали. Утром — щепки на крыльце и глубокие зарубки на косяках.',
     ],
     hint: { layer: 'tool', trait: 'axe', text: 'На каждом пороге щепки и следы лезвия. Он рубит дерево.' },
+    bag: { title: 'Щепки', note: 'с трёх порогов, сосна', from: 'Полиция', look: 'chips' },
     photo: { x: 56, y: 56, zoom: 2.1 },
   },
   {
@@ -71,6 +79,7 @@ export const CASES: readonly CaseInfo[] = [
       'В каждой квартире шнур выдернут из розетки. Он выключает звук, чтобы слышать.',
     ],
     hint: { layer: 'sense', trait: 'ear', text: 'Выдернутые шнуры и выключенное радио. Он охотится на звук.' },
+    bag: { title: 'Шнур телевизора', note: 'выдернут из розетки', from: 'Полиция', look: 'cord' },
     photo: { x: 64, y: 36, zoom: 2.4 },
   },
   {
@@ -84,6 +93,7 @@ export const CASES: readonly CaseInfo[] = [
       'Газеты решили, что он топит жертв. Но следы на полу аккуратно обходят каждую лужу.',
     ],
     hint: { layer: 'phobia', trait: 'hydro', text: 'Следы обходят все лужи и мокрые полы. Воды он боится.' },
+    bag: { title: 'Слепок следа', note: 'гипс, пол барака', from: 'Экспертиза', look: 'cast' },
     photo: { x: 46, y: 70, zoom: 2.2 },
   },
   {
@@ -97,6 +107,7 @@ export const CASES: readonly CaseInfo[] = [
       'Двери комнат помечены мелом: 1, 2, 3… Он обходит их по порядку.',
     ],
     hint: { layer: 'pattern', trait: 'pedant', text: 'Меловые номера на дверях. Он обходит комнаты строго по порядку.' },
+    bag: { title: 'Настенные часы', note: 'стоят на трёх', from: 'Полиция', look: 'clock' },
     photo: { x: 70, y: 40, zoom: 1.9 },
   },
   {
@@ -122,6 +133,7 @@ export const CASES: readonly CaseInfo[] = [
       'Жертв находили не там, где он бил, — а у запертых окон в дальних комнатах. Огонь отрезал им выход.',
     ],
     hint: { layer: 'pattern', trait: 'arson', text: 'Два очага в каждом доме, в дальних комнатах. Уходя, он поджигает.' },
+    bag: { title: 'Спички', note: 'с очага, дальняя комната', from: 'Пожарные', look: 'matches' },
     photo: { x: 52, y: 64, zoom: 2.4 },
   },
   {
@@ -135,6 +147,7 @@ export const CASES: readonly CaseInfo[] = [
       'В каждом доме нашли лежанку: одеяло, фантики, бутылку. Он жил там, пока хозяева спали.',
     ],
     hint: { layer: 'tool', trait: 'knife', text: 'Одеяла и шторы в домах распороты длинными аккуратными разрезами. У него нож.' },
+    bag: { title: 'Фантики', note: 'с лежанки на чердаке', from: 'Полиция', look: 'wrappers' },
     inside: true,
     photo: { x: 74, y: 38, zoom: 2.3 },
   },
@@ -227,6 +240,7 @@ export const TRAINING_CASE: CaseInfo = {
     'Доктор Вельц будет рядом всё погружение и подскажет каждый шаг. Ошибиться тут нельзя — можно только научиться.',
   ],
   hint: { layer: 'tool', trait: 'axe', text: 'В деле записано: он рубил двери топором.' },
+  bag: { title: 'Щепки', note: 'с выломанной двери', from: 'Архив', look: 'chips' },
   photo: { x: 62, y: 58, zoom: 2.2 },
 };
 

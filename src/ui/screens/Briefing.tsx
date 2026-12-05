@@ -1,6 +1,5 @@
-import { BALANCE } from '../../data/balance';
 import { knownHint, caseById, caseLabel, DAILY_MIN, isRevengeCase, REVENGE_BASE, revengeCase } from '../../data/cases';
-import { authority, suspectsFor } from '../../core/run';
+import { suspectsFor } from '../../core/run';
 import { LAYER_NAMES, TRAITS, type TraitDef } from '../../data/traits';
 import { startRun } from '../../state/run';
 import { clearNight } from '../../state/night';
@@ -21,7 +20,6 @@ export function Briefing() {
   // A returning killer keeps the name the papers gave him the first time.
   const fugitive = isRevengeCase(caseId) ? progress.value.fugitives.find((f) => f.n === caseId - REVENGE_BASE) : undefined;
   const info = fugitive ? revengeCase(fugitive.n, fugitive.title) : caseById(caseId);
-  const nights = caseId === 0 || caseId >= DAILY_MIN ? BALANCE.maxNights : authority(progress.value.stars).nights;
   // An archive case: the real story behind it, readable once solved.
   const old = ARCHIVE_CASES.find((c) => c.id === info.id);
   const known = knownHint(info);
@@ -90,7 +88,6 @@ export function Briefing() {
 
           <p class="briefing__facts">
             <span>Подозреваемых: <b>{suspectsFor(info, caseId === 0 || caseId >= DAILY_MIN ? 0 : difficultyOf(progress.value).moreSuspects)}</b></span>
-            <span>Ночей до отъезда: <b>{nights}</b></span>
             <span>С собой: <b>{[...progress.value.loadout.map((g) => `${GADGETS[g].name} ×${progress.value.stock[g] ?? 0}`), ...TROPHIES.filter((t) => t.id === progress.value.trophy).map((t) => t.name)].join(', ') || 'ничего'}</b></span>
           </p>
           {old && (progress.value.flags.includes(archiveFlag(old.id))
