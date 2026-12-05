@@ -6,3 +6,6 @@ dist/
 .vite/
 *.tsbuildinfo
 screenshots/
+
+# raw generated art, before processing
+art/incoming/
