@@ -71,6 +71,12 @@ export const BALANCE = {
     /** Papers about the person a warrant takes (a friendly judge: one); A refusal costs nothing. */
     warrantNeed: 2,
     /**
+     * The interrogation room: an innocent lets you in without a warrant this often (he never does);
+     * each paper shown costs `press`% (now he knows what you have), at most `shows` a visit; he lets
+     * slip what only the man who was there knows with `slip`, `slipHard` when the paper is about him.
+     */
+    room: { consent: 0.5, press: 10, shows: 2, slip: 0.25, slipHard: 0.6 },
+    /**
      * A search of his home (only in the day: the arrest takes the case as it stands) finds each thing he
      * kept with `keep - alert% × keepPerAlert`, never below `keepMin`: an alarmed man gets rid of the
      * weapon and the things first.

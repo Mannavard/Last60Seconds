@@ -13,10 +13,12 @@ import { courtCase, pickScene, piecesOf, recordScene, samePiece, sendToLab, vict
 import { SCENE_PIECES } from '../src/data/court';
 import { interrogate, searchHome, takeSample } from '../src/core/day';
 import { bases, petition } from '../src/core/warrant';
+import { present, showable } from '../src/core/interrogation';
 import { takeEvidence } from '../src/core/caseGen';
 import { planPurge } from '../src/core/killer';
 import { BALANCE } from '../src/data/balance';
 
+const ROOM = !(globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.NOROOM;
 const SIM = Boolean((globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.SIM);
 
 function play(seed: string, dives: number, skill: number, identCost: number) {
@@ -59,11 +61,14 @@ function play(seed: string, dives: number, skill: number, identCost: number) {
   // The full way: ask and sample first — they're what a warrant is signed for — then the search.
   interrogate(full, k);
   takeSample(full, k);
+  // The interrogation room: the papers on the table, the one about him first (core/interrogation.ts).
+  if (ROOM) for (const b of showable(full.cs, full, k).sort((x, y) => Number(y.about === k) - Number(x.about === k)).slice(0, 2)) present(full, k, b.id);
+  const slip = Boolean(full.cs.room?.[k]?.slip);
   const mine = bases(full.cs, full).filter((b) => b.about === k && b.weight !== 'own').map((b) => b.id);
   const signed = petition(full, k, mine).answer.signed;
   searchHome(full, k);
   const fled = full.alert > BALANCE.alert.flee;
-  return { survived, quiet, full: courtCase(full.cs, full, k).map((p) => p.ok), fled, signed, entry: cs.mo!.entry };
+  return { survived, quiet, full: courtCase(full.cs, full, k).map((p) => p.ok), fled, signed, slip, entry: cs.mo!.entry };
 }
 
 describe.skipIf(!SIM)('court balance sweep', () => {
@@ -74,7 +79,7 @@ describe.skipIf(!SIM)('court balance sweep', () => {
         const N = 200;
         const hit = { quiet: [0, 0, 0, 0], full: [0, 0, 0, 0] };
         const tiers = { quiet: [0, 0, 0, 0, 0], full: [0, 0, 0, 0, 0] };
-        let fled = 0, surv = 0, signed = 0;
+        let fled = 0, surv = 0, signed = 0, slips = 0;
         for (let i = 0; i < N; i++) {
           const g = play(`s${i}`, dives, skill, ident);
           for (const way of ['quiet', 'full'] as const) {
@@ -83,11 +88,12 @@ describe.skipIf(!SIM)('court balance sweep', () => {
           }
           if (g.fled) fled++;
           if (g.signed) signed++;
+          if (g.slip) slips++;
           surv += g.survived;
         }
         for (const way of ['quiet', 'full'] as const) {
           const t = tiers[way];
-          console.log(`dives ${dives} ident ${ident} ${way.padEnd(5)}: surv ${(surv / N).toFixed(1)} · opp ${pct(hit[way][0], N)} link ${pct(hit[way][1], N)} phys ${pct(hit[way][2], N)} weap ${pct(hit[way][3], N)} · life ${pct(t[4], N)} 15y ${pct(t[3], N)} deal ${pct(t[1] + t[2], N)} free ${pct(t[0], N)}${way === 'full' ? ` · signed ${pct(signed, N)} · fled ${pct(fled, N)}` : ''}`);
+          console.log(`dives ${dives} ident ${ident} ${way.padEnd(5)}: surv ${(surv / N).toFixed(1)} · opp ${pct(hit[way][0], N)} link ${pct(hit[way][1], N)} phys ${pct(hit[way][2], N)} weap ${pct(hit[way][3], N)} · life ${pct(t[4], N)} 15y ${pct(t[3], N)} deal ${pct(t[1] + t[2], N)} free ${pct(t[0], N)}${way === 'full' ? ` · signed ${pct(signed, N)} · slip ${pct(slips, N)} · fled ${pct(fled, N)}` : ''}`);
         }
       }
     }

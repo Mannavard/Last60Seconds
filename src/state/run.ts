@@ -6,6 +6,7 @@ import { difficultyOf, markTraitSeen, talents } from '../core/progress';
 import { advanceNight, createRun, nightRng, type Run, type RunContext } from '../core/run';
 import { interrogate, observe, searchHome, takeSample, type DayCosts, type DayResult } from '../core/day';
 import { recordScene, sendToLab, type LabResult, type Scene } from '../core/court';
+import { askConsent, present, type Shown } from '../core/interrogation';
 import { petition } from '../core/warrant';
 import type { Blood, ScenePiece } from '../data/court';
 import type { House } from '../core/types';
@@ -189,6 +190,22 @@ export function dayPetition(index: number, ids: readonly string[]): { text: stri
   const { answer, fled } = petition(next, index, ids, progress.value.perks.includes('friendlyWarrant'));
   run.value = next;
   return { ...answer, fled };
+}
+
+/** The interrogation room: may the agent look around this person's home (core/interrogation.ts)? */
+export function dayConsent(index: number): { agreed: boolean; text: string } {
+  const next: Run = structuredClone(run.value!);
+  const res = askConsent(next, index);
+  run.value = next;
+  return res;
+}
+
+/** The interrogation room: put a paper on the table. */
+export function dayPresent(index: number, id: string): Shown {
+  const next: Run = structuredClone(run.value!);
+  const res = present(next, index, id);
+  if (res.ok) run.value = next;
+  return res;
 }
 
 /** Day: a sample for the lab (quiet): blood group and prints. */

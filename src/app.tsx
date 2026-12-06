@@ -7,6 +7,7 @@ import { Night } from './ui/screens/Night';
 import { Dossier } from './ui/screens/Dossier';
 import { Verdict } from './ui/screens/Verdict';
 import { Court } from './ui/screens/Court';
+import { Interrogation } from './ui/screens/Interrogation';
 import { Encyclopedia } from './ui/screens/Encyclopedia';
 import { Office } from './ui/screens/Office';
 import { Coach } from './ui/components/Coach';
@@ -35,6 +36,7 @@ const SCREENS: Record<ScreenId, FunctionComponent> = {
   night: Night,
   dossier: Dossier,
   court: Court,
+  interrogation: Interrogation,
   verdict: onDesk(DeskVerdict, Verdict),
   encyclopedia: Encyclopedia,
   office: Office,

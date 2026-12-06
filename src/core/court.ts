@@ -318,6 +318,8 @@ export function courtCase(cs: CaseState, run: { interrogated: number[]; searched
   const link: Proof[] = [
     hinted.length ? { text: `бумаги жертв: ${hinted.map((e) => e.title.toLowerCase()).join(', ')}`, ok: true } : { text: say('бумаги жертв, где {он назван|она названа}'), ok: false },
     ...missing.map((x) => ({ text: `${trophyName(x.item!)} (жертва ${x.night})${held.includes(x.item!) ? say(' — у {него|неё} дома') + (lawless ? NO : '') : ''}`, ok: held.includes(x.item!) && !lawless })),
+    // He let slip in the interrogation room what only the man who was there knows (core/interrogation.ts).
+    ...(cs.room?.[index]?.slip ? [{ text: say(`на допросе проговорил{ся|ась}: знал{|а}, что ${cs.room[index].slip!.fact} — в газетах этого не было`), ok: true }] : []),
     // Found at his home, but nobody has said yet whose it was.
     ...held.filter((it) => !missing.some((x) => x.item === it)).map((it) => ({ text: say(`${trophyName(it)} — у {него|неё} дома, чьё — неизвестно`), ok: false })),
   ];

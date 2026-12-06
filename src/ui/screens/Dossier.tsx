@@ -18,7 +18,8 @@ import { LabPaper } from '../components/LabPaper';
 import { Modal } from '../components/Modal';
 import { Observations } from '../components/Observations';
 import { Screen } from '../components/Screen';
-import { back, reset, route } from '../router';
+import { back, go, reset, route } from '../router';
+import { inRoom } from '../../core/interrogation';
 import { useDesktop } from '../useDesktop';
 import { DeskAlert, DeskBoard, DeskNotes, DeskSigns, DeskSignSheets, DeskTabs, looksCls, SuspectFile, useDeskZoom, type DeskTab } from './journal/DeskJournal';
 
@@ -123,6 +124,15 @@ export function Dossier() {
   const showDay = (title: string, res: DayResult) =>
     setDayShown(res.ok ? { title, note: res.note, fled: res.fled } : { title, note: null, fled: false, error: res.reason });
 
+  /** An interrogation: under the court, the answer is heard in the interrogation room (screens/Interrogation.tsx). */
+  const toAsk = (i: number) => {
+    if (r && courtOn(r) && inRoom(r, i)) return go('interrogation', { index: i });
+    const res = dayAsk(i);
+    const now = run.value;
+    if (res.ok && !res.fled && now && courtOn(now) && inRoom(now, i)) return go('interrogation', { index: i });
+    showDay(`ДОПРОС: ${cs.suspects[i].name}`, res);
+  };
+
   /** A search: under the court, the warrant's paper comes first; elsewhere, straight away. */
   const toSearch = (s: Suspect) => {
     if (!r || !courtOn(r)) return showDay(`ОБЫСК: ${s.name}`, daySearch(s.index));
@@ -139,7 +149,7 @@ export function Dossier() {
     const m = mode;
     if (m !== 'arrest') setMode(null);
     if (m === 'watch') showDay(`НАБЛЮДЕНИЕ: ${s.name}`, dayWatch(s.index));
-    else if (m === 'ask') showDay(`ДОПРОС: ${s.name}`, dayAsk(s.index));
+    else if (m === 'ask') toAsk(s.index);
     else if (m === 'search') toSearch(s);
     else if (m === 'sample') showDay(`ОБРАЗЕЦ: ${s.name}`, daySample(s.index));
     else if (m === 'arrest') setConfirm(s);
@@ -322,7 +332,7 @@ export function Dossier() {
     );
     // A picked person: the step goes to him at once. Nobody picked: the old way — the step, then his card.
     const watch = () => (picked ? showDay(`НАБЛЮДЕНИЕ: ${picked.name}`, dayWatch(picked.index)) : act('watch'));
-    const ask = () => (picked ? showDay(`ДОПРОС: ${picked.name}`, dayAsk(picked.index)) : act('ask'));
+    const ask = () => (picked ? toAsk(picked.index) : act('ask'));
     const search = () => (picked ? toSearch(picked) : act('search'));
     const sample = () => (picked ? showDay(`ОБРАЗЕЦ: ${picked.name}`, daySample(picked.index)) : act('sample'));
     const arrest = () => (picked ? setConfirm(picked) : (setArresting(true), setDeskTab('board')));
@@ -386,9 +396,10 @@ export function Dossier() {
           r={r}
           sel={sel}
           onSel={setSel}
-          act={(i) => dayOpen && (!r.interrogated.includes(i) || !(cs.samples ?? []).includes(i)) && (
+          act={(i) => dayOpen && (!r.interrogated.includes(i) || inRoom(r, i) || !(cs.samples ?? []).includes(i)) && (
             <div class="day__actions jd-court__acts">
-              {!r.interrogated.includes(i) && <button type="button" class="btn btn--small" disabled={!canAct(r)} onClick={() => showDay(`ДОПРОС: ${cs.suspects[i].name}`, dayAsk(i))}>ДОПРОС +{costs.ask}%</button>}
+              {!r.interrogated.includes(i) && <button type="button" class="btn btn--small" disabled={!canAct(r)} onClick={() => toAsk(i)}>ДОПРОС +{costs.ask}%</button>}
+              {inRoom(r, i) && <button type="button" class="btn btn--small" disabled={!canAct(r)} onClick={() => toAsk(i)}>ДОПРОСНАЯ</button>}
               {!(cs.samples ?? []).includes(i) && <button type="button" class="btn btn--small" disabled={!canAct(r)} onClick={() => showDay(`ОБРАЗЕЦ: ${cs.suspects[i].name}`, daySample(i))}>ОБРАЗЕЦ +{sampleCost}%</button>}
             </div>
           )}

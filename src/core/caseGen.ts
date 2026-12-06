@@ -1,4 +1,5 @@
 import { BALANCE } from '../data/balance';
+import type { Room } from './interrogation';
 import type { Warrants } from './warrant';
 import { SUSPECTS, SUSPECT_TINTS, type Height, type PersonDef } from '../data/suspects';
 import { ALIBI_LINES, FEAR_NOTES, HOUSE_ALIBIS, HOUSE_HINTS, NO_ALIBI_LINES, SEARCH_EMPTY, STORIES, WEAPON_FOUND, type StoryDef } from '../data/evidence';
@@ -101,6 +102,8 @@ export interface CaseState {
   seized?: { gloves: number[]; trophies: number[]; tools?: number[]; items?: Record<number, string[]> };
   /** Warrants: signed, used, and searches made without one (core/warrant.ts). */
   warrant?: Warrants;
+  /** The interrogation room (core/interrogation.ts), by person: asked for consent, papers shown, what slipped out. */
+  room?: Record<number, Room>;
 }
 
 /**

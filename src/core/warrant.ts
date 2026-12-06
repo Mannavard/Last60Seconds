@@ -45,6 +45,9 @@ export function bases(cs: CaseState, run: Pick<Run, 'interrogated'>): Basis[] {
     const m = compareLines(cs, i).filter((l) => l.match).map((l) => l.at);
     if (m.length) out.push({ id: `sample-${i}`, source: 'образец', text: `${name(i)}: совпал со следом — ${m.join(', ')}`, about: i, weight: 'hard' });
   }
+  for (const [i, room] of Object.entries(cs.room ?? {})) {
+    if (room.slip) out.push({ id: `slip-${i}`, source: 'допрос', text: `${name(+i)}: проговорил${cs.suspects[+i].she ? 'ась' : 'ся'} — ${room.slip.fact}`, about: +i, weight: 'hard' });
+  }
   for (const i of run.interrogated) {
     if (isCleared(cs, i)) continue;
     out.push({ id: `ask-${i}`, source: 'допрос', text: forPerson(`${name(i)}: алиби нет`, cs.suspects[i]), about: i, weight: 'soft' });
