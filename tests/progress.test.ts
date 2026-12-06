@@ -127,7 +127,8 @@ describe('flawless case', () => {
     p.stars = 1;
     const run = createRun(CASES[0], 's1');
     run.cs.found = run.cs.deck.map((e) => e.id);
-    const v = settleCase(p, run, run.cs.killerIndex);
+    const { proveInCourt } = await import('./helpers/court');
+    const v = settleCase(p, proveInCourt(run), run.cs.killerIndex);
     expect(v).toMatchObject({ kind: 'solved', flawless: true });
     expect(p.stars).toBe(2);
     expect(p.perkOffer.length).toBeGreaterThan(0);
@@ -255,9 +256,9 @@ describe('trophies, goals and the pact', () => {
 
 describe('perks for the day (part 40)', () => {
   it('a quiet interrogation and a friendly warrant make less noise', () => {
-    expect(dayCosts([])).toEqual({ watch: 15, ask: 25, search: 60 });
-    expect(dayCosts(['quietWatch'])).toEqual({ watch: 5, ask: 25, search: 60 });
-    expect(dayCosts(['quietAsk', 'friendlyWarrant'])).toEqual({ watch: 15, ask: 15, search: 35 });
+    expect(dayCosts([])).toEqual({ watch: 15, ask: 25, search: 60, sample: 10 });
+    expect(dayCosts(['quietWatch'])).toEqual({ watch: 5, ask: 25, search: 60, sample: 10 });
+    expect(dayCosts(['quietAsk', 'friendlyWarrant'])).toEqual({ watch: 15, ask: 15, search: 35, sample: 10 });
   });
 
   it('gadgets turn into sure signs at the door', () => {

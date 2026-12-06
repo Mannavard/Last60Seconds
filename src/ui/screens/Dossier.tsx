@@ -8,7 +8,9 @@ import type { Evidence } from '../../core/caseGen';
 import { BALANCE } from '../../data/balance';
 import { LAYERS, LAYER_NAMES, SUSPECT_LAYERS, TRAITS, type LayerId, type TraitDef } from '../../data/traits';
 import { spriteUrl } from '../../render/sprites';
-import { closeCase, currentDayCosts, dayAsk, daySearch, dayWatch, nextNight, run, toggleLook, toggleMark, toggleSuspect } from '../../state/run';
+import { closeCase, currentDayCosts, dayAsk, daySample, daySearch, dayWatch, nextNight, run, toggleLook, toggleMark, toggleSuspect } from '../../state/run';
+import { courtCase, courtOn, courtOutcome, COURT_WORDS } from '../../core/court';
+import { CourtFile } from './journal/CourtFile';
 import { Button } from '../components/Button';
 import { EvidenceCard } from '../components/EvidenceCard';
 import { Modal } from '../components/Modal';
@@ -22,17 +24,18 @@ const LOOK_IDS: readonly LookId[] = ['height', 'sex'];
 
 const traitDef = (layer: LayerId, id: string): TraitDef => (TRAITS[layer] as Record<string, TraitDef>)[id];
 
-type JTab = 'notes' | 'signs' | 'board';
+type JTab = 'notes' | 'signs' | 'board' | 'court';
 const JTABS: { id: JTab; label: string }[] = [
   { id: 'notes', label: 'ЗАМЕТКИ' },
   { id: 'signs', label: 'ПРИЗНАКИ' },
   { id: 'board', label: 'ПОДОЗРЕВАЕМЫЕ' },
+  { id: 'court', label: 'СУД' },
 ];
 
 export function Dossier() {
   const r = run.value;
   /** What a tap on a suspect card does right now. */
-  const [mode, setMode] = useState<'arrest' | 'watch' | 'ask' | 'search' | null>(null);
+  const [mode, setMode] = useState<'arrest' | 'watch' | 'ask' | 'search' | 'sample' | null>(null);
   const arresting = mode === 'arrest';
   const setArresting = (on: boolean) => setMode(on ? 'arrest' : null);
   const [dayShown, setDayShown] = useState<{ title: string; note: Evidence | null; fled: boolean; error?: string } | null>(null);
@@ -119,6 +122,7 @@ export function Dossier() {
     if (m === 'watch') showDay(`НАБЛЮДЕНИЕ: ${s.name}`, dayWatch(s.index));
     else if (m === 'ask') showDay(`ДОПРОС: ${s.name}`, dayAsk(s.index));
     else if (m === 'search') showDay(`ОБЫСК: ${s.name}`, daySearch(s.index));
+    else if (m === 'sample') showDay(`ОБРАЗЕЦ: ${s.name}`, daySample(s.index));
     else if (m === 'arrest') setConfirm(s);
     else if (desk) setSel(sel === s.index ? null : s.index);
     else toggleSuspect(s.index);
@@ -130,6 +134,7 @@ export function Dossier() {
     watch: `За кем понаблюдать? +${costs.watch}% к его настороженности.`,
     ask: `Кого допросить? +${costs.ask}% к его настороженности.`,
     search: `К кому с обыском? +${costs.search}% — это очень громко.`,
+    sample: `Чей образец взять? +${costs.sample ?? BALANCE.noise.sample}% к его настороженности.`,
   } as const;
 
   const gone = fled(r);
@@ -161,7 +166,9 @@ export function Dossier() {
   // The tutorial opens the day once the house has had its say (after the second night).
   const dayOpen = !fromNight && (r.tutorial ? cs.night >= 2 : r.observations.length + r.deaths > 0);
   const lesson = Boolean(r.tutorial);
-  const act = (m: 'watch' | 'ask' | 'search') => { setMode(m); setTab('board'); };
+  const act = (m: 'watch' | 'ask' | 'search' | 'sample') => { setMode(m); setTab('board'); };
+  const court = courtOn(r);
+  const sampleCost = costs.sample ?? BALANCE.noise.sample;
   const cap = (t: string) => t[0].toUpperCase() + t.slice(1);
   /** What speaks against a person: his file against the journal, hints, the weapon. */
   const against = (s: Suspect) => {
@@ -200,7 +207,19 @@ export function Dossier() {
 
       {confirm && (
         <Modal title={`АРЕСТ: ${confirm.name}`} onClose={() => setConfirm(null)}>
-          <p>{confirm.job}. {against(confirm).join(' · ') || 'Против этого человека нет ничего, кроме подозрений.'}</p>
+          {court ? (() => {
+            const pillars = courtCase(cs, r, confirm.index);
+            const score = pillars.filter((p) => p.ok).length;
+            return (
+              <>
+                <p>{confirm.job}. Для суда: {pillars.map((p) => `${p.ok ? '✓' : '✗'} ${p.name.toLowerCase()}`).join(' · ')}.</p>
+                <p class={`court-forecast court-forecast--${courtOutcome(score)}`}>{score} из {pillars.length}: если это он — {COURT_WORDS[courtOutcome(score)]}.</p>
+                {!r.searched.includes(confirm.index) && <p class="dim">При аресте дом обыщут — что найдут, добавят к делу.</p>}
+              </>
+            );
+          })() : (
+            <p>{confirm.job}. {against(confirm).join(' · ') || 'Против этого человека нет ничего, кроме подозрений.'}</p>
+          )}
           <p class="dim">
             {cs.struck.includes(confirm.index) ? 'Ты сам вычеркнул этого человека. ' : ''}
             Неверный арест — утренняя газета, штраф и минус звезда репутации.
@@ -236,11 +255,12 @@ export function Dossier() {
     const watch = () => (picked ? showDay(`НАБЛЮДЕНИЕ: ${picked.name}`, dayWatch(picked.index)) : act('watch'));
     const ask = () => (picked ? showDay(`ДОПРОС: ${picked.name}`, dayAsk(picked.index)) : act('ask'));
     const search = () => (picked ? showDay(`ОБЫСК: ${picked.name}`, daySearch(picked.index)) : act('search'));
+    const sample = () => (picked ? showDay(`ОБРАЗЕЦ: ${picked.name}`, daySample(picked.index)) : act('sample'));
     const arrest = () => (picked ? setConfirm(picked) : (setArresting(true), setDeskTab('board')));
     const hover = (cost: number) => ({ onMouseEnter: () => setGhost(cost), onMouseLeave: () => setGhost(0), onFocus: () => setGhost(cost), onBlur: () => setGhost(0) });
     const deskFooter = fromNight || gone || mode ? footer : (
       <>
-        {deskTab === 'board' && (
+        {(deskTab === 'board' || deskTab === 'court') && (
           <div class={`jd-acts${picked ? ' jd-acts--on' : ''}`}>
             {picked && <span class="jd-acts__who"><img class="px" src={spriteUrl('face', picked.tint)} alt="" />{picked.name}</span>}
             {dayOpen && (
@@ -248,6 +268,7 @@ export function Dossier() {
                 <button type="button" class="btn" disabled={!canAct(r)} data-act="watch" onClick={watch} {...hover(costs.watch)}>НАБЛЮДАТЬ <small>+{costs.watch}%</small></button>
                 <button type="button" class="btn" disabled={!canAct(r)} data-act="ask" onClick={ask} {...hover(costs.ask)}>ДОПРОС <small>+{costs.ask}%</small></button>
                 <button type="button" class="btn" disabled={!canAct(r)} data-act="search" onClick={search} {...hover(costs.search)}>ОБЫСК <small>+{costs.search}%</small></button>
+                {court && <button type="button" class="btn" disabled={!canAct(r)} data-act="sample" onClick={sample} {...hover(sampleCost)}>ОБРАЗЕЦ <small>+{sampleCost}%</small></button>}
               </div>
             )}
             <Button variant="danger" onClick={arrest}>АРЕСТОВАТЬ</Button>
@@ -271,8 +292,8 @@ export function Dossier() {
           </>
         }
       >
-        {deskTab !== 'signs' && <DeskSigns r={r} />}
-        {deskTab === 'signs' ? <DeskSignSheets r={r} /> : deskTab === 'notes' ? <DeskNotes r={r} /> : (
+        {deskTab !== 'signs' && deskTab !== 'court' && <DeskSigns r={r} />}
+        {deskTab === 'court' ? <CourtFile r={r} sel={sel} onSel={setSel} /> : deskTab === 'signs' ? <DeskSignSheets r={r} /> : deskTab === 'notes' ? <DeskNotes r={r} /> : (
           <div class={`jd-row${picked ? ' jd-row--file' : ''}`}>
             <DeskBoard r={r} sel={sel} picking={Boolean(mode)} onCard={onSuspect} onStrike={(s) => toggleSuspect(s.index)} />
             {picked && <SuspectFile r={r} s={picked} onClose={() => setSel(null)} onStrike={() => toggleSuspect(picked.index)} />}
@@ -286,12 +307,25 @@ export function Dossier() {
   return (
     <Screen desk="board" title="ДОСКА РАССЛЕДОВАНИЯ" footer={footer} headerRight={<span class="dossier__nights">Жертва {cs.night} из {cs.maxNights}{lesson && !dayOpen ? '' : ` · он ${alertWord(r.alert)}`}</span>}>
       <div class="tabs journal__tabs" role="tablist">
-        {JTABS.map((t) => (
+        {JTABS.filter((t) => court || t.id !== 'court').map((t) => (
           <button key={t.id} type="button" class="btn btn--small" data-tab={t.id} aria-selected={tab === t.id} onClick={() => setTab(t.id)}>{t.label}</button>
         ))}
       </div>
 
-      <div class={`journal journal--${tab}`}>
+      {tab === 'court' && (
+        <CourtFile
+          r={r}
+          sel={sel}
+          onSel={setSel}
+          act={(i) => dayOpen && (!r.interrogated.includes(i) || !(cs.samples ?? []).includes(i)) && (
+            <div class="day__actions jd-court__acts">
+              {!r.interrogated.includes(i) && <button type="button" class="btn btn--small" disabled={!canAct(r)} onClick={() => showDay(`ДОПРОС: ${cs.suspects[i].name}`, dayAsk(i))}>ДОПРОС +{costs.ask}%</button>}
+              {!(cs.samples ?? []).includes(i) && <button type="button" class="btn btn--small" disabled={!canAct(r)} onClick={() => showDay(`ОБРАЗЕЦ: ${cs.suspects[i].name}`, daySample(i))}>ОБРАЗЕЦ +{sampleCost}%</button>}
+            </div>
+          )}
+        />
+      )}
+      <div class={`journal journal--${tab}`} hidden={tab === 'court'}>
         <section class="journal__notes panel">
           <h3>ЗАМЕТКИ</h3>
           {cs.notes.length > 0 && (
@@ -401,6 +435,7 @@ export function Dossier() {
                 <button type="button" class="btn btn--small" data-act="watch" disabled={!canAct(r)} onClick={() => act('watch')}>НАБЛЮДАТЬ +{costs.watch}%</button>
                 <button type="button" class="btn btn--small" data-act="ask" disabled={!canAct(r)} onClick={() => act('ask')}>ДОПРОС +{costs.ask}%</button>
                 <button type="button" class="btn btn--small" data-act="search" disabled={!canAct(r)} onClick={() => act('search')}>ОБЫСК +{costs.search}%</button>
+                {court && <button type="button" class="btn btn--small" data-act="sample" disabled={!canAct(r)} onClick={() => act('sample')}>ОБРАЗЕЦ +{sampleCost}%</button>}
               </div>
               <p class="dim day__help">
                 Наблюдение тихо покажет только слабость человека. Допрос — и слабость, и ответ о той ночи, и вычеркнет того, у кого есть бумага: «история» и «алиби нет» бывают и у невиновных, и у него.

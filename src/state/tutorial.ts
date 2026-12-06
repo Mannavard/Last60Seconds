@@ -21,7 +21,7 @@ export const safeHint = computed<number[]>(() => {
 });
 
 /** The journal tab in front (phones and desktop alike), so a tip can wait for the player to open one. */
-export const journalTab = signal<'notes' | 'signs' | 'board' | null>(null);
+export const journalTab = signal<'notes' | 'signs' | 'board' | 'court' | null>(null);
 
 /* ---------- Tasks: a tip that asks for something closes itself once it's done ---------- */
 /** What things looked like when the task opened (counts it waits to grow). */

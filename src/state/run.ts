@@ -4,7 +4,10 @@ import type { Rumor } from '../core/night';
 import type { Observation } from '../core/observe';
 import { difficultyOf, markTraitSeen, talents } from '../core/progress';
 import { advanceNight, createRun, nightRng, type Run, type RunContext } from '../core/run';
-import { interrogate, observe, searchHome, type DayCosts, type DayResult } from '../core/day';
+import { interrogate, observe, searchHome, takeSample, type DayCosts, type DayResult } from '../core/day';
+import { recordScene, sendToLab, type LabResult, type Scene } from '../core/court';
+import type { Blood, ScenePiece } from '../data/court';
+import type { House } from '../core/types';
 import { dayCosts } from '../core/mods';
 import { settleCase, type Verdict } from '../core/verdict';
 import { buildReport } from '../core/report';
@@ -175,6 +178,30 @@ export function dayAsk(index: number): DayResult {
 /** Day: search a home with a warrant (very loud). */
 export function daySearch(index: number): DayResult {
   return dayAct((r) => searchHome(r, index, currentDayCosts()));
+}
+
+/** Day: a sample for the lab (quiet): blood group and prints. */
+export function daySample(index: number): DayResult {
+  return dayAct((r) => takeSample(r, index, currentDayCosts()));
+}
+
+/** Tonight he did his thing in the house: the case keeps it. */
+export function keepScene(house: House, scene: Scene, victim: Blood): void {
+  const cur = run.value;
+  if (!cur) return;
+  const cs = structuredClone(cur.cs);
+  recordScene(cs, cs.night, house, scene, victim);
+  run.value = { ...cur, cs };
+}
+
+/** The morning's envelopes: the lab's answers, kept by the case. */
+export function labSend(house: House, scene: Scene | null, victim: Blood, pieces: readonly ScenePiece[]): LabResult[] {
+  const cur = run.value;
+  if (!cur) return [];
+  const cs = structuredClone(cur.cs);
+  const out = sendToLab(cs, cs.night, house, scene, victim, pieces);
+  run.value = { ...cur, cs };
+  return out;
 }
 
 /** Cross a suspect out (or back in) on the board. */

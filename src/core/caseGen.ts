@@ -5,6 +5,8 @@ import { BASE_POOL, clashes, isSuspectLayer, LAYERS, OPEN_LAYERS, profileOf, SUS
 import { randomKiller } from './killer';
 import type { KillerLooks } from './observe';
 import type { Rng } from './rng';
+import type { Blood } from '../data/court';
+import { randomBlood, randomModus, type LabResult, type Modus, type Taken } from './court';
 
 export interface Suspect {
   index: number;
@@ -82,6 +84,16 @@ export interface CaseState {
   weapon: string;
   /** He comes without a cloak: anyone who sees him can tell a man from a woman. */
   plain?: boolean;
+  /** «Знать ≠ доказать» (core/court.ts): how he works. Old saves lack it, and know no court. */
+  mo?: Modus;
+  /** Everyone's blood group, by suspect: what a sample says. */
+  bloods?: Blood[];
+  /** What happened in the houses (`scenes`) and what the lab said about the envelopes (`results`). */
+  lab?: { scenes: Taken[]; results: LabResult[] };
+  /** Whose sample was taken. */
+  samples?: number[];
+  /** What searches took from homes besides papers: his gloves, the victims' things. */
+  seized?: { gloves: number[]; trophies: number[]; tools?: number[] };
 }
 
 /**
@@ -155,6 +167,18 @@ export function generateCase(rng: Rng, opts: CaseOptions = {}): CaseState {
     killer, killerIndex, suspects, phobiaKnown: [], fearNotes, notesFound: 0, revealed, struck: [], marks: {}, night: 0, maxNights: BALANCE.maxNights, deck, found: [], notes: [],
     cleared: [], ...dayStatements(rng.fork('alibis'), suspects, killerIndex), weapon: WEAPON_FOUND[killer.tool] ?? SEARCH_EMPTY,
     plain: opts.plain ?? rng.fork('plain').chance(BALANCE.evidence.plainChance),
+    ...courtOf(rng.fork('court'), suspects.length),
+  };
+}
+
+/** How he works and everyone's blood group: a stream of its own, so the rest of the case is the same as before the court. */
+function courtOf(rng: Rng, n: number): Pick<CaseState, 'mo' | 'bloods' | 'lab' | 'samples' | 'seized'> {
+  return {
+    mo: randomModus(rng),
+    bloods: Array.from({ length: n }, () => randomBlood(rng)),
+    lab: { scenes: [], results: [] },
+    samples: [],
+    seized: { gloves: [], trophies: [] },
   };
 }
 

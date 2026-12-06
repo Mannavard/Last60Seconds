@@ -1,0 +1,114 @@
+import { compareLines, courtCase, courtOutcome, COURT_WORDS, type LabResult } from '../../../core/court';
+import { inPlay, isCleared } from '../../../core/caseGen';
+import type { Run } from '../../../core/run';
+import { spriteUrl } from '../../../render/sprites';
+import { BALANCE } from '../../../data/balance';
+import type { ComponentChildren } from 'preact';
+
+/** One line for what the lab found on a piece (kept short: the full paper is in the night's result). */
+const SHORT: Record<LabResult['kind'], (x: LabResult) => string> = {
+  print: () => 'чужой отпечаток пальца',
+  fiber: () => 'ворсинки серой шерсти — он в перчатках',
+  saliva: (x) => `чужая слюна, группа крови ${x.blood}`,
+  trophy: (x) => `унесли ${x.item}`,
+  none: () => 'посторонних следов нет',
+};
+
+/** Where a sample matches the lab's traces, in one short line (empty when nowhere). */
+const matchesOf = (cs: Run['cs'], i: number) => compareLines(cs, i).filter((l) => l.match).map((l) => l.at).join(', ');
+
+/** People whose case the court can hear: in play first, then everyone not cleared. */
+export function courtPeople(r: Run): number[] {
+  const { cs } = r;
+  const open = cs.suspects.filter((s) => !isCleared(cs, s.index));
+  return [...open.filter((s) => inPlay(cs, s)), ...open.filter((s) => !inPlay(cs, s))].map((s) => s.index);
+}
+
+/**
+ * «Дело для суда» (core/court.ts): what the lab found in the houses, whose samples were taken, and the
+ * court's four questions about one person — the case closes for good only with all four answered.
+ */
+export function CourtFile({ r, sel, onSel, act }: { r: Run; sel: number | null; onSel: (i: number) => void; act?: (who: number) => ComponentChildren }) {
+  const { cs } = r;
+  const results = cs.lab?.results ?? [];
+  const nights = [...new Set(results.map((x) => x.night))].sort((a, b) => a - b);
+  const samples = cs.samples ?? [];
+  const people = courtPeople(r);
+  const who = sel !== null && !isCleared(cs, sel) ? sel : people[0] ?? null;
+  const s = who === null ? null : cs.suspects[who];
+  const pillars = who === null ? [] : courtCase(cs, r, who);
+  const score = pillars.filter((p) => p.ok).length;
+  const outcome = courtOutcome(score);
+  return (
+    <section class="jd-court">
+      <div class="jd-court__side">
+        <div class="jd-sheet jd-g jd-g--cyan" style={{ '--tilt': '-0.5deg' }}>
+          <span class="jd-pin" />
+          <h5>СЛЕДЫ С МЕСТ</h5>
+          {!results.length && <p class="jd-court__none">Конвертов в лабораторию ещё не было.</p>}
+          <ul>
+            {nights.map((n) => (
+              <li key={n}>
+                <span class="jd-night">Жертва {n}</span>
+                <ul>
+                  {results.filter((x) => x.night === n).map((x) => (
+                    <li key={x.id} class={`jd-court__trace${x.kind === 'none' ? ' jd-court__trace--none' : ''}`}>
+                      <b>{x.object}</b> · {SHORT[x.kind](x)}
+                    </li>
+                  ))}
+                </ul>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div class="jd-sheet jd-g jd-g--warn" style={{ '--tilt': '0.6deg' }}>
+          <span class="jd-pin" />
+          <h5>ОБРАЗЦЫ</h5>
+          {!samples.length && <p class="jd-court__none">Ни одного.</p>}
+          <ul>
+            {samples.map((i) => (
+              <li key={i}>
+                <b>{cs.suspects[i].name}</b> · группа крови {cs.bloods?.[i]}
+                {matchesOf(cs, i) && <span class="jd-court__match">✓ совпадает: {matchesOf(cs, i)}</span>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+      <div class="jd-court__main">
+        <div class="jd-court__who" role="tablist">
+          {people.map((i) => (
+            <button key={i} type="button" role="tab" aria-selected={i === who} class={`jd-chip jd-court__chip${i === who ? ' jd-chip--yes' : ''}${inPlay(cs, cs.suspects[i]) ? '' : ' jd-court__chip--off'}`} onClick={() => onSel(i)}>
+              <img class="px" src={spriteUrl('face', cs.suspects[i].tint)} alt="" />
+              {cs.suspects[i].name}
+            </button>
+          ))}
+        </div>
+        {s && (
+          <div class="jd-sheet jd-court__sheet" style={{ '--tilt': '-0.3deg' }}>
+            <span class="jd-pin" />
+            <h5>ДЕЛО ПРОТИВ: {s.name.toUpperCase()}</h5>
+            <ol class="jd-court__pillars">
+              {pillars.map((p) => (
+                <li key={p.id} class={p.ok ? 'jd-court__p--ok' : 'jd-court__p--no'}>
+                  <span class="jd-court__box">{p.ok ? '✓' : '✗'}</span>
+                  <span>
+                    <b>{p.name}</b> <i>{p.ask}</i>
+                    <span class="jd-court__why">{p.why}</span>
+                  </span>
+                </li>
+              ))}
+            </ol>
+            <p class={`jd-court__stamp jd-court__stamp--${outcome}`}>
+              {score} из {pillars.length} · {COURT_WORDS[outcome]}
+              {score < BALANCE.court.convict && outcome !== 'acquitted' && <small>дело закроют не до конца</small>}
+              {outcome === 'acquitted' && <small>{s.she ? 'она выйдет' : 'он выйдет'} на свободу</small>}
+              {!r.searched.includes(s.index) && <small>и обыск при аресте — что найдут, то добавят</small>}
+            </p>
+            {act && who !== null && act(who)}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}

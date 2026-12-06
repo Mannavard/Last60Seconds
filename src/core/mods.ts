@@ -46,5 +46,6 @@ export function dayCosts(perks: readonly PerkId[], talents: readonly TalentId[] 
     watch: perks.includes('quietWatch') ? BALANCE.noise.quietWatch : BALANCE.noise.watch,
     ask: Math.max(5, (perks.includes('quietAsk') ? BALANCE.noise.quietAsk : BALANCE.noise.ask) - 5 * tal('habit')),
     search: perks.includes('friendlyWarrant') ? BALANCE.noise.friendlySearch : BALANCE.noise.search,
+    sample: BALANCE.noise.sample,
   };
 }

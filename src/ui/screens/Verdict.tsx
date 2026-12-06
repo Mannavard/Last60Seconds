@@ -1,4 +1,5 @@
 import { useEffect } from 'preact/hooks';
+import { weaponAt } from '../../core/caseGen';
 import { sfx } from '../../audio/sfx';
 import { memoryMotif } from '../../audio/music';
 import { beginService, MAX_STARS } from '../../core/progress';
@@ -78,12 +79,22 @@ export function Verdict() {
     const next = CASES.find((c) => c.id === v.caseId + 1);
     return (
       <Screen center desk="paper" footer={<Button variant="danger" onClick={toCases}>В ОФИС ▶</Button>}>
-        <h1>ДЕЛО ЗАКРЫТО</h1>
-        <p class="verdict__big">«{info.title}» пойман.</p>
-        <p>{killer.name}, {killer.job}. При обыске найден {TRAITS.tool[r.cs.killer.tool].name.toLowerCase()}.</p>
+        <h1>{v.court === 'acquitted' ? 'ОПРАВДАН' : v.court === 'plea' ? 'СДЕЛКА' : 'ДЕЛО ЗАКРЫТО'}</h1>
+        <p class="verdict__big">«{info.title}» {v.court === 'acquitted' ? 'на свободе.' : 'пойман.'}</p>
+        <p>{killer.name}, {killer.job}.{weaponAt(r.cs, v.suspect) ? ` При обыске найден ${TRAITS.tool[r.cs.killer.tool].name.toLowerCase()}.` : ''}</p>
+        {v.arrestSearch && <p class="dim">Обыск при аресте: {v.arrestSearch}</p>}
         <div class="panel verdict__reward">
           <p>Награда: <b>${v.reward}</b></p>
           <p class="dim">$1000 + $250 × {v.savedNights} сэкономленных погружений</p>
+          {v.court ? (
+            <p class="dim">
+              {v.court === 'convicted'
+                ? 'Суд получил ответ на все четыре вопроса: был там, связан с жертвами, оставил след, орудие при нём. Приговор обвинительный.'
+                : v.court === 'plea'
+                  ? `Для суда — ${v.proof} из 4. Адвокат выторговал сделку: он признал часть. Награду урезали.`
+                  : `Для суда — ${v.proof} из 4. Улик не хватило: его оправдали. Он вышел из зала — и он вернётся.`}
+            </p>
+          ) : (
           <p class="dim">
             {v.proof >= 2
               ? `Против него ${v.proof} из 3: повадки по доске, намёк, орудие — суд не сомневается.`
@@ -91,6 +102,7 @@ export function Verdict() {
                 ? 'Против него только одно доказательство. Адвокат торговался — награду урезали.'
                 : 'Против него ничего: ни совпадения с доской, ни намёка, ни орудия. Взяли по чутью — Отдел заплатил гроши и косо смотрит.'}
           </p>
+          )}
         </div>
         {v.ending && (
           <div class="panel verdict__ending">
@@ -113,7 +125,7 @@ export function Verdict() {
           </div>
         )}
         <Memories list={v.memories} />
-        {v.flawless && v.proof > 0 && <p class="verdict__unlock">Ни одной смерти при погружении — репутация растёт: {starLine}</p>}
+        {v.flawless && (v.court ? v.court === 'convicted' : v.proof > 0) && <p class="verdict__unlock">Ни одной смерти при погружении — репутация растёт: {starLine}</p>}
         <Aftermath v={v} />
         <Debrief r={r} />
         {progress.value.perkOffer.length > 0 && (

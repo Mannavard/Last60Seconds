@@ -11,6 +11,8 @@ import { distanceMap, findPath, isWalkable } from './path';
 import { SUSPICION } from '../data/gait';
 import { shapeSeenClose } from './sight';
 import type { Rng } from './rng';
+import type { Scene } from './court';
+import type { Blood, SceneKind, ScenePiece } from '../data/court';
 import type { House, NightSpot, Orientation, Point } from './types';
 
 /** A sign heard behind the door while he comes up (Part 36). */
@@ -53,6 +55,10 @@ export interface NightState {
   houseTold: boolean;
   /** You opened his hiding place. */
   ambushed: boolean;
+  /** What he does in the house before leaving (core/court.ts); none in the lesson and on old saves. */
+  scene?: Scene | null;
+  /** The victim's blood group tonight (what the lab tells a trace of his from). */
+  victim?: Blood;
 }
 
 export interface NightOptions {
@@ -238,6 +244,8 @@ export type PurgeStep =
    * `doubt`: he leaned in and thought first; `sure`: back from a double take, he doesn't think again.
    */
   | { kind: 'strike'; spot: number; order: number; rage?: boolean; doubt?: number; sure?: boolean }
+  /** Before leaving he does his thing at a piece of furniture (core/court.ts): the hunt is over. */
+  | { kind: 'scene'; what: SceneKind; piece: ScenePiece }
   /** `tick`: on the fire clock, when there is a fire. */
   | { kind: 'leave'; tick?: number };
 
@@ -469,6 +477,12 @@ export function buildPurgeScript(rng: Rng, night: NightState, plan: PurgePlan, o
     }
   }
 
+  // His thing before he goes (never with a fire behind him: he's out at once).
+  const scene = night.scene;
+  if (scene && !opts.arson && findPath(house, pos, scene.adj)) {
+    walkTo(scene.adj, 'exit');
+    steps.push({ kind: 'scene', what: scene.kind, piece: scene.piece });
+  }
   walkTo([house.entry], 'exit');
   steps.push(clock !== null ? { kind: 'leave', tick: clock } : { kind: 'leave' });
   return steps;

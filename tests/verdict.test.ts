@@ -5,6 +5,7 @@ import { cycleMark, seePhobia } from '../src/core/caseGen';
 import { REWARD, settleCase } from '../src/core/verdict';
 import { CASES } from '../src/data/cases';
 import { BALANCE } from '../src/data/balance';
+import { proveInCourt } from './helpers/court';
 
 const fresh = () => createRun(CASES[0], 'verdict');
 /** His profile in the journal and all the papers found: the arrest is well proven. */
@@ -13,7 +14,7 @@ const proven = () => {
   r.cs.found = r.cs.deck.map((e) => e.id);
   for (const l of ['sense', 'phobia', 'pattern', 'tool'] as const) if (!r.cs.revealed[l]) cycleMark(r.cs, l, r.cs.killer[l]);
   seePhobia(r.cs, r.cs.killerIndex);
-  return r;
+  return proveInCourt(r);
 };
 
 describe('settleCase', () => {
@@ -41,14 +42,61 @@ describe('settleCase', () => {
     expect(p.unlockedCase).toBe(1);
   });
 
-  it('a right arrest without papers pays little and wins no star back', () => {
+  it('a right arrest with nothing for the court: acquitted, pays little, no star, and he walks', () => {
     const p = defaultProgress();
     p.stars = 2;
     const run = fresh();
     run.cs.night = 2;
+    // His home was searched before, and nothing turned up.
+    run.searched = [run.cs.killerIndex];
+    const v = settleCase(p, run, run.cs.killerIndex);
+    expect(v).toMatchObject({ kind: 'solved', proof: 0, court: 'acquitted', reward: Math.round((REWARD.base + 3 * REWARD.perSavedNight) * BALANCE.court.reward[0]) });
+    expect(p.stars).toBe(2);
+    expect(v.fugitive).toBe(true);
+    expect(p.panic).toBe(1);
+  });
+
+  it('half a case: a deal — part of the pay, the city no calmer, no star', () => {
+    const p = defaultProgress();
+    p.stars = 2;
+    const run = fresh();
+    run.cs.night = 2;
+    run.interrogated = [run.cs.killerIndex];
+    run.searched = [run.cs.killerIndex];
+    run.cs.found = run.cs.deck.map((e) => e.id);
+    const v = settleCase(p, run, run.cs.killerIndex);
+    expect(v).toMatchObject({ kind: 'solved', proof: 2, court: 'plea', reward: Math.round((REWARD.base + 3 * REWARD.perSavedNight) * BALANCE.court.reward[2]) });
+    expect(p.stars).toBe(2);
+    expect(v.fugitive).toBe(false);
+    expect(p.panic).toBe(0);
+  });
+
+  it('his home is searched at the arrest if it was not before: a calm man kept the weapon more often', () => {
+    let calm = 0;
+    let warned = 0;
+    for (let i = 0; i < 80; i++) {
+      for (const alert of [0, 90]) {
+        const run = createRun(CASES[0], `arrest-${i}`);
+        run.alert = alert;
+        const v = settleCase(defaultProgress(), run, run.cs.killerIndex);
+        expect(v.kind === 'solved' && v.arrestSearch).toBeTruthy();
+        if (v.kind === 'solved' && v.arrestSearch?.startsWith(run.cs.weapon)) {
+          if (alert) warned++;
+          else calm++;
+        }
+      }
+    }
+    expect(calm).toBeGreaterThan(warned + 20);
+  });
+
+  it('the old proof counts on a save from before the court', () => {
+    const p = defaultProgress();
+    const run = fresh();
+    delete run.cs.mo;
+    run.cs.night = 2;
     const v = settleCase(p, run, run.cs.killerIndex);
     expect(v).toMatchObject({ kind: 'solved', proof: 0, reward: Math.round((REWARD.base + 3 * REWARD.perSavedNight) * BALANCE.proofReward[0]) });
-    expect(p.stars).toBe(2);
+    expect(v).not.toHaveProperty('court');
   });
 
   it('letting him go costs a star', () => {
