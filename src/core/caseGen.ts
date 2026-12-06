@@ -90,9 +90,9 @@ export interface CaseState {
   bloods?: Blood[];
   /**
    * What happened in the houses (`scenes`) and what the lab said about the envelopes (`results`). The
-   * paper reaches the board, not the house: `read` is how many results the player has seen there.
+   * paper reaches the board (notes, the court file), not the house.
    */
-  lab?: { scenes: Taken[]; results: LabResult[]; read?: number; witnesses?: { night: number; height: string }[] };
+  lab?: { scenes: Taken[]; results: LabResult[] };
   /** Whose sample was taken. */
   samples?: number[];
   /** What searches took from homes besides papers: his gloves, the victims' things. */

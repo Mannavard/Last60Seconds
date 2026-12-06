@@ -8,7 +8,7 @@ import type { Evidence } from '../../core/caseGen';
 import { BALANCE } from '../../data/balance';
 import { LAYERS, LAYER_NAMES, SUSPECT_LAYERS, TRAITS, type LayerId, type TraitDef } from '../../data/traits';
 import { spriteUrl } from '../../render/sprites';
-import { closeCase, currentDayCosts, dayAsk, daySample, daySearch, dayWatch, nextNight, readLab, run, toggleLook, toggleMark, toggleSuspect } from '../../state/run';
+import { closeCase, currentDayCosts, dayAsk, daySample, daySearch, dayWatch, nextNight, run, toggleLook, toggleMark, toggleSuspect } from '../../state/run';
 import { courtCase, courtOn, courtOutcome, COURT_WORDS } from '../../core/court';
 import { CourtFile } from './journal/CourtFile';
 import { Button } from '../components/Button';
@@ -182,21 +182,11 @@ export function Dossier() {
     return out;
   };
 
-  // The lab's answer comes with the day: on the board, never in the house.
+  // The lab's answer lies in the notes and the court file, never in the house.
   const labAll = cs.lab?.results ?? [];
-  const labRead = cs.lab?.read ?? 0;
-  const labNew = court && !fromNight ? labAll.slice(labRead) : [];
 
   const modals = (
     <>
-      {labNew.length > 0 && !dayShown && (
-        <Modal title="ЛАБОРАТОРИЯ" onClose={readLab}>
-          <LabPaper cs={cs} results={labNew} />
-          <div class="modal__actions">
-            <Button onClick={readLab}>ЯСНО</Button>
-          </div>
-        </Modal>
-      )}
       {dayShown && (
         <Modal title={dayShown.title} onClose={() => setDayShown(null)}>
           {dayShown.error && <p>{dayShown.error}</p>}
@@ -354,10 +344,10 @@ export function Dossier() {
               {cs.deck.filter((e) => cs.found.includes(e.id)).map((e) => <EvidenceCard key={e.id} evidence={e} suspects={cs.suspects} />)}
             </details>
           )}
-          {court && labRead > 0 && (
+          {court && labAll.length > 0 && (
             <details open>
-              <summary>Лаборатория ({labRead})</summary>
-              <LabPaper cs={cs} results={labAll.slice(0, labRead)} />
+              <summary>Лаборатория ({labAll.length})</summary>
+              <LabPaper cs={cs} results={labAll} />
             </details>
           )}
           {foundNotes(cs).length > 0 && (

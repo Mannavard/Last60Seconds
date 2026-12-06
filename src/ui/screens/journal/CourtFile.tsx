@@ -21,7 +21,7 @@ export function courtPeople(r: Run): number[] {
  */
 export function CourtFile({ r, sel, onSel, act }: { r: Run; sel: number | null; onSel: (i: number) => void; act?: (who: number) => ComponentChildren }) {
   const { cs } = r;
-  const results = (cs.lab?.results ?? []).slice(0, cs.lab?.read ?? 0);
+  const results = cs.lab?.results ?? [];
   const nights = [...new Set(results.map((x) => x.night))].sort((a, b) => a - b);
   const samples = cs.samples ?? [];
   const people = courtPeople(r);

@@ -111,23 +111,13 @@ describe('the court (знать ≠ доказать)', () => {
     expect(of('link')).toBe(true);
   });
 
-  it('opportunity takes both: no alibi, and a way into the house (his tools, or a neighbour who saw him)', () => {
+  it('opportunity takes both: no alibi, and what he opened the door with found at his home', () => {
     const r = runFor('opp');
     const k = r.cs.killerIndex;
     const opp = () => courtCase(r.cs, r, k).find((p) => p.id === 'opportunity')!.ok;
     r.interrogated = [k];
     expect(opp()).toBe(false);
-    r.cs.lab!.witnesses = [{ night: 1, height: r.cs.suspects[k].height! }];
-    expect(opp()).toBe(true);
-    r.cs.lab!.witnesses = [];
     r.cs.seized = { gloves: [], trophies: [], tools: [k] };
     expect(opp()).toBe(true);
-  });
-
-  it('a door broken in leaves a neighbour who saw his height', () => {
-    const r = runFor('force');
-    r.cs.mo = { gloves: false, entry: 'force', habits: ['drink', 'smoke'] };
-    sendToLab(r.cs, 1, createNight(new Rng('h').fork('n'), r.cs.killer, { night: 1 }).house, null, 'I', []);
-    expect(r.cs.lab!.witnesses).toEqual([{ night: 1, height: r.cs.suspects[r.cs.killerIndex].height }]);
   });
 });

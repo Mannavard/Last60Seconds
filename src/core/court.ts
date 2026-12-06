@@ -5,7 +5,7 @@
  */
 import { BALANCE } from '../data/balance';
 import { BLOODS, BLOOD_HOW, BLOOD_SHARE, CLOTH_PIECES, PIECE_NAMES, PILLARS, SCENE_PIECES, TROPHY_ITEMS, trophyName, type Blood, type Entry, type PillarId, type SceneKind, type ScenePiece } from '../data/court';
-import { forPerson, isCleared, lookOf, papers, weaponAt, type CaseState } from './caseGen';
+import { forPerson, isCleared, papers, weaponAt, type CaseState } from './caseGen';
 import { isWalkable } from './path';
 import type { Rng } from './rng';
 import type { House, Point } from './types';
@@ -181,11 +181,6 @@ export function sendToLab(cs: CaseState, night: number, house: House, scene: Sce
   const lab = (cs.lab ??= { scenes: [], results: [] });
   const out = pieces.map((p, i) => examine(cs, night, p, roomName(house, p), scene, victim, lab.results.length + i));
   lab.results.push(...out);
-  // A door broken in at night wakes the neighbours: someone saw who came down the stairs.
-  const height = lookOf(cs.suspects[cs.killerIndex], 'height');
-  if (cs.mo?.entry === 'force' && height && !(lab.witnesses ?? []).some((w) => w.night === night)) {
-    lab.witnesses = [...(lab.witnesses ?? []), { night, height }];
-  }
   return out;
 }
 
@@ -218,7 +213,7 @@ export function compareLines(cs: CaseState, index: number): { text: string; matc
 export function haulOf(cs: CaseState, index: number): string[] {
   const out: string[] = [];
   if ((cs.seized?.gloves ?? []).includes(index)) out.push('шерстяные перчатки');
-  if (cs.mo && (cs.seized?.tools ?? []).includes(index)) out.push(ENTRY_TOOL[cs.mo.entry].split(' — ')[0]);
+  if (cs.mo && (cs.seized?.tools ?? []).includes(index)) out.push(ENTRY_TOOL[cs.mo.entry].tool);
   out.push(...(cs.seized?.items?.[index] ?? []).map(trophyName));
   return out;
 }
@@ -265,16 +260,14 @@ export interface Pillar {
   needs: Need[];
 }
 
-/** What a neighbour saw on a night he broke the door in: who came down the stairs, by height. */
-export const WITNESS_HEIGHT: Record<string, string> = { low: 'невысокий', mid: 'среднего роста', tall: 'высокий' };
-/** The same, as «видели …» says it. */
-export const WITNESS_SAW: Record<string, string> = { low: 'невысокого человека', mid: 'человека среднего роста', tall: 'высокого человека' };
-
-/** What he opened the door with, as found at his home (the door itself showed how). */
-export const ENTRY_TOOL: Record<Entry, string> = {
-  key: 'связка чужих ключей — один от двери жертвы',
-  pick: 'набор отмычек — царапины на замке от таких же',
-  force: 'фомка — след на косяке от неё',
+/**
+ * How he got in, as the victim's door showed it (`door`), what of his matches it (`tool`), and how it
+ * matches once found at his home (`match`).
+ */
+export const ENTRY_TOOL: Record<Entry, { door: string; tool: string; match: string }> = {
+  key: { door: 'дверь открыта ключом', tool: 'связка чужих ключей', match: 'один подошёл к замку жертвы' },
+  pick: { door: 'замок вскрыт отмычкой', tool: 'набор отмычек', match: 'царапины на замке — от таких же' },
+  force: { door: 'дверь выбита ногой, на полотне след ботинка', tool: 'ботинки', match: 'рисунок подошвы — как на двери' },
 };
 
 /** Things he took that the families reported missing (the lab's paper names them): only those can be identified. */
@@ -301,15 +294,8 @@ export function courtCase(cs: CaseState, run: { interrogated: number[]; searched
   const way: Proof[] = [];
   if (mo) {
     const tools = (cs.seized?.tools ?? []).includes(index);
-    way.push({ text: tools ? `у ${say('{него|неё}')} дома: ${ENTRY_TOOL[mo.entry]}` : ENTRY_TOOL[mo.entry].split(' — ')[0] + (searched ? ' — обыск не нашёл' : ''), ok: tools });
-  }
-  const height = lookOf(s, 'height');
-  // The neighbours of every broken door saw the same man: one line for all of them.
-  const seen = cs.lab?.witnesses ?? [];
-  if (seen.length) {
-    const w = seen[0].height;
-    const at = seen.length > 1 ? `жертвы ${seen.map((x) => x.night).join(', ')}` : `жертва ${seen[0].night}`;
-    way.push({ text: `соседи видели ${WITNESS_SAW[w]} (${at})${height && height !== w ? say(' — не похож{|а}') : ''}`, ok: height === w && !cleared });
+    const t = ENTRY_TOOL[mo.entry];
+    way.push({ text: tools ? say(`${t.door}; у {него|неё} дома — ${t.tool}: ${t.match}`) : say(`${t.door}; ${t.tool} у {него|неё} ${searched ? 'обыск не нашёл' : 'не искали'}`), ok: tools });
   }
 
   // Link: the victims' own papers name this person, or their things are at this person's home.

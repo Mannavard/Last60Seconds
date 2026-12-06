@@ -79,13 +79,13 @@ export const CLOTH_PIECES: ReadonlySet<string> = new Set(['bed', 'sofa', 'armcha
 export const ENTRY_HEARD: Record<Entry, string> = {
   key: 'В замке тихо повернулся ключ. Дверь не ломали — у него был ключ.',
   pick: 'В замке долго скреблось железо — потом щёлкнуло. Замок открыли отмычкой.',
-  force: 'Удар плечом — и дверь распахнулась. Косяк в щепках.',
+  force: 'Удар ногой — и дверь распахнулась. Косяк в щепках, на полотне — след ботинка.',
 };
 /** What the agent hears in the log as he comes in. */
 export const ENTRY_LOG: Record<Entry, string> = {
   key: 'Ключ поворачивается в замке…',
   pick: 'Скрежет в замке… щелчок.',
-  force: 'Удар — дверь распахивается!',
+  force: 'Удар ногой — дверь распахивается!',
 };
 
 /** The court's four questions. */

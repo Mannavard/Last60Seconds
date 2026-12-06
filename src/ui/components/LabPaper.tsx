@@ -1,5 +1,5 @@
 import type { CaseState } from '../../core/caseGen';
-import { WITNESS_HEIGHT, type LabResult } from '../../core/court';
+import type { LabResult } from '../../core/court';
 
 /** What the lab says of one envelope, in a word: is there anything of someone else's on it? */
 const LAB_SUM: Record<LabResult['kind'], string> = {
@@ -20,10 +20,6 @@ export const labShort = (x: LabResult): string =>
     none: 'посторонних следов нет',
   })[x.kind];
 
-/** What the neighbour said on a night the door was broken in. */
-export const witnessLine = (height: string) =>
-  `ночью грохнула дверь. Выглянула — по лестнице спускался ${WITNESS_HEIGHT[height]} человек. Лица не разглядела.`;
-
 /** Whose sample, already taken, a trace matches: the lab compares them on its own. */
 function sampleMatches(cs: CaseState, x: LabResult): string[] {
   if (x.kind !== 'print' && x.kind !== 'saliva') return [];
@@ -34,7 +30,7 @@ function sampleMatches(cs: CaseState, x: LabResult): string[] {
 
 /**
  * The lab's paper (core/court.ts): one answer per envelope, grouped by the night it came from. It
- * reaches the board, never the house: in the morning the envelopes only leave.
+ * lies in the board's notes, never in the house: in the morning the envelopes only leave.
  */
 export function LabPaper({ cs, results }: { cs: CaseState; results: readonly LabResult[] }) {
   const nights = [...new Set(results.map((x) => x.night))].sort((a, b) => a - b);
@@ -53,12 +49,6 @@ export function LabPaper({ cs, results }: { cs: CaseState; results: readonly Lab
               </p>
             );
           })}
-          {(cs.lab?.witnesses ?? []).filter((w) => w.night === n).map((w) => (
-            <p key="w" class="lab-paper__item">
-              <b>Соседка</b> <span>· опрос жильцов</span> — {witnessLine(w.height)}
-              <span class="lab-paper__sum lab-paper__sum--yes">Свидетель</span>
-            </p>
-          ))}
         </div>
       ))}
     </>

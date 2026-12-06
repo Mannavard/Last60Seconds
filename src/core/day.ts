@@ -194,7 +194,7 @@ export function takeSample(run: Run, index: number, costs: DayCosts = BASE_COSTS
 const TOOL_FOUND: Record<Entry, string> = {
   key: 'На гвозде у двери — связка чужих ключей; один подошёл к замку жертвы.',
   pick: 'В ящике с инструментом — набор отмычек. Царапины на замке жертвы — от такой же.',
-  force: 'За шкафом — фомка. Её профиль совпал со следом на косяке жертвы.',
+  force: 'В прихожей — тяжёлые ботинки. Рисунок подошвы совпал со следом на выбитой двери жертвы.',
 };
 
 /** A search of his place under the court when the weapon is gone: he was warned, and he cleaned up. */
