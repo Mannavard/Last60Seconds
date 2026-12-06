@@ -91,7 +91,8 @@ export function DeskVerdict() {
 // ================================================================ 1 · THE CASE
 
 type Dive = 'alive' | 'dead' | 'unused';
-const DIVE_WORD: Record<Dive, string> = { alive: 'выжил', dead: 'погиб', unused: 'не понадобилось' };
+/** How the agent came out of each victim's last minute (the victims themselves are all dead). */
+const DIVE_WORD: Record<Dive, string> = { alive: 'ты выжил', dead: 'ты погиб', unused: 'не понадобилось' };
 
 function divesOf(c: Ctx): { v: Victim; night: number; dive: Dive }[] {
   const played = c.r.cs.night;

@@ -409,3 +409,8 @@
 .z-row.is-credit { padding: 3px 0; font-size: 13px; }
 .z-row.is-credit > b { font-size: 15px; color: var(--ok); }
 .z-side { overflow-y: auto; }
+
+/* A long search line (no warrant, things seized) grows the block; the photo keeps its size and the dives' header stays clear. */
+.k-concl__who { height: auto; min-height: 140px; align-items: start; }
+.k-concl__who > .f-mug { height: 140px; }
+.k-concl__who--big > .f-mug { height: 190px; }
