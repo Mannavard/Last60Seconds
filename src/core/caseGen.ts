@@ -1,5 +1,6 @@
 import { BALANCE } from '../data/balance';
 import type { Room } from './interrogation';
+import type { LabId } from '../data/lab';
 import type { Warrants } from './warrant';
 import { SUSPECTS, SUSPECT_TINTS, type Height, type PersonDef } from '../data/suspects';
 import { ALIBI_LINES, FEAR_NOTES, HOUSE_ALIBIS, HOUSE_HINTS, NO_ALIBI_LINES, SEARCH_EMPTY, STORIES, WEAPON_FOUND, type StoryDef } from '../data/evidence';
@@ -7,7 +8,7 @@ import { BASE_POOL, clashes, isSuspectLayer, LAYERS, OPEN_LAYERS, profileOf, SUS
 import { randomKiller } from './killer';
 import type { KillerLooks } from './observe';
 import type { Rng } from './rng';
-import type { Blood } from '../data/court';
+import type { Blood, Rh } from '../data/court';
 import { randomBlood, randomModus, type LabResult, type Modus, type Taken } from './court';
 
 export interface Suspect {
@@ -102,6 +103,10 @@ export interface CaseState {
   seized?: { gloves: number[]; trophies: number[]; tools?: number[]; items?: Record<number, string[]> };
   /** Warrants: signed, used, and searches made without one (core/warrant.ts). */
   warrant?: Warrants;
+  /** The lab's upgrades this case started with (data/lab.ts): bought later, they wait for the next case. */
+  kit?: LabId[];
+  /** Everyone's rhesus factor (the lab tells it only with the upgrade). */
+  rh?: Rh[];
   /** The interrogation room (core/interrogation.ts), by person: asked for consent, papers shown, what slipped out. */
   room?: Record<number, Room>;
 }
@@ -182,10 +187,13 @@ export function generateCase(rng: Rng, opts: CaseOptions = {}): CaseState {
 }
 
 /** How he works and everyone's blood group: a stream of its own, so the rest of the case is the same as before the court. */
-function courtOf(rng: Rng, n: number): Pick<CaseState, 'mo' | 'bloods' | 'lab' | 'samples' | 'seized'> {
+function courtOf(rng: Rng, n: number): Pick<CaseState, 'mo' | 'bloods' | 'rh' | 'lab' | 'samples' | 'seized'> {
+  const mo = randomModus(rng);
+  const bloods = Array.from({ length: n }, () => randomBlood(rng));
   return {
-    mo: randomModus(rng),
-    bloods: Array.from({ length: n }, () => randomBlood(rng)),
+    mo,
+    bloods,
+    rh: Array.from({ length: n }, () => (rng.chance(0.85) ? '+' : '−')),
     lab: { scenes: [], results: [] },
     samples: [],
     seized: { gloves: [], trophies: [] },

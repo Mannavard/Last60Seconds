@@ -4,7 +4,7 @@
  * a short hearing: the prosecutor says what is proven, the defence what isn't, the judge rules.
  */
 import { forPerson, type CaseState } from './caseGen';
-import { courtCase, type CourtOutcome, type Pillar } from './court';
+import { courtCase, type CourtOutcome, type Pillar, traceMatch, rhOf, rhWord } from './court';
 import type { Entry, PillarId } from '../data/court';
 
 export type Speaker = 'clerk' | 'judge' | 'prosecutor' | 'defence';
@@ -94,10 +94,16 @@ function traces(cs: CaseState, index: number): string[] {
   const prints = all.filter((x) => x.kind === 'print');
   if (sampled && index === cs.killerIndex && prints.length) out.push(say(`Отпечатки пальцев — {его|её}: ${at(prints)}`));
   const blood = cs.bloods?.[index];
-  const saliva = all.filter((x) => x.kind === 'saliva' && x.blood === blood);
-  if (sampled && saliva.length) out.push(say(`Слюна группы ${blood}, как у {него|неё}: ${at(saliva)}`));
+  const saliva = all.filter((x) => x.kind === 'saliva' && traceMatch(cs, index, x));
+  const rh = saliva.some((x) => x.rh) ? `, резус ${rhWord(rhOf(cs, index))}` : '';
+  if (sampled && saliva.length) out.push(say(`Слюна группы ${blood}${rh}, как у {него|неё}: ${at(saliva)}`));
   const fibres = all.filter((x) => x.kind === 'fiber');
-  if ((cs.seized?.gloves ?? []).includes(index) && !(cs.warrant?.illegal ?? []).includes(index) && fibres.length) out.push(say(`Ворсинки шерсти — от перчаток, найденных у {него|неё}: ${at(fibres)}`));
+  const gloves = (cs.seized?.gloves ?? []).includes(index) && !(cs.warrant?.illegal ?? []).includes(index);
+  if (gloves && fibres.length) out.push(say(`Ворсинки шерсти — от перчаток, найденных у {него|неё}: ${at(fibres)}`));
+  else {
+    const wool = fibres.filter((x) => sampled && traceMatch(cs, index, x));
+    if (wool.length) out.push(say(`Ворсинки шерсти — та же шерсть, что нитка с {его|её} рукава: ${at(wool)}`));
+  }
   return out;
 }
 

@@ -43,7 +43,10 @@ export function startRun(caseId: number): void {
   if (caseId !== TRAINING_CASE.id && caseId < DAILY_MIN) ctx.moreSuspects = difficultyOf(p).moreSuspects;
   ctx.inside = hidesInside(info, seed, p.solvedCases.length);
   const token = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-  run.value = { ...createRun(info, seed, caseId === TRAINING_CASE.id ? BASE_POOL : pool, pact, ctx), token, tutorial: caseId === TRAINING_CASE.id, coachSeen: [], knew: [...p.seenTraits] };
+  const made = createRun(info, seed, caseId === TRAINING_CASE.id ? BASE_POOL : pool, pact, ctx);
+  // The lab works with what it has today (data/lab.ts): an upgrade bought mid-case waits for the next one.
+  if (p.lab?.length) made.cs.kit = [...p.lab];
+  run.value = { ...made, token, tutorial: caseId === TRAINING_CASE.id, coachSeen: [], knew: [...p.seenTraits] };
   const known = knownHint(info);
   if (known) {
     const { layer, trait } = known;

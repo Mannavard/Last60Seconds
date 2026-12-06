@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef } from 'preact/hooks';
 import { ROOM_NAMES } from '../../data/rooms';
-import { BALANCE } from '../../data/balance';
 import { PaperIcon } from './PaperIcon';
 import { TagChip } from './TagChip';
 import { Pix, VerdictMark } from './Pix';
@@ -17,7 +16,7 @@ import {
   blackout, envelopes, facing, finished, revealed, fireTick, ghost, hunter, hunterPose, lairOpen, limp, litRooms, petrol, runner, scenePlayed, sniffing, speed, stepMs, struck, sway, targeting, trail,
 } from '../../state/purgePlayer';
 import { inspecting, toggleEnvelope } from '../../state/inspect';
-import { pieceName, piecesOf, samePiece } from '../../core/court';
+import { envelopesOf, pieceName, piecesOf, samePiece } from '../../core/court';
 import { paintScene } from '../../render/scene';
 
 const pct = (v: number, of: number) => `${(v / of) * 100}%`;
@@ -158,7 +157,7 @@ export function HouseMap() {
 
         {morning && pieces.map((p) => {
           const at = envelopes.value.findIndex((x) => samePiece(x, p));
-          const full = at < 0 && envelopes.value.length >= BALANCE.court.envelopes;
+          const full = at < 0 && envelopes.value.length >= (run.value ? envelopesOf(run.value.cs) : 2);
           return (
             <button
               key={`${p.kind}-${p.x}-${p.y}`}

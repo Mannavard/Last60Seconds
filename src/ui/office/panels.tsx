@@ -17,7 +17,7 @@ import { ambientLine, pickReaction, reactionPending } from '../../data/reactions
 import { Rng } from '../../core/rng';
 import { progress, updateProgress } from '../../state/progress';
 import officeArt from '../../assets/office.webp';
-import { Button } from '../components/Button';
+import { arrows, Button } from '../components/Button';
 import { CasePhoto } from '../components/CasePhoto';
 import { MusicToggle } from '../components/MusicToggle';
 import { SoundToggle } from '../components/SoundToggle';
@@ -337,6 +337,8 @@ export function Portrait({ id, size = 112 }: { id: Person['id']; size?: number }
 
 export function hasNews(id: Person['id']): boolean {
   const person = PEOPLE.find((x) => x.id === id)!;
+  // An unspent lab grant: Emma has something to say about it.
+  if (id === 'forensic' && progress.value.grants > 0) return true;
   return Boolean(nextLine(person, progress.value).line) || reactionPending(id, progress.value);
 }
 
@@ -396,6 +398,9 @@ export function TalkPanel({ id }: { id: Person['id'] }) {
       {said.reaction && <p class="talk__line talk__line--new">«{said.reaction.text}»</p>}
       {said.story && <p class="talk__line talk__line--new">«{said.story.text}»</p>}
       {said.usual && <p class="talk__line">«{said.usual}»</p>}
+      {id === 'forensic' && progress.value.solvedCases.length > 0 && (
+        <Button small onClick={() => go('lab')}>{arrows('ЛАБОРАТОРИЯ ▶')}</Button>
+      )}
       {earlier.length > 0 && (
         <details class="talk__earlier">
           <summary>Раньше говорил{person.id === 'doctor' || person.id === 'forensic' ? 'а' : ''} ({earlier.length})</summary>

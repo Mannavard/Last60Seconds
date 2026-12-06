@@ -10,6 +10,7 @@ export type ScreenId =
   | 'dossier'
   | 'court'
   | 'interrogation'
+  | 'lab'
   | 'verdict'
   | 'encyclopedia'
   | 'office';

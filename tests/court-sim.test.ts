@@ -9,8 +9,8 @@ import { createRun } from '../src/core/run';
 import { CASES } from '../src/data/cases';
 import { Rng } from '../src/core/rng';
 import { createNight, runPurge } from '../src/core/night';
-import { courtCase, pickScene, piecesOf, recordScene, samePiece, sendToLab, victimBlood } from '../src/core/court';
-import { SCENE_PIECES } from '../src/data/court';
+import { courtCase, pickScene, piecesOf, recordScene, samePiece, sendToLab, victimBlood, envelopesOf } from '../src/core/court';
+import { SCENE_PIECES, type ScenePiece } from '../src/data/court';
 import { interrogate, searchHome, takeSample } from '../src/core/day';
 import { bases, petition } from '../src/core/warrant';
 import { present, showable } from '../src/core/interrogation';
@@ -19,11 +19,14 @@ import { planPurge } from '../src/core/killer';
 import { BALANCE } from '../src/data/balance';
 
 const ROOM = !(globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.NOROOM;
+const LAB = Boolean((globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.LAB);
 const SIM = Boolean((globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.SIM);
 
 function play(seed: string, dives: number, skill: number, identCost: number) {
   const r = createRun(CASES[1], seed);
   const cs = r.cs;
+  // Every lab upgrade bought (data/lab.ts).
+  if (LAB) cs.kit = ['envelope', 'rhesus', 'wool'];
   const rng = new Rng(`bot-${seed}`);
   let survived = 0;
   for (let n = 1; n <= dives; n++) {
@@ -43,11 +46,15 @@ function play(seed: string, dives: number, skill: number, identCost: number) {
     if (rng.chance(0.5)) takeEvidence(cs);
     const all = piecesOf(night.house);
     const guessable = all.filter((p) => Object.values(SCENE_PIECES).some((k) => k.includes(p.kind)));
-    let picks;
+    let picks: ScenePiece[];
     if (res.outcome.survived && did) {
       survived++;
       picks = [did.piece, rng.pick(all.filter((p) => !samePiece(p, did.piece)))];
     } else picks = rng.shuffle(guessable.length >= 2 ? guessable : all).slice(0, 2);
+    if (envelopesOf(cs) > picks.length) {
+      const more = new Rng(`${seed}-more${n}`).shuffle(all.filter((p) => !picks.some((q: ScenePiece) => samePiece(p, q))));
+      if (more.length) picks = [...picks, more[0]];
+    }
     sendToLab(cs, n, night.house, did, victim, picks);
   }
   // The day: identification first, then the court's actions on him. Two ways to the arrest: quiet

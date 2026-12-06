@@ -164,3 +164,19 @@
 }
 .iroom-list button:hover, .iroom-list button:focus-visible { background: rgba(138, 15, 36, 0.12); }
 .iroom-list .warrant__src { flex: 0 0 96px; }
+
+/* Emma's lab (screens/Lab.tsx): the same stage; the bench's three upgrades. */
+.lab .court-art { cursor: default; }
+.lab-spot--has { border-color: rgba(125, 255, 176, 0.35); }
+.lab-spot--has .court-spot__tag { color: #7dffb0; border-color: #7dffb0; }
+.lab-spot--sel { border-color: rgba(134, 236, 246, 0.9); box-shadow: 0 0 18px rgba(134, 236, 246, 0.35) inset; }
+.lab-spot--sel .court-spot__tag { opacity: 1; }
+.lab-say__who { color: #7dffb0; }
+.lab-say__who span { color: var(--dim); font-family: var(--font-body, inherit); font-size: 12px; }
+.lab-item { display: flex; flex-direction: column; gap: 2px; margin: -4px 0 10px; font-size: 14px; line-height: 1.4; }
+.lab-item b { color: var(--cyan); }
+.lab-item span { color: var(--dim); }
+.lab-bench { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+.lab-chip--has { color: #7dffb0; }
+.lab .court-spot__tag { color: var(--cyan); border-color: var(--cyan); }
+.lab .lab-spot--has .court-spot__tag { color: #7dffb0; border-color: #7dffb0; }

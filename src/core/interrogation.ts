@@ -11,7 +11,7 @@
 import { BALANCE } from '../data/balance';
 import { trophyName } from '../data/court';
 import { forPerson, isCleared, type CaseState } from './caseGen';
-import type { Taken } from './court';
+import { comparable, type Taken } from './court';
 import { addNoise } from './day';
 import { Rng } from './rng';
 import type { Run } from './run';
@@ -85,7 +85,7 @@ function slipOf(t: Taken): Slip {
 function hidden(cs: CaseState, shown: readonly Basis[]): Taken[] {
   const results = cs.lab?.results ?? [];
   const told = results.filter((x) =>
-    shown.some((b) => b.id === `lab-${x.id}` || (b.id.startsWith('sample-') && (x.kind === 'print' || x.kind === 'saliva'))),
+    shown.some((b) => b.id === `lab-${x.id}` || (b.id.startsWith('sample-') && comparable(cs).some((y) => y.id === x.id))),
   );
   return (cs.lab?.scenes ?? []).filter((t) => !told.some((x) => x.night === t.night && x.object === t.object));
 }

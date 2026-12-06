@@ -1,6 +1,5 @@
 import { computed } from '@preact/signals';
-import { BALANCE } from '../data/balance';
-import { courtOn } from '../core/court';
+import { courtOn, envelopesOf } from '../core/court';
 import { samePiece } from '../core/court';
 import type { ScenePiece } from '../data/court';
 import { night, phase, purge } from './night';
@@ -20,7 +19,7 @@ export const inspecting = computed(() => {
 export function toggleEnvelope(p: ScenePiece): void {
   const cur = envelopes.value;
   if (cur.some((x) => samePiece(x, p))) envelopes.value = cur.filter((x) => !samePiece(x, p));
-  else if (cur.length < BALANCE.court.envelopes) envelopes.value = [...cur, p];
+  else if (run.value && cur.length < envelopesOf(run.value.cs)) envelopes.value = [...cur, p];
 }
 
 /** The envelopes go to the lab; its paper comes back. */

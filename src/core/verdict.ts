@@ -164,6 +164,8 @@ function settle(p: Progress, run: Run, suspect: number | null): Verdict {
     for (const l of ['sense', 'phobia', 'pattern', 'tool'] as const) addFlag(p, `killer:${l}:${cs.killer[l]}`);
     // No proof — no trust: the bureau doesn't give a star back for a lucky guess (with the court: only for a conviction).
     if (flawless && (outcome ? convicted(outcome) : proof > 0)) gainStar(p);
+    // Life: the court's best word — the bureau's lab gets a grant (data/lab.ts).
+    if (outcome === 'life') p.grants = (p.grants ?? 0) + 1;
     offerPerks(p, new Rng(run.seed).fork('perks'));
     const ending = caseId === FINAL_CASE.id;
     if (ending) p.endingSeen = true;

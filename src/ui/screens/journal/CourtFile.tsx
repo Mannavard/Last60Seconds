@@ -1,4 +1,4 @@
-import { compareLines, courtCase, courtOutcome, COURT_WORDS } from '../../../core/court';
+import { compareLines, courtCase, courtOutcome, COURT_WORDS, rhOf, rhWord } from '../../../core/court';
 import { labShort } from '../../components/LabPaper';
 import { inPlay, isCleared } from '../../../core/caseGen';
 import type { Run } from '../../../core/run';
@@ -59,7 +59,7 @@ export function CourtFile({ r, sel, onSel, act }: { r: Run; sel: number | null; 
           <ul>
             {samples.map((i) => (
               <li key={i}>
-                <b>{cs.suspects[i].name}</b> · группа крови {cs.bloods?.[i]}
+                <b>{cs.suspects[i].name}</b> · группа крови {cs.bloods?.[i]}{(cs.kit ?? []).includes('rhesus') ? `, резус ${rhWord(rhOf(cs, i))}` : ''}
                 {matchesOf(cs, i) && <span class="jd-court__match">✓ совпадает: {matchesOf(cs, i)}</span>}
               </li>
             ))}

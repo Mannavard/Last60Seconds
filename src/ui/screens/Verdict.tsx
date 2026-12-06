@@ -119,6 +119,7 @@ export function Verdict() {
           const old = ARCHIVE_CASES.find((c) => c.id === v.caseId);
           return old ? <RealStory story={old.real} /> : null;
         })()}
+        {v.court === 'life' && <p class="verdict__unlock">Пожизненное — город выделил лаборатории грант. Эмма Корн ждёт в подвале.</p>}
         {(v.trophies?.length ?? 0) > 0 && <p class="verdict__unlock">Трофей: {v.trophies!.join(', ')}</p>}
         {(v.goals?.length ?? 0) > 0 && (
           <div class="panel verdict__memories">

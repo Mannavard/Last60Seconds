@@ -6,8 +6,7 @@ import {
 } from '../../state/night';
 import { blackout, envelopes, finished, flash, ghost, hunter, labPaper, litRooms, log, nightClues, nightSeen, playPurge, resetPurge, speed, toggleSpeed } from '../../state/purgePlayer';
 import { inspecting, sendEnvelopes } from '../../state/inspect';
-import { courtOn, pieceName, roomName } from '../../core/court';
-import { BALANCE } from '../../data/balance';
+import { courtOn, envelopesOf, pieceName, roomName } from '../../core/court';
 import { lightAt } from '../../core/sight';
 import { run } from '../../state/run';
 import { nightKey } from '../../core/run';
@@ -373,7 +372,7 @@ function NightResult() {
 function Inspection() {
   const n = night.value!;
   const sent = Boolean(labPaper.value);
-  const slots = Array.from({ length: BALANCE.court.envelopes }, (_, i) => envelopes.value[i] ?? null);
+  const slots = Array.from({ length: run.value ? envelopesOf(run.value.cs) : 2 }, (_, i) => envelopes.value[i] ?? null);
   return (
     <section class="night-result__sec">
       <h3>{sent ? 'ОСМОТР МЕСТА · КОНВЕРТЫ УШЛИ В ЛАБОРАТОРИЮ' : 'ОСМОТР МЕСТА · КОНВЕРТЫ В ЛАБОРАТОРИЮ'}</h3>

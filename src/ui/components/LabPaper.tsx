@@ -1,5 +1,5 @@
 import type { CaseState } from '../../core/caseGen';
-import type { LabResult } from '../../core/court';
+import { salivaGroup, traceMatch, type LabResult } from '../../core/court';
 
 /** What the lab says of one envelope, in a word: is there anything of someone else's on it? */
 const LAB_SUM: Record<LabResult['kind'], string> = {
@@ -14,17 +14,17 @@ const LAB_SUM: Record<LabResult['kind'], string> = {
 export const labShort = (x: LabResult): string =>
   ({
     print: 'чужой отпечаток пальца',
-    fiber: 'ворсинки серой шерсти — он в перчатках',
-    saliva: `чужая слюна, группа крови ${x.blood}`,
+    fiber: x.wool ? 'ворсинки серой шерсти — оставлены для сравнения' : 'ворсинки серой шерсти — от перчаток',
+    saliva: `чужая слюна, ${salivaGroup(x).replace('группа', 'группа крови')}`,
     trophy: `унесли ${x.item}`,
     none: 'посторонних следов нет',
   })[x.kind];
 
 /** Whose sample, already taken, a trace matches: the lab compares them on its own. */
 function sampleMatches(cs: CaseState, x: LabResult): string[] {
-  if (x.kind !== 'print' && x.kind !== 'saliva') return [];
+  if (x.kind !== 'print' && x.kind !== 'saliva' && !(x.kind === 'fiber' && x.wool)) return [];
   return (cs.samples ?? [])
-    .filter((i) => (x.kind === 'print' ? i === cs.killerIndex : cs.bloods?.[i] === x.blood))
+    .filter((i) => traceMatch(cs, i, x))
     .map((i) => cs.suspects[i].name);
 }
 

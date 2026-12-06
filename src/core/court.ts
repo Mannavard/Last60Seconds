@@ -4,7 +4,7 @@
  * questions. The dive names him to the agent; the court only counts what was proven.
  */
 import { BALANCE } from '../data/balance';
-import { BLOODS, BLOOD_HOW, BLOOD_SHARE, CLOTH_PIECES, PIECE_NAMES, PILLARS, SCENE_KINDS, SCENE_PIECES, TROPHY_ITEMS, trophyName, type Blood, type Entry, type PillarId, type SceneKind, type ScenePiece } from '../data/court';
+import { BLOODS, BLOOD_HOW, BLOOD_SHARE, CLOTH_PIECES, PIECE_NAMES, PILLARS, SCENE_KINDS, SCENE_PIECES, TROPHY_ITEMS, trophyName, type Blood, type Entry, type PillarId, type Rh, type SceneKind, type ScenePiece } from '../data/court';
 import { forPerson, isCleared, papers, weaponAt, type CaseState } from './caseGen';
 import { isWalkable } from './path';
 import type { Rng } from './rng';
@@ -55,6 +55,10 @@ export interface LabResult {
   kind: LabKind;
   text: string;
   blood?: Blood;
+  /** Saliva typed with the rhesus upgrade (data/lab.ts). */
+  rh?: Rh;
+  /** Wool kept for comparison with clothing (the fibre upgrade). */
+  wool?: boolean;
   item?: string;
 }
 
@@ -142,6 +146,9 @@ export function examine(cs: CaseState, night: number, piece: ScenePiece, room: s
   const base = { id, night, object, room };
   const mo = cs.mo;
   const his = cs.bloods?.[cs.killerIndex];
+  const kit = cs.kit ?? [];
+  const rh = kit.includes('rhesus') ? rhOf(cs, cs.killerIndex) : undefined;
+  const group = `группа крови ${his}${rh ? `, резус ${rhWord(rh)}` : ''}`;
   if (scene && mo && samePiece(scene.piece, piece)) {
     // What he touched with his hand: a print, or wool from the glove.
     const touched: Partial<Record<SceneKind, [where: string, gloved: string]>> = {
@@ -153,17 +160,17 @@ export function examine(cs: CaseState, night: number, piece: ScenePiece, room: s
     const t = touched[scene.kind];
     if (t) {
       return mo.gloves
-        ? { ...base, kind: 'fiber', text: t[1] }
+        ? { ...base, kind: 'fiber', text: kit.includes('wool') ? `${t[1]} Ворсинки оставлены для сравнения с одеждой.` : t[1], ...(kit.includes('wool') ? { wool: true } : {}) }
         : { ...base, kind: 'print', text: `${t[0]} — пригодный отпечаток пальца. Жертве не принадлежит, в картотеке совпадений нет. Пригоден для сравнения.` };
     }
     if (scene.kind === 'drink' && his) {
-      return { ...base, kind: 'saliva', blood: his, text: `на краю стоит стакан. На кромке слюна, группа крови ${his}; у жертвы — ${victim}. Отпечатки на стекле смыты водой.` };
+      return { ...base, kind: 'saliva', blood: his, ...(rh ? { rh } : {}), text: `на краю стоит стакан. На кромке слюна, ${group}; у жертвы — ${victim}. Отпечатки на стекле смыты водой.` };
     }
     if (scene.kind === 'smoke' && his) {
-      return { ...base, kind: 'saliva', blood: his, text: `${piece.kind === 'balcony' ? 'на пороге' : 'на подоконнике'} раздавлен окурок. Слюна, группа крови ${his}; у жертвы — ${victim}, и в доме никто не курил.` };
+      return { ...base, kind: 'saliva', blood: his, ...(rh ? { rh } : {}), text: `${piece.kind === 'balcony' ? 'на пороге' : 'на подоконнике'} раздавлен окурок. Слюна, ${group}; у жертвы — ${victim}, и в доме никто не курил.` };
     }
     if (scene.kind === 'fridge' && his) {
-      return { ...base, kind: 'saliva', blood: his, text: `ручка обтёрта. Внутри — початая бутылка молока, на горлышке слюна, группа крови ${his}; у жертвы — ${victim}.` };
+      return { ...base, kind: 'saliva', blood: his, ...(rh ? { rh } : {}), text: `ручка обтёрта. Внутри — початая бутылка молока, на горлышке слюна, ${group}; у жертвы — ${victim}.` };
     }
     if (scene.kind === 'trophy') {
       return { ...base, kind: 'trophy', item: scene.item, text: `пригодных отпечатков нет. В пыли — чистый след. Родные хватились: отсюда унесли ${scene.item}.` };
@@ -202,18 +209,40 @@ export function keepChance(alert: number): number {
 /** Things he took from the houses so far (what a search of his home can find). */
 export const trophiesTaken = (cs: CaseState) => (cs.lab?.scenes ?? []).filter((t) => t.kind === 'trophy' && t.item);
 
-/** Foreign traces the lab found so far: what a sample can be compared with. */
-export const comparable = (cs: CaseState) => (cs.lab?.results ?? []).filter((x) => x.kind === 'print' || x.kind === 'saliva');
+/** A person's rhesus factor (old saves have none: positive, like most). */
+export const rhOf = (cs: CaseState, index: number): Rh => cs.rh?.[index] ?? '+';
+/** «положительный» / «отрицательный»: a sign reads badly next to a dash. */
+export const rhWord = (rh: Rh) => (rh === '−' ? 'отрицательный' : 'положительный');
+
+/** How many envelopes go to the lab in the morning (the third one is an upgrade, data/lab.ts). */
+export const envelopesOf = (cs: CaseState) => BALANCE.court.envelopes + ((cs.kit ?? []).includes('envelope') ? 1 : 0);
+
+/** Foreign traces the lab found so far: what a sample can be compared with (wool only with the upgrade). */
+export const comparable = (cs: CaseState) => (cs.lab?.results ?? []).filter((x) => x.kind === 'print' || x.kind === 'saliva' || (x.kind === 'fiber' && x.wool));
+
+/** Does this person's sample match a trace? A print and his wool name one man; saliva names a blood group (and rhesus). */
+export function traceMatch(cs: CaseState, index: number, x: LabResult): boolean {
+  if (x.kind === 'print') return index === cs.killerIndex;
+  if (x.kind === 'fiber') return Boolean(x.wool) && index === cs.killerIndex;
+  if (x.kind === 'saliva') return cs.bloods?.[index] === x.blood && (!x.rh || rhOf(cs, index) === x.rh);
+  return false;
+}
+
+/** How a saliva trace reads: «группа II» or «группа II, резус −». */
+export const salivaGroup = (x: LabResult) => `группа ${x.blood}${x.rh ? `, резус ${rhWord(x.rh)}` : ''}`;
+/** How common a saliva trace's owner is. */
+export const salivaHow = (x: LabResult) => (x.rh === '−' ? 'редкая' : BLOOD_HOW[x.blood!]);
 
 /** What comparing this person's sample with every foreign trace says, line by line. */
 export function compareLines(cs: CaseState, index: number): { text: string; match: boolean; at: string }[] {
-  const blood = cs.bloods?.[index];
   return comparable(cs).map((x) => {
-    const match = x.kind === 'print' ? index === cs.killerIndex : blood === x.blood;
+    const match = traceMatch(cs, index, x);
     const at = `${x.object.toLowerCase()} (жертва ${x.night})`;
     const text = x.kind === 'print'
       ? `Отпечаток: ${at} — ${match ? 'совпадает' : 'не совпадает'}.`
-      : `Слюна: ${at}, группа ${x.blood} — ${match ? `совпадает; такая ${BLOOD_HOW[x.blood!]}` : 'не совпадает'}.`;
+      : x.kind === 'fiber'
+        ? `Ворсинки: ${at} — ${match ? 'та же шерсть' : 'другая шерсть'}.`
+        : `Слюна: ${at}, ${salivaGroup(x)} — ${match ? `совпадает; такая ${salivaHow(x)}` : 'не совпадает'}.`;
     return { text, match, at };
   });
 }
@@ -230,15 +259,17 @@ export function haulOf(cs: CaseState, index: number): string[] {
 /** The sample's paper: blood group and prints, and how they compare with what the lab holds. */
 export function sampleText(cs: CaseState, index: number): string {
   const s = cs.suspects[index];
-  const head = forPerson(`{его|её} стакан со стойки кафе — группа крови ${cs.bloods?.[index] ?? '?'}, отпечатки пальцев сняты.`, s);
+  const kit = cs.kit ?? [];
+  const head = forPerson(`{его|её} стакан со стойки кафе — группа крови ${cs.bloods?.[index] ?? '?'}${kit.includes('rhesus') ? `, резус ${rhWord(rhOf(cs, index))}` : ''}, отпечатки пальцев сняты${kit.includes('wool') ? ', с рукава взята нитка' : ''}.`, s);
   const traces = comparable(cs);
   if (!traces.length) return `${head} Сравнивать пока не с чем: ни чужих отпечатков, ни слюны с мест нет.`;
   // One line per kind of trace (and per blood group): where it was found, and whether it is this person's.
   const groups = new Map<string, { what: string; at: string[]; match: boolean; how?: string }>();
   for (const x of traces) {
-    const key = x.kind === 'print' ? 'print' : `saliva-${x.blood}`;
-    const match = x.kind === 'print' ? index === cs.killerIndex : cs.bloods?.[index] === x.blood;
-    const g = groups.get(key) ?? { what: x.kind === 'print' ? 'Чужие отпечатки' : `Слюна, группа ${x.blood}`, at: [], match, how: x.kind === 'print' ? undefined : BLOOD_HOW[x.blood!] };
+    const key = x.kind === 'saliva' ? `saliva-${x.blood}${x.rh ?? ''}` : x.kind;
+    const match = traceMatch(cs, index, x);
+    const what = x.kind === 'print' ? 'Чужие отпечатки' : x.kind === 'fiber' ? 'Ворсинки шерсти' : `Слюна, ${salivaGroup(x)}`;
+    const g = groups.get(key) ?? { what, at: [], match, how: x.kind === 'saliva' ? salivaHow(x) : undefined };
     g.at.push(`${x.object.toLowerCase()} (жертва ${x.night})`);
     groups.set(key, g);
   }
@@ -329,10 +360,11 @@ export function courtCase(cs: CaseState, run: { interrogated: number[]; searched
   for (const x of cs.lab?.results ?? []) {
     const at = `${x.object.toLowerCase()} (жертва ${x.night})`;
     if (x.kind === 'print') trace.push({ text: `отпечаток: ${at}${sampled ? (index === cs.killerIndex ? ' — совпал' : ' — не совпал') : ''}`, ok: sampled && index === cs.killerIndex });
-    else if (x.kind === 'saliva') trace.push({ text: `слюна, группа ${x.blood}: ${at}${sampled ? (cs.bloods?.[index] === x.blood ? ' — та же группа' : ' — другая группа') : ''}`, ok: sampled && cs.bloods?.[index] === x.blood });
+    else if (x.kind === 'saliva') trace.push({ text: `слюна, ${salivaGroup(x)}: ${at}${sampled ? (traceMatch(cs, index, x) ? ' — та же' : ' — другая') : ''}`, ok: sampled && traceMatch(cs, index, x) });
     else if (x.kind === 'fiber') {
       const gloves = (cs.seized?.gloves ?? []).includes(index);
-      trace.push({ text: `ворсинки серой шерсти: ${at}${gloves ? ` — перчатки найдены${lawless ? NO : ''}` : ''}`, ok: gloves && !lawless });
+      const thread = sampled && traceMatch(cs, index, x);
+      trace.push({ text: say(`ворсинки серой шерсти: ${at}${gloves ? ` — перчатки найдены${lawless ? NO : ''}` : ''}${thread ? ' — как нитка с {его|её} рукава' : ''}`), ok: (gloves && !lawless) || thread });
     }
   }
   if (!trace.length) trace.push({ text: 'с мест — ни одного чужого следа', ok: false });

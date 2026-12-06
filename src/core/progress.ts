@@ -1,3 +1,4 @@
+import { labUpgrade, type LabId } from '../data/lab';
 import { GADGETS, LOADOUT_SIZE, PERKS, START_STOCK, type GadgetId, type PerkId } from '../data/office';
 import type { Rng } from './rng';
 import { MEMORIES } from '../data/memories';
@@ -16,6 +17,9 @@ export interface Progress {
   solvedCases: number[];
   stars: number;
   budget: number;
+  /** Emma Korn's lab (data/lab.ts): upgrades bought, and grants not yet spent (one per life sentence). */
+  lab: LabId[];
+  grants: number;
   /** "layer:traitId" confirmed at least once — unlocks encyclopedia entries. */
   seenTraits: string[];
   introSeen: boolean;
@@ -138,7 +142,7 @@ export function defaultProgress(): Progress {
     version: 1, unlockedCase: 1, solvedCases: [], stars: MAX_STARS, budget: 0, seenTraits: [], introSeen: false, tutorialDone: false, welcomed: false, tourPending: false, coachSeen: [],
     stock: startStock(), loadout: ['uv'], perks: [], perkOffer: [], copycats: 0, pact: [], trophies: [], trophy: null, goals: [], daily: {}, difficulty: 'normal',
     shards: 0, shardsTotal: 0, endingSeen: false, cabinet: {}, flags: [], heard: {}, closed: 0, talkedAt: {}, lastCase: null, reactedTo: {}, recentLines: {},
-    panic: 0, fugitives: [], service: newService(1, 0), caseFiles: {},
+    panic: 0, fugitives: [], service: newService(1, 0), caseFiles: {}, lab: [], grants: 0,
   };
 }
 
@@ -322,6 +326,21 @@ export function switchSlot(p: Progress, slot: number): void {
 
 export function gadgetPrice(p: Progress, id: GadgetId): number {
   return Math.round(GADGETS[id].price * (hasTalent(p, 'ties') ? 0.7 : 1));
+}
+
+/** Buy a lab upgrade with money, or with a grant (`grant`). Returns false if it can't be paid. */
+export function buyLab(p: Progress, id: LabId, grant = false): boolean {
+  if (p.lab.includes(id)) return false;
+  if (grant) {
+    if (p.grants <= 0) return false;
+    p.grants -= 1;
+  } else {
+    const price = labUpgrade(id).price;
+    if (p.budget < price) return false;
+    p.budget -= price;
+  }
+  p.lab = [...p.lab, id];
+  return true;
 }
 
 /** Buy one more of a gadget. Returns false if too expensive. */

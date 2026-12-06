@@ -9,6 +9,8 @@ import type { Side } from '../core/types';
 /** ABO blood groups, as a 1980s lab types them from saliva on a glass or a cigarette end. */
 export type Blood = 'I' | 'II' | 'III' | 'IV';
 export const BLOODS: readonly Blood[] = ['I', 'II', 'III', 'IV'];
+/** The rhesus factor: one in seven is negative (the lab tells it only with the upgrade, data/lab.ts). */
+export type Rh = '+' | '−';
 /** How common each group is (the order of BLOODS): a match on IV says more than a match on II. */
 export const BLOOD_SHARE: readonly number[] = [0.33, 0.37, 0.22, 0.08];
 /** How common a group is, as a lab report puts it (the order of BLOODS). */
