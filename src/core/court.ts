@@ -372,7 +372,7 @@ export function courtCase(cs: CaseState, run: { interrogated: number[]; searched
   const weapon: Proof = weaponAt(cs, index)
     ? lawless
       ? { text: say(`${(TRAITS.tool[cs.killer.tool]?.name ?? 'орудие').toLowerCase()} — у {него|неё} дома${NO}`), ok: false }
-      : { text: say(`${(TRAITS.tool[cs.killer.tool]?.name ?? 'орудие').toLowerCase()} — у {него|неё} дома; обыск по ордеру${basis?.length ? `, основания: ${basis.join(', ')}` : ''}`), ok: true }
+      : { text: say(`${(TRAITS.tool[cs.killer.tool]?.name ?? 'орудие').toLowerCase()} — у {него|неё} дома; обыск по ордеру${basis?.length ? `, основания: ${[...new Set(basis)].join(', ')}` : ''}`), ok: true }
     : { text: searched ? 'обыск орудия не нашёл' : say('орудие — у {него|неё} дома не искали'), ok: false };
 
   const needs: Record<PillarId, Need[]> = {

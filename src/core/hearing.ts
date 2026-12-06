@@ -4,10 +4,11 @@
  * a short hearing: the prosecutor says what is proven, the defence what isn't, the judge rules.
  */
 import { forPerson, type CaseState } from './caseGen';
-import { courtCase, type CourtOutcome, type Pillar, traceMatch, rhOf, rhWord } from './court';
-import type { Entry, PillarId } from '../data/court';
+import { courtCase, rhOf, rhWord, traceMatch, type CourtOutcome, type LabResult, type Pillar } from './court';
+import { BLOOD_SHARE, BLOODS, type Entry, type PillarId } from '../data/court';
+import { TRAITS } from '../data/traits';
 
-export type Speaker = 'clerk' | 'judge' | 'prosecutor' | 'defence';
+export type Speaker = 'clerk' | 'judge' | 'prosecutor' | 'defence' | 'accused';
 
 /** Who sits where, as the papers name them. */
 export const SPEAKERS: Record<Speaker, string> = {
@@ -15,11 +16,14 @@ export const SPEAKERS: Record<Speaker, string> = {
   judge: 'Судья Ренар',
   prosecutor: 'Прокурор Гаррет',
   defence: 'Адвокат Мэйвуд',
+  accused: 'Подсудимый',
 };
 
 export interface Line {
   who: Speaker;
   text: string;
+  /** A name other than the seat's («Подсудимая»). */
+  name?: string;
   /** The gavel comes down on this line. */
   gavel?: boolean;
 }
@@ -128,7 +132,97 @@ const VERDICT: Record<CourtOutcome, string> = {
   acquitted: 'Обвинение не доказано. {Подсудимый оправдан и освобождается|Подсудимая оправдана и освобождается} в зале суда.',
 };
 
-/** The hearing, line by line: the court's four questions read out loud, then the ruling. */
+/** One in how many has this blood (and rhesus): «у одного из восьми». */
+function rarity(x: LabResult): number {
+  const share = BLOOD_SHARE[BLOODS.indexOf(x.blood!)] * (x.rh ? (x.rh === '−' ? 0.15 : 0.85) : 1);
+  return Math.max(2, Math.round(1 / share));
+}
+
+/** What the accused answers to the charge, by the way he is. */
+const PLEA: Record<string, string> = {
+  pedant: 'Не признаю. И прошу занести в протокол: не признаю.',
+  brawler: 'Враньё. Всё враньё!',
+  sadist: '(молча улыбается)',
+  returner: 'Не признаю. Я там никогда не был{|а}.',
+  arson: 'Не признаю.',
+};
+
+/** The last word, by the way he is — and by how it went. */
+const LAST: Record<string, string> = {
+  pedant: 'Вы ошиблись. Я бы не наследил{|а}.',
+  brawler: 'Вы все об этом пожалеете.',
+  sadist: 'Мне было интересно на вас посмотреть.',
+  returner: 'Я вернусь. Вы же знаете.',
+  arson: 'Жаль, что не всё сгорело.',
+};
+
+/** What the defence picks at, and what the prosecutor answers, for a question that holds. */
+function exchange(cs: CaseState, p: Pillar, index: number): [string, string] | null {
+  const s = cs.suspects[index];
+  const say = (t: string) => forPerson(t, s);
+  const all = cs.lab?.results ?? [];
+  const sampled = (cs.samples ?? []).includes(index);
+  switch (p.id as PillarId) {
+    case 'opportunity': {
+      const back: Record<Entry, string> = {
+        key: 'Но не у каждого на гвозде висят ключи от чужой квартиры.',
+        pick: 'Но не у каждого в ящике с инструментом лежат отмычки.',
+        force: 'Но не у каждого подошва совпадает со следом на выбитой двери.',
+      };
+      return ['Алиби нет у половины города: люди спят по ночам одни.', cs.mo ? back[cs.mo.entry] : 'Но не у каждого.'];
+    }
+    case 'link': {
+      const proofs = p.needs.flatMap((n) => n.proofs.filter((x) => x.ok).map((x) => x.text));
+      if (proofs.some((t) => t.startsWith('на допросе'))) {
+        return [say('Оговорка после часов допроса под лампой — не признание. {Мой подзащитный устал|Моя подзащитная устала}.'), say('{Он|Она} назвал{|а} то, чего не было в газетах. Это знал только тот, кто там был.')];
+      }
+      if ((cs.seized?.items?.[index] ?? []).length && proofs.some((t) => !t.startsWith('бумаги'))) {
+        return ['Такие вещи продаются на любом рынке.', 'Родные жертв опознали их. Каждую.'];
+      }
+      return [say('Знакомство — не убийство. {Мой подзащитный знал|Моя подзащитная знала} многих.'), 'Многих. Но в бумагах убитых — именно это имя.'];
+    }
+    case 'physical': {
+      const mine = all.filter((x) => traceMatch(cs, index, x) && sampled);
+      const gloves = (cs.seized?.gloves ?? []).includes(index) && !(cs.warrant?.illegal ?? []).includes(index) && all.some((x) => x.kind === 'fiber');
+      if (mine.some((x) => x.kind === 'print')) return ['Отпечаток мог остаться когда угодно — в гостях, в магазине, на улице.', 'Поверх отпечатков самой жертвы. Значит, после неё.'];
+      if (gloves || mine.some((x) => x.kind === 'fiber')) {
+        return ['Серые шерстяные перчатки продаются в каждом магазине.', gloves ? say('Эти нашли у {него|неё} дома. Ворсинки с мест — от них.') : say('Ворсинки с мест — та же шерсть, что нитка с {его|её} рукава.')];
+      }
+      const spit = mine.find((x) => x.kind === 'saliva');
+      if (spit) {
+        const blood = `Группа ${spit.blood}`;
+        const n = rarity(spit);
+        const places = new Set(mine.filter((x) => x.kind === 'saliva').map((x) => x.night)).size;
+        const answer = n >= 5
+          ? `Такая кровь — у одного из ${n}.${places > 1 ? ' И не на одном месте — на нескольких.' : ''}`
+          : places > 1
+            ? `Один раз — случайность. Но не ${places === 2 ? 'в двух домах' : `в ${places} домах`} подряд.`
+            : say('Пусть у каждого третьего. Но не каждый третий был без алиби той ночью.');
+        return [n >= 5 ? 'Слюна — не отпечаток пальца. По ней не назовёшь человека.' : `${blood} — у каждого третьего в этом зале.`, answer];
+      }
+      return null;
+    }
+    case 'weapon': {
+      const tool = TRAITS.tool[cs.killer.tool]?.name.toLowerCase() ?? 'орудие';
+      const common: Record<string, string> = {
+        axe: 'Топор есть в каждом сарае.',
+        knife: 'Такой нож есть на каждой кухне.',
+        shock: 'Шокер продаётся в любом оружейном магазине.',
+        hammer: 'Молоток есть в каждом ящике с инструментом.',
+      };
+      const match: Record<string, string> = {
+        axe: 'Форма ран совпала с лезвием этого топора.',
+        knife: 'Форма ран совпала с клинком этого ножа.',
+        shock: 'Следы разряда на телах — от этих контактов, расстояние до миллиметра.',
+        hammer: 'Форма ран совпала с бойком этого молотка.',
+      };
+      return [common[cs.killer.tool] ?? 'Такое есть в каждом доме.', match[cs.killer.tool] ?? `Экспертиза связала раны с этим: ${tool}.`];
+    }
+  }
+  return null;
+}
+
+/** The hearing, line by line: the charge, the four questions argued, the last word, the ruling. */
 export function hearing(cs: CaseState, run: { interrogated: number[]; searched: number[] }, index: number, outcome: CourtOutcome, episodes: Episode[]): Line[] {
   const s = cs.suspects[index];
   const say = (t: string) => forPerson(t, s);
@@ -136,27 +230,46 @@ export function hearing(cs: CaseState, run: { interrogated: number[]; searched: 
   const sampled = (cs.samples ?? []).includes(index);
   const names = episodes.map((e) => e.name);
   const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} и ${names.at(-1)}` : names[0] ?? '';
+  const accused = (text: string): Line => ({ who: 'accused', name: s.she ? 'Подсудимая' : 'Подсудимый', text: say(text) });
+  const pattern = cs.killer.pattern;
   const out: Line[] = [
     { who: 'clerk', text: 'Встать, суд идёт.' },
     { who: 'judge', text: say(`Слушается дело: ${s.name}, ${s.job}. Обвиняется в ${names.length > 1 ? 'убийствах' : 'убийстве'}: ${list}.`), gavel: true },
+    { who: 'judge', text: say('{Подсудимый|Подсудимая}, вы признаёте вину?') },
+    accused(PLEA[pattern] ?? 'Не признаю.'),
   ];
   if (lawless(cs, index)) {
     out.push({ who: 'defence', text: say('Ваша честь, у {моего подзащитного|моей подзащитной} провели обыск без ордера. Прошу исключить всё, что там изъято.') });
     out.push({ who: 'judge', text: 'Удовлетворено. Изъятое без ордера суд не рассматривает.' });
   }
-  const proven = pillars.filter((p) => p.ok);
-  if (proven.length) {
-    out.push({ who: 'prosecutor', text: 'Обвинение представляет доказательства.' });
-    for (const p of proven) out.push({ who: 'prosecutor', text: claim(cs, p, index) });
-  } else out.push({ who: 'prosecutor', text: 'Обвинение… просит приобщить материалы дела.' });
-  for (const p of pillars.filter((x) => !x.ok)) out.push({ who: 'defence', text: rebuttal(cs, p, index, sampled) });
+  out.push({ who: 'judge', text: 'Обвинение, прошу.' });
+  if (!pillars.some((p) => p.ok)) out.push({ who: 'prosecutor', text: 'Обвинение… просит приобщить материалы дела.' });
+  // Question by question, in the court's order: what holds is argued; what doesn't, the defence says.
+  let quiet = 0;
+  for (const p of pillars) {
+    if (p.ok) {
+      out.push({ who: 'prosecutor', text: claim(cs, p, index) });
+      const ex = exchange(cs, p, index);
+      if (ex) out.push({ who: 'defence', text: ex[0] }, { who: 'prosecutor', text: ex[1] });
+    } else {
+      out.push({ who: 'defence', text: rebuttal(cs, p, index, sampled) });
+      // The prosecutor has no answer; once, she says so.
+      if (quiet++ === 0 && pillars.some((x) => x.ok)) out.push({ who: 'prosecutor', text: 'Обвинению нечего возразить.' });
+    }
+  }
 
   if (outcome === 'plea') {
     out.push({ who: 'defence', text: say('{Мой подзащитный готов|Моя подзащитная готова} признать один эпизод — в обмен на снисхождение.') });
     out.push({ who: 'prosecutor', text: 'Обвинение не возражает.' });
-  } else if (outcome === 'acquitted') out.push({ who: 'defence', text: 'Обвинению нечего предъявить. Прошу оправдать.' });
-  else out.push({ who: 'defence', text: say('Защите нечего добавить.') });
+  } else if (outcome === 'acquitted') {
+    out.push({ who: 'defence', text: 'Обвинению нечего предъявить. Прошу оправдать.' });
+  } else {
+    out.push({ who: 'prosecutor', text: outcome === 'life' ? 'Все четыре вопроса суда закрыты. Обвинение просит пожизненное.' : say('Обвинение просит признать {его|её} виновн{ым|ой}.') });
+    out.push({ who: 'defence', text: outcome === 'life' ? 'Защите нечего добавить.' : say('Защита просит учесть: не всё, что здесь сказали, доказано.') });
+  }
 
+  out.push({ who: 'judge', text: say('{Подсудимый|Подсудимая}, последнее слово.') });
+  out.push(accused(outcome === 'acquitted' ? 'Я же говорил{|а}.' : outcome === 'plea' ? 'Я сказал{|а} всё, что хотел{|а}.' : LAST[pattern] ?? 'Мне нечего сказать.'));
   out.push({ who: 'judge', text: say(VERDICT[outcome]), gavel: true });
   out.push({ who: 'clerk', text: 'Заседание окончено.' });
   return out;

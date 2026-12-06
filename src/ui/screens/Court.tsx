@@ -17,6 +17,7 @@ const SEATS: Record<Speaker | 'door', readonly [number, number, number, number]>
   prosecutor: [24.5, 55, 15.5, 36],
   defence: [60.5, 58, 13.5, 33],
   clerk: [63, 36, 15, 23],
+  accused: [6.5, 40, 9, 26],
   door: [79.5, 12, 16, 37],
 };
 
@@ -116,7 +117,7 @@ export function Court() {
       )}
 
       <div class="court-say" aria-live="polite">
-        <div class={`court-say__who court-say__who--${line.who}`}>{SPEAKERS[line.who]}</div>
+        <div class={`court-say__who court-say__who--${line.who}`}>{line.name ?? SPEAKERS[line.who]}</div>
         <p class="court-say__text">{line.text}</p>
         <div class="court-say__acts">
           <Button small variant="ghost" onClick={() => setPaper((x) => !x)}>ЗАКЛЮЧЕНИЕ</Button>

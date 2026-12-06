@@ -2,9 +2,9 @@ import { BALANCE } from '../data/balance';
 import type { Room } from './interrogation';
 import type { LabId } from '../data/lab';
 import type { Warrants } from './warrant';
-import { SUSPECTS, SUSPECT_TINTS, type Height, type PersonDef } from '../data/suspects';
+import { LOOK_HEADS, LOOK_NAMES, SUSPECTS, SUSPECT_TINTS, type Height, type PersonDef } from '../data/suspects';
 import { ALIBI_LINES, FEAR_NOTES, HOUSE_ALIBIS, HOUSE_HINTS, NO_ALIBI_LINES, SEARCH_EMPTY, STORIES, WEAPON_FOUND, type StoryDef } from '../data/evidence';
-import { BASE_POOL, clashes, isSuspectLayer, LAYERS, OPEN_LAYERS, profileOf, SUSPECT_LAYERS, TRAITS, traitIds, type Killer, type LayerId, type Profile, type TraitDef, type TraitPool } from '../data/traits';
+import { BASE_POOL, clashes, isSuspectLayer, LAYER_NAMES, LAYERS, OPEN_LAYERS, profileOf, SUSPECT_LAYERS, TRAITS, traitIds, type Killer, type LayerId, type Profile, type TraitDef, type TraitPool } from '../data/traits';
 import { randomKiller } from './killer';
 import type { KillerLooks } from './observe';
 import type { Rng } from './rng';
@@ -501,6 +501,21 @@ export function lookOf(s: Suspect, look: LookId): string | undefined {
 }
 
 const lookKey = (look: LookId, v: string) => `looks.${look}:${v}`;
+
+/**
+ * A board mark in words, «Чутьё: Слухач» or «Рост: высокий» — for an old board brought back with a
+ * returning killer. A key it doesn't know (an older save) gives null.
+ */
+export function markLabel(key: string): string | null {
+  const [head, v] = key.split(':');
+  if (head.startsWith('looks.')) {
+    const look = head.slice(6) as LookId;
+    const name = LOOK_NAMES[look]?.[v];
+    return name ? `${LOOK_HEADS[look]}: ${name}` : null;
+  }
+  const t = (TRAITS[head as LayerId] as Record<string, TraitDef> | undefined)?.[v];
+  return t ? `${LAYER_NAMES[head as LayerId]}: ${t.name}` : null;
+}
 
 export function lookMark(cs: CaseState, look: LookId, v: string): Mark | null {
   return cs.marks[lookKey(look, v)] ?? null;

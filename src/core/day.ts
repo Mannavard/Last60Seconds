@@ -163,17 +163,25 @@ function seize(run: Run, index: number, note: Evidence, rng: Rng): void {
   const cs = run.cs;
   const seized = (cs.seized ??= { gloves: [], trophies: [] });
   const extra: string[] = [];
+  const say = (t: string) => forPerson(t, cs.suspects[index]);
   const kept = () => rng.chance(keepChance(run.alert));
-  if (cs.mo?.gloves && kept()) {
-    seized.gloves = [...seized.gloves.filter((i) => i !== index), index];
-    extra.push('В кармане куртки — шерстяные перчатки серой грубой вязки, изъяты.');
+  // What was looked for and isn't there says so: the more alarmed he was, the more he got rid of.
+  if (cs.mo?.gloves) {
+    if (kept()) {
+      seized.gloves = [...seized.gloves.filter((i) => i !== index), index];
+      extra.push('В кармане куртки — шерстяные перчатки серой грубой вязки, изъяты.');
+    } else if ((cs.lab?.results ?? []).some((x) => x.kind === 'fiber')) extra.push(say('Шерстяных перчаток нет — ни в карманах, ни в шкафу.'));
   }
   // How he got in is plain from the door: what he opened it with is evidence.
-  if (cs.mo && kept()) {
-    seized.tools = [...(seized.tools ?? []).filter((i) => i !== index), index];
-    extra.push(TOOL_FOUND[cs.mo.entry]);
+  if (cs.mo) {
+    if (kept()) {
+      seized.tools = [...(seized.tools ?? []).filter((i) => i !== index), index];
+      extra.push(TOOL_FOUND[cs.mo.entry]);
+    } else extra.push(say(TOOL_GONE[cs.mo.entry]));
   }
-  const things = trophiesTaken(cs).filter(kept).map((t) => t.item!);
+  const taken = trophiesTaken(cs);
+  const things = taken.filter(kept).map((t) => t.item!);
+  if (missingItems(cs).length && !things.length) extra.push(say('Вещей из домов жертв нет. На полке — пустое место без пыли: что-то стояло тут ещё недавно.'));
   if (things.length) {
     seized.trophies = [...seized.trophies.filter((i) => i !== index), index];
     seized.items = { ...(seized.items ?? {}), [index]: things };
@@ -204,6 +212,13 @@ export function takeSample(run: Run, index: number, costs: DayCosts = BASE_COSTS
 }
 
 /** What a search finds that he opened the doors with. */
+/** What he opened the door with, gone: he knew it would be looked for. */
+const TOOL_GONE: Record<Entry, string> = {
+  key: 'Связки чужих ключей нет. На гвозде у двери — пусто, гвоздь блестит: висело там долго.',
+  pick: 'Отмычек нет. Ящик с инструментом разобран, будто из него что-то наспех вынимали.',
+  force: 'Тяжёлых ботинок нет. У двери — светлый след на полу, где стояла обувь.',
+};
+
 const TOOL_FOUND: Record<Entry, string> = {
   key: 'На гвозде у двери — связка чужих ключей; один подошёл к замку жертвы.',
   pick: 'В ящике с инструментом — набор отмычек. Царапины на замке жертвы — от такой же.',

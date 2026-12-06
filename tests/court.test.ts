@@ -194,4 +194,21 @@ describe('the warrant', () => {
     expect(weapon.ok).toBe(false);
     if (r.cs.notes.at(-1)!.kind === 'proof') expect(r.cs.notes.at(-1)!.text).toContain('ИЗЪЯТО БЕЗ ОРДЕРА');
   });
+
+  it('a search that comes too late says what is gone, and never what the agent could not know of', () => {
+    let gone = 0;
+    for (let i = 0; i < 40; i++) {
+      const r = runFor(`gone-${i}`);
+      const k = r.cs.killerIndex;
+      r.cs.mo = { ...r.cs.mo!, gloves: true };
+      r.cs.warrant = { signed: { [k]: ['образец'] }, used: {}, illegal: [] };
+      r.alert = 99;
+      const res = searchHome(r, k);
+      const text = res.ok ? res.note?.text ?? '' : '';
+      // No fibre from the scenes yet: the paper says nothing of gloves either way.
+      expect(text).not.toMatch(/перчаток нет/);
+      if (/нет\./.test(text) || /Связки чужих ключей нет|Отмычек нет|ботинок нет/.test(text)) gone++;
+    }
+    expect(gone).toBeGreaterThan(0);
+  });
 });

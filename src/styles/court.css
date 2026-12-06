@@ -180,3 +180,7 @@
 .lab-chip--has { color: #7dffb0; }
 .lab .court-spot__tag { color: var(--cyan); border-color: var(--cyan); }
 .lab .lab-spot--has .court-spot__tag { color: #7dffb0; border-color: #7dffb0; }
+
+/* The accused speaks from the dock: the eyes' colour. */
+.court-light--accused { --c: 125, 255, 176; }
+.court-say__who--accused { color: #7dffb0; }

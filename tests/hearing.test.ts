@@ -36,6 +36,29 @@ describe('the hearing', () => {
     }
   });
 
+  it('a full case: every question argued, the accused answers the charge and has the last word', () => {
+    for (const seed of ['full-a', 'full-b', 'full-c']) {
+      const r = createRun(CASES[1], seed);
+      const k = r.cs.killerIndex;
+      const cs = r.cs;
+      r.interrogated = [k];
+      r.searched = [k];
+      cs.samples = [k];
+      cs.lab = { scenes: [], results: [{ id: 1, night: 1, object: 'Стакан', room: 'Кухня', kind: 'saliva', blood: cs.bloods![k], text: '' }, { id: 2, night: 2, object: 'Окно', room: 'Спальня', kind: 'saliva', blood: cs.bloods![k], text: '' }] };
+      cs.seized = { gloves: [], trophies: [], tools: [k] };
+      cs.room = { [k]: { shown: [], slip: { night: 1, said: '', fact: 'в доме жертвы 1 унесли: гребень' } } };
+      cs.notes.push({ id: 'w', kind: 'proof', about: k, title: 'Обыск', text: '' } as never);
+      cs.warrant = { signed: {}, used: { [k]: ['образец', 'допрос', 'допрос'] }, illegal: [] };
+      const lines = hearing(cs, r, k, 'life', episodes);
+      if (SHOW) console.log(`\n— life (${seed})\n` + lines.map((l) => `${l.name ?? l.who}: ${l.text}`).join('\n'));
+      expect(courtCase(cs, r, k).every((p) => p.ok)).toBe(true);
+      expect(lines.filter((l) => l.who === 'accused')).toHaveLength(2);
+      expect(lines.filter((l) => l.who === 'defence').length).toBeGreaterThanOrEqual(4);
+      for (const l of lines) expect(l.text).not.toMatch(/[{}|]|undefined/);
+      expect(lines.some((l) => l.text.includes('допрос, допрос'))).toBe(false);
+    }
+  });
+
   it('a search without a warrant: the defence asks to strike it, the judge agrees', () => {
     const r = createRun(CASES[1], 'hear-ill');
     const k = r.cs.killerIndex;

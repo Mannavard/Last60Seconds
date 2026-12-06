@@ -5,7 +5,7 @@
  */
 import { BALANCE } from '../data/balance';
 import { forPerson, inPlay, isCleared, papers, profileMatch, type CaseState } from './caseGen';
-import { compareLines } from './court';
+import { comparable, compareLines, traceMatch } from './court';
 import type { Run } from './run';
 
 /**
@@ -56,8 +56,9 @@ export function bases(cs: CaseState, run: Pick<Run, 'interrogated'>): Basis[] {
     const m = profileMatch(cs, s.index);
     if (m >= 2 && inPlay(cs, s)) out.push({ id: `board-${s.index}`, source: 'доска', text: `${s.name}: сходится с доской — ${m} признака`, about: s.index, weight: 'own' });
   }
+  const told = new Set((cs.samples ?? []).flatMap((i) => comparable(cs).filter((x) => traceMatch(cs, i, x)).map((x) => x.id)));
   for (const x of cs.lab?.results ?? []) {
-    if (x.kind === 'none') continue;
+    if (x.kind === 'none' || told.has(x.id)) continue;
     const what = x.kind === 'trophy' ? `пропала вещь — ${x.object.toLowerCase()}` : x.kind === 'fiber' ? `ворсинки — ${x.object.toLowerCase()}` : `чужой след — ${x.object.toLowerCase()}`;
     out.push({ id: `lab-${x.id}`, source: 'лаборатория', text: `Погружение ${x.night}: ${what}`, about: null, weight: 'hard' });
   }

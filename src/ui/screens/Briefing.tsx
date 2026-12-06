@@ -13,6 +13,7 @@ import { progress } from '../../state/progress';
 import { Button } from '../components/Button';
 import { CasePhoto } from '../components/CasePhoto';
 import { Screen } from '../components/Screen';
+import { markLabel } from '../../core/caseGen';
 import { go, route } from '../router';
 
 export function Briefing() {
@@ -64,13 +65,12 @@ export function Briefing() {
               <>
                 <p>Твоя старая доска по нему — всё на месте:</p>
                 {fugitive.revealed.map((l) => {
-                  const t = (TRAITS[l] as Record<string, TraitDef>)[fugitive.killer[l]];
-                  return <p key={l} class="clue-box__fact">→ {LAYER_NAMES[l]}: <b>{t.name}</b> — факт</p>;
+                  const t = (TRAITS[l] as Record<string, TraitDef> | undefined)?.[fugitive.killer[l]];
+                  return t ? <p key={l} class="clue-box__fact">→ {LAYER_NAMES[l]}: <b>{t.name}</b> — факт</p> : null;
                 })}
-                {Object.entries(fugitive.marks).filter(([, m]) => m === 'yes').map(([k]) => {
-                  const [l, id] = k.split(':') as [keyof typeof TRAITS, string];
-                  return <p key={k} class="dim">✓ {LAYER_NAMES[l]}: {(TRAITS[l] as Record<string, TraitDef>)[id]?.name} — твоя догадка</p>;
-                })}
+                {Object.entries(fugitive.marks).filter(([, m]) => m === 'yes').map(([k]) => markLabel(k)).filter(Boolean).map((g) => (
+                  <p key={g!} class="dim">✓ {g} — твоя догадка</p>
+                ))}
                 {!fugitive.revealed.length && !Object.values(fugitive.marks).includes('yes') && <p class="dim">Записей почти нет.</p>}
               </>
             ) : (

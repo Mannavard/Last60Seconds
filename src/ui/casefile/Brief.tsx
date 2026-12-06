@@ -11,6 +11,7 @@ import { ARCHIVE_CASES, archiveFlag } from '../../data/archive';
 import { victimsFor, type Victim } from '../../data/victims';
 import { progress } from '../../state/progress';
 import { startRun } from '../../state/run';
+import { markLabel } from '../../core/caseGen';
 import { clearNight } from '../../state/night';
 import { resetPurge } from '../../state/purgePlayer';
 import { arrows, Button } from '../components/Button';
@@ -24,7 +25,7 @@ const SHOWN_VICTIMS = 6;
 /** Lines of the inventory: what police sent, then blanks for what the nights will add. */
 const OPIS_LINES = 7;
 
-const traitName = (l: LayerId, id: string) => (TRAITS[l] as Record<string, TraitDef>)[id]?.name ?? id;
+const traitName = (l: LayerId, id: string) => (TRAITS[l] as Record<string, TraitDef> | undefined)?.[id]?.name ?? id;
 
 /** One exhibit as it lies in the box. */
 interface Exhibit { kind: 'photo' | 'bag' | 'paper'; title: string; from: string; note?: string; body: JSX.Element }
@@ -95,13 +96,14 @@ export function DeskBriefing() {
     exhibits.push({ kind: 'paper', title: 'Акт экспертизы', from: 'Экспертиза', note: `${LAYER_NAMES[known.layer]}: ${t}`, body: <p class="k-item__text">{known.text}</p> });
   }
   if (fugitive) {
-    const guesses = Object.entries(fugitive.marks).filter(([, m]) => m === 'yes').map(([k]) => k.split(':') as [LayerId, string]);
+    // Traits and looks alike («Рост: высокий»); a mark this version can't read is left out.
+    const guesses = Object.entries(fugitive.marks).filter(([, m]) => m === 'yes').map(([k]) => markLabel(k)).filter((x): x is string => Boolean(x));
     exhibits.push({
       kind: 'paper', title: 'Старая доска', from: 'Отдел 60', note: 'твои записи о нём',
       body: (
         <div class="k-item__text">
           {fugitive.revealed.map((l) => <p key={l}>{LAYER_NAMES[l]}: <b>{traitName(l, fugitive.killer[l])}</b></p>)}
-          {guesses.map(([l, id]) => <p key={`${l}${id}`} class="f-hand">{LAYER_NAMES[l]}: {traitName(l, id)}?</p>)}
+          {guesses.map((g) => <p key={g} class="f-hand">{g}?</p>)}
           {!fugitive.revealed.length && !guesses.length && <p class="f-dim">Записей почти нет.</p>}
         </div>
       ),
