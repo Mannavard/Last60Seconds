@@ -12,10 +12,8 @@ import { tvOff } from '../audio/tv';
 import type { LabResult } from '../core/court';
 import { limitedViewRooms, night, purge } from './night';
 import { awardClues, awardNotes, keepScene, recordDeath, recordObservations, run } from './run';
-import { difficultyOf, gainShards } from '../core/progress';
-import { SHARDS } from '../data/memories';
-import { progress, updateProgress } from './progress';
-import { nightMemories } from './night';
+import { difficultyOf } from '../core/progress';
+import { progress } from './progress';
 
 /**
  * Plays the purge script produced by core: the killer walks tile by tile,
@@ -686,13 +684,7 @@ export async function playPurge(): Promise<void> {
   recordObservations(p.observations);
   // He did his thing whether or not you lived to see it.
   if (n.scene && n.victim && p.script.some((st) => st.kind === 'scene')) keepScene(n.house, n.scene, n.victim);
-  if (!p.outcome.survived) {
-    recordDeath();
-    // Dying in the dive shakes a memory loose.
-    updateProgress((x) => {
-      nightMemories.value = [...nightMemories.value, ...gainShards(x, SHARDS.death)];
-    });
-  }
+  if (!p.outcome.survived) recordDeath();
   nightSeen.value = p.observations;
   const clues = [...awardClues(p.outcome.clues), ...awardNotes(p.outcome.notes)];
   nightClues.value = clues;

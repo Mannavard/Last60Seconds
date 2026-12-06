@@ -435,7 +435,7 @@ export function Dossier() {
           )}
           {nightsSeen.map((nightNo, i) => (
             <details key={nightNo} open={i === 0}>
-              <summary>Жертва {nightNo}</summary>
+              <summary>Погружение {nightNo}</summary>
               <Observations items={r.observations.filter((o) => o.night === nightNo)} />
             </details>
           ))}

@@ -42,7 +42,9 @@ export interface Indictment {
 
 const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 /** Proofs that hold, as one sentence. */
-const saidOf = (p: Pillar) => p.needs.flatMap((n) => n.proofs.filter((x) => x.ok).map((x) => x.text));
+/** The board counts dives; the court counts victims. */
+const inCourt = (t: string) => t.replace(/\(погружение (\d+)\)/g, '(жертва $1)');
+const saidOf = (p: Pillar) => p.needs.flatMap((n) => n.proofs.filter((x) => x.ok).map((x) => inCourt(x.text)));
 
 /** Was anything of this person's taken without a warrant (the defence will say so)? */
 const lawless = (cs: CaseState, index: number) => (cs.warrant?.illegal ?? []).includes(index);

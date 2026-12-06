@@ -411,7 +411,7 @@ export function DeskNotes({ r }: { r: Run }) {
                     <ul>
                       {list.map((it, j) => (
                         <Fragment key={j}>
-                          {(j === 0 || list[j - 1].night !== it.night) && <li class="jd-night">Жертва {it.night}</li>}
+                          {(j === 0 || list[j - 1].night !== it.night) && <li class="jd-night">Погружение {it.night}</li>}
                           <Entry it={it} />
                         </Fragment>
                       ))}
@@ -432,7 +432,7 @@ export function DeskNotes({ r }: { r: Run }) {
               <ul>
                 {lab.map((x, j) => (
                   <Fragment key={x.id}>
-                    {(j === 0 || lab[j - 1].night !== x.night) && <li class="jd-night">Жертва {x.night}</li>}
+                    {(j === 0 || lab[j - 1].night !== x.night) && <li class="jd-night">Погружение {x.night}</li>}
                     <li class={`jd-e jd-e--text${x.kind === 'none' ? ' jd-court__trace--none' : ''}`} title={`${x.object} · ${x.room} — ${x.text}`}>
                       <span><b>{x.object}</b> · {labShort(x)}</span>
                     </li>

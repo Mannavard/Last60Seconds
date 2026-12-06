@@ -1,18 +1,16 @@
 import { useEffect, useState } from 'preact/hooks';
-import { LAYER_NAMES } from '../../data/traits';
 import {
-  bubble, uvRoom, beginNight, choose, nightMemories, chosen, endHide, night, nightOf, notice, pauseNight, phase, phaseTotal, purge,
+  bubble, uvRoom, beginNight, choose, chosen, endHide, night, nightOf, notice, pauseNight, phase, phaseTotal, purge,
   canSearch, diving, resumeNight, searching, searchTick, startDive, startHide, startSearch, timeLeft, useUv, uvCharges,
 } from '../../state/night';
-import { blackout, envelopes, finished, flash, ghost, hunter, labPaper, litRooms, log, nightClues, nightSeen, playPurge, resetPurge, speed, toggleSpeed } from '../../state/purgePlayer';
+import { blackout, envelopes, finished, flash, ghost, hunter, litRooms, log, nightClues, nightSeen, playPurge, resetPurge, speed, toggleSpeed } from '../../state/purgePlayer';
 import { inspecting, sendEnvelopes } from '../../state/inspect';
-import { courtOn, envelopesOf, pieceName, roomName } from '../../core/court';
+import { envelopesOf, pieceName, roomName } from '../../core/court';
 import { lightAt } from '../../core/sight';
 import { run } from '../../state/run';
 import { nightKey } from '../../core/run';
 import { allFound } from '../../core/night';
-import { Button } from '../components/Button';
-import { EvidenceCard } from '../components/EvidenceCard';
+import { arrows, Button } from '../components/Button';
 import { HouseMap } from '../components/HouseMap';
 import { Observations } from '../components/Observations';
 import { NightNotes } from './journal/DeskJournal';
@@ -313,37 +311,26 @@ function NightResult() {
           ? `${FIRE_LINE[o.fire ?? ''] ?? ''}Он ушёл. Всё, что ты увидел и услышал, — на доску.`
           : `Он нашёл тебя ${o.killedAtOrder}-м по счёту.${carried}`;
 
-  const carriedAny = clues.length > 0 || nightMemories.value.length > 0 || lost;
+  // An echo carries nothing out: what it found it studied there, and the paper is on the board.
+  const studied = clues.filter((c) => c.kind !== 'surplus').length;
+  const surplus = clues.filter((c) => c.kind === 'surplus').length;
+  const leave = () => {
+    if (inspecting.value) sendEnvelopes();
+    go('dossier', { fromNight: false });
+  };
   return (
     <div class={`night-result panel${o.survived ? '' : ' night-result--dead'}`}>
       <h2>{title}</h2>
       <p>{detail}</p>
       <div class="night-result__body">
-        {carriedAny && (
-          <section class="night-result__sec">
-            <h3>С СОБОЙ</h3>
-            {clues.map((c, i) =>
-              c.kind === 'evidence' ? (
-                <EvidenceCard key={i} evidence={c.evidence} suspects={run.value?.cs.suspects ?? []} />
-              ) : c.kind === 'trait' ? (
-                <div key={i} class="found">
-                  <span class="found__tag"><PaperIcon /> НАЙДЕННАЯ УЛИКА</span>
-                  <p class="found__title">«{c.trait.clue}»</p>
-                  <span class="quote__fact" style="padding: 0 10px">→ {LAYER_NAMES[c.layer]}: <b>{c.trait.name}</b> — {c.trait.desc}</span>
-                </div>
-              ) : (
-                <p key={i} class="dim"><PaperIcon size={12} /> Бумаги по делу уже собраны. Лишнее ушло прессе: +$100.</p>
-              ),
-            )}
-            {lost && <p class="dim"><PaperIcon size={12} /> Найденное осталось в доме — с собой не унести.</p>}
-            {nightMemories.value.map((m) => (
-              <div key={m} class="quote quote--memory">
-                <span class="quote__head">Осколок памяти:</span> {m}
-              </div>
-            ))}
+        {(studied > 0 || surplus > 0 || lost) && (
+          <section class="night-result__sec night-result__found">
+            {studied > 0 && <p><PaperIcon size={12} /> {studied > 1 ? `Найдены и изучены улики: ${studied}. Они уже на доске.` : 'Найдена и изучена улика. Она уже на доске.'}</p>}
+            {surplus > 0 && <p class="dim"><PaperIcon size={12} /> Эта бумага уже есть на доске. Пресса заплатила за подробности: +${100 * surplus}.</p>}
+            {lost && <p class="dim"><PaperIcon size={12} /> Улика была в руках — изучить её ты не успел.</p>}
           </section>
         )}
-        {run.value && courtOn(run.value) && <Inspection />}
+        {inspecting.value && <Inspection />}
         {/* What goes onto the board tonight: what he was seen doing, what was heard, what he left. */}
         {o.survived && run.value ? (
           <NightNotes r={run.value} night={run.value.cs.night} />
@@ -356,36 +343,26 @@ function NightResult() {
           )
         )}
       </div>
-      {inspecting.value ? (
-        <Button variant="go" disabled={!envelopes.value.length} onClick={sendEnvelopes}>В ЛАБОРАТОРИЮ ▶</Button>
-      ) : (
-        <Button variant="go" onClick={() => go('dossier', { fromNight: false })}>НА ДОСКУ ▶</Button>
-      )}
+      <Button variant="go" onClick={leave}>{arrows('ВЫЙТИ ИЗ ПОГРУЖЕНИЯ ▶')}</Button>
     </div>
   );
 }
 
 /**
- * The morning (core/court.ts): the house in daylight, the lab's envelopes, picked on the map. Once sent
- * they only leave: the lab's paper reaches the board, with the day.
+ * The places marked for the experts (core/court.ts): picked on the map, only when you lived to see the
+ * house; none is fine. They go on leaving the dive, and the lab's paper reaches the board.
  */
 function Inspection() {
   const n = night.value!;
-  const sent = Boolean(labPaper.value);
   const slots = Array.from({ length: run.value ? envelopesOf(run.value.cs) : 2 }, (_, i) => envelopes.value[i] ?? null);
   return (
     <section class="night-result__sec">
-      <h3>{sent ? 'ОСМОТР МЕСТА · КОНВЕРТЫ УШЛИ В ЛАБОРАТОРИЮ' : 'ОСМОТР МЕСТА · КОНВЕРТЫ В ЛАБОРАТОРИЮ'}</h3>
-      <div class={`envs${sent ? ' envs--sent' : ''}`}>
-        {slots.filter((p) => !sent || p).map((p, i) => (
+      <h3>МЕСТА ДЛЯ ЭКСПЕРТОВ</h3>
+      <div class="envs">
+        {slots.map((p, i) => (
           <div key={i} class={`env${p ? ' env--on' : ''}`}>
             <span class="env__n">{i + 1}</span>
-            {p ? (
-              <span>{pieceName(p)}<small>{roomName(n.house, p)}</small></span>
-            ) : (
-              <span>пусто</span>
-            )}
-            {sent && <span class="env__stamp">ОТПРАВЛЕНО</span>}
+            {p ? <span>{pieceName(p)}<small>{roomName(n.house, p)}</small></span> : <span>—</span>}
           </div>
         ))}
       </div>

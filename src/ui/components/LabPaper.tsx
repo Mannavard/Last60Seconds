@@ -38,7 +38,7 @@ export function LabPaper({ cs, results }: { cs: CaseState; results: readonly Lab
     <>
       {nights.map((n) => (
         <div key={n} class="lab-paper">
-          <div class="lab-paper__head">ЗАКЛЮЧЕНИЕ · ЖЕРТВА {n}</div>
+          <div class="lab-paper__head">ЗАКЛЮЧЕНИЕ · ПОГРУЖЕНИЕ {n}</div>
           {results.filter((x) => x.night === n).map((x) => {
             const same = sampleMatches(cs, x);
             return (

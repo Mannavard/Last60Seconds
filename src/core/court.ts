@@ -237,7 +237,7 @@ export const salivaHow = (x: LabResult) => (x.rh === '−' ? 'редкая' : BL
 export function compareLines(cs: CaseState, index: number): { text: string; match: boolean; at: string }[] {
   return comparable(cs).map((x) => {
     const match = traceMatch(cs, index, x);
-    const at = `${x.object.toLowerCase()} (жертва ${x.night})`;
+    const at = `${x.object.toLowerCase()} (погружение ${x.night})`;
     const text = x.kind === 'print'
       ? `Отпечаток: ${at} — ${match ? 'совпадает' : 'не совпадает'}.`
       : x.kind === 'fiber'
@@ -270,7 +270,7 @@ export function sampleText(cs: CaseState, index: number): string {
     const match = traceMatch(cs, index, x);
     const what = x.kind === 'print' ? 'Чужие отпечатки' : x.kind === 'fiber' ? 'Ворсинки шерсти' : `Слюна, ${salivaGroup(x)}`;
     const g = groups.get(key) ?? { what, at: [], match, how: x.kind === 'saliva' ? salivaHow(x) : undefined };
-    g.at.push(`${x.object.toLowerCase()} (жертва ${x.night})`);
+    g.at.push(`${x.object.toLowerCase()} (погружение ${x.night})`);
     groups.set(key, g);
   }
   const lines = [...groups.values()].map((g) => `${g.what} — ${g.at.join(', ')}: ${g.match ? (g.how ? `совпадает; такая группа ${g.how}` : 'совпадают') : g.how ? 'не совпадает' : 'не совпадают'}.`);
@@ -348,7 +348,7 @@ export function courtCase(cs: CaseState, run: { interrogated: number[]; searched
   const missing = missingItems(cs);
   const link: Proof[] = [
     hinted.length ? { text: `бумаги жертв: ${hinted.map((e) => e.title.toLowerCase()).join(', ')}`, ok: true } : { text: say('бумаги жертв, где {он назван|она названа}'), ok: false },
-    ...missing.map((x) => ({ text: `${trophyName(x.item!)} (жертва ${x.night})${held.includes(x.item!) ? say(' — у {него|неё} дома') + (lawless ? NO : '') : ''}`, ok: held.includes(x.item!) && !lawless })),
+    ...missing.map((x) => ({ text: `${trophyName(x.item!)} (погружение ${x.night})${held.includes(x.item!) ? say(' — у {него|неё} дома') + (lawless ? NO : '') : ''}`, ok: held.includes(x.item!) && !lawless })),
     // He let slip in the interrogation room what only the man who was there knows (core/interrogation.ts).
     ...(cs.room?.[index]?.slip ? [{ text: say(`на допросе проговорил{ся|ась}: знал{|а}, что ${cs.room[index].slip!.fact} — в газетах этого не было`), ok: true }] : []),
     // Found at his home, but nobody has said yet whose it was.
@@ -358,7 +358,7 @@ export function courtCase(cs: CaseState, run: { interrogated: number[]; searched
   // A trace of his body on the scene: his print, saliva of his group, the gloves that left the wool.
   const trace: Proof[] = [];
   for (const x of cs.lab?.results ?? []) {
-    const at = `${x.object.toLowerCase()} (жертва ${x.night})`;
+    const at = `${x.object.toLowerCase()} (погружение ${x.night})`;
     if (x.kind === 'print') trace.push({ text: `отпечаток: ${at}${sampled ? (index === cs.killerIndex ? ' — совпал' : ' — не совпал') : ''}`, ok: sampled && index === cs.killerIndex });
     else if (x.kind === 'saliva') trace.push({ text: `слюна, ${salivaGroup(x)}: ${at}${sampled ? (traceMatch(cs, index, x) ? ' — та же' : ' — другая') : ''}`, ok: sampled && traceMatch(cs, index, x) });
     else if (x.kind === 'fiber') {

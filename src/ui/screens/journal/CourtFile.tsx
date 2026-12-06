@@ -40,7 +40,7 @@ export function CourtFile({ r, sel, onSel, act }: { r: Run; sel: number | null; 
           <ul>
             {nights.map((n) => (
               <li key={n}>
-                <span class="jd-night">Жертва {n}</span>
+                <span class="jd-night">Погружение {n}</span>
                 <ul>
                   {results.filter((x) => x.night === n).map((x) => (
                     <li key={x.id} class={`jd-court__trace${x.kind === 'none' ? ' jd-court__trace--none' : ''}`}>
@@ -76,7 +76,7 @@ export function CourtFile({ r, sel, onSel, act }: { r: Run; sel: number | null; 
           ))}
         </div>
         {s && (
-          <div class="jd-sheet jd-court__sheet" style={{ '--tilt': '-0.3deg' }}>
+          <div class="jd-sheet jd-court__sheet">
             <span class="jd-pin" />
             <h5>ДЕЛО ПРОТИВ: {s.name.toUpperCase()}</h5>
             <ol class="jd-court__pillars">

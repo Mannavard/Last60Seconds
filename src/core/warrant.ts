@@ -59,7 +59,7 @@ export function bases(cs: CaseState, run: Pick<Run, 'interrogated'>): Basis[] {
   for (const x of cs.lab?.results ?? []) {
     if (x.kind === 'none') continue;
     const what = x.kind === 'trophy' ? `пропала вещь — ${x.object.toLowerCase()}` : x.kind === 'fiber' ? `ворсинки — ${x.object.toLowerCase()}` : `чужой след — ${x.object.toLowerCase()}`;
-    out.push({ id: `lab-${x.id}`, source: 'лаборатория', text: `Жертва ${x.night}: ${what}`, about: null, weight: 'hard' });
+    out.push({ id: `lab-${x.id}`, source: 'лаборатория', text: `Погружение ${x.night}: ${what}`, about: null, weight: 'hard' });
   }
   return out;
 }

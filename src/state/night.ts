@@ -13,8 +13,7 @@ import { nightMods, type NightMods } from '../core/mods';
 import type { GadgetId } from '../data/office';
 import { seenFrom, visibleRooms } from '../core/observe';
 import { progress, updateProgress } from './progress';
-import { difficultyOf, gadgetsAtHand, gainShards, spendGadget, talents } from '../core/progress';
-import { SHARDS } from '../data/memories';
+import { difficultyOf, gadgetsAtHand, spendGadget, talents } from '../core/progress';
 import { markUvUsed, recordRumor, run } from './run';
 import { courtOn, pickScene, victimBlood } from '../core/court';
 import { tvOff, tvOn } from '../audio/tv';
@@ -72,7 +71,6 @@ let lastWholeSecond = 0;
 let heartbeatAt = 0;
 let rumorsShown = 0;
 let handleTurned = false;
-let memoryTonight = false;
 let mods: NightMods = nightMods([], ['uv']);
 
 function preferredOrientation(): Orientation {
@@ -146,7 +144,6 @@ export function beginNight(): void {
   purge.value = null;
   rumorsShown = 0;
   handleTurned = false;
-  memoryTonight = false;
   nightMemories.value = [];
   // Easier difficulties give more time to look around; the lesson more still.
   const scale = difficultyOf(progress.value, r.tutorial).timeScale * (r.tutorial ? TUTORIAL_TIME : 1);
@@ -249,16 +246,6 @@ function advanceSearch(dt: number): void {
     sfx.rumor();
     const den = n.spots[n.lair!];
     say(odd.strong ? `№${cur.spot + 1} — пусто. Но рядом, у №${den.index + 1} «${den.template.name}»: ${odd.text}` : `№${cur.spot + 1} — пусто. ${odd.text}`, odd.strong ? 6000 : 4500);
-    return;
-  }
-  // Rummaging through someone else's things sometimes brings back something of your own.
-  if (!found && !memoryTonight && Math.random() < SHARDS.emptySearchChance) {
-    memoryTonight = true;
-    updateProgress((x) => {
-      nightMemories.value = [...nightMemories.value, ...gainShards(x, 1)];
-    });
-    sfx.rumor();
-    say(`№${cur.spot + 1} — пусто. Но в голове что-то вспыхнуло…`);
     return;
   }
   searchTick.value++;

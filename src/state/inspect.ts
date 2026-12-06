@@ -12,7 +12,7 @@ import { labSend, run } from './run';
  */
 export const inspecting = computed(() => {
   const r = run.value;
-  return Boolean(r && courtOn(r) && phase.value === 'purge' && purge.value && finished.value && !labPaper.value);
+  return Boolean(r && courtOn(r) && phase.value === 'purge' && purge.value?.outcome.survived && finished.value && !labPaper.value);
 });
 
 /** Put a piece into an envelope, or take it out. */
@@ -22,11 +22,11 @@ export function toggleEnvelope(p: ScenePiece): void {
   else if (run.value && cur.length < envelopesOf(run.value.cs)) envelopes.value = [...cur, p];
 }
 
-/** The envelopes go to the lab; its paper comes back. */
+/** Leaving the dive: the marked places go to the experts (none marked — nothing goes); their paper reaches the board. */
 export function sendEnvelopes(): void {
   const n = night.value;
   const r = run.value;
-  if (!n || !r || labPaper.value) return;
+  if (!n || !r || labPaper.value || !envelopes.value.length) return;
   const victim = n.victim ?? r.cs.bloods?.[(r.cs.killerIndex + 1) % r.cs.suspects.length] ?? 'I';
   // A fire night has no scene: he was out of the house at once.
   const did = purge.value?.script.some((st) => st.kind === 'scene') ? n.scene ?? null : null;

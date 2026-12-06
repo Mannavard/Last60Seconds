@@ -398,3 +398,4 @@
 .lab-paper + .lab-paper { margin-top: 10px; }
 .envs--sent .env { opacity: 0.75; }
 .env__stamp { margin-left: auto; flex: none; padding: 2px 6px; border: 2px solid var(--warn); color: var(--warn); font-family: var(--font-head); font-size: 9px; line-height: 1.7; transform: rotate(-4deg); }
+.night-result__found p { margin: 0 0 4px; font-size: 14px; line-height: 1.4; }
