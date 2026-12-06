@@ -204,6 +204,15 @@ export function labSend(house: House, scene: Scene | null, victim: Blood, pieces
   return out;
 }
 
+/** The lab's paper has been read on the board. */
+export function readLab(): void {
+  const cur = run.value;
+  if (!cur?.cs.lab || (cur.cs.lab.read ?? 0) >= cur.cs.lab.results.length) return;
+  const cs = structuredClone(cur.cs);
+  cs.lab!.read = cs.lab!.results.length;
+  run.value = { ...cur, cs };
+}
+
 /** Cross a suspect out (or back in) on the board. */
 export function toggleSuspect(index: number): void {
   const cur = run.value;

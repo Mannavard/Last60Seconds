@@ -18,6 +18,7 @@ import { LAYERS, LAYER_NAMES, SUSPECT_LAYERS, TRAITS, type LayerId, type TraitDe
 import { spriteUrl } from '../../../render/sprites';
 import { toggleLook, toggleMark } from '../../../state/run';
 import { EvidenceCard } from '../../components/EvidenceCard';
+import { labShort } from '../../components/LabPaper';
 
 export type DeskTab = 'board' | 'signs' | 'notes' | 'court';
 
@@ -390,6 +391,8 @@ function PaperPile({ list, suspects }: { list: Evidence[]; suspects: readonly Su
 export function DeskNotes({ r }: { r: Run }) {
   const all = itemsOf(r);
   const found = papers(r.cs);
+  // The lab's paper, once read on the board: beside the papers — it came from outside, like them.
+  const lab = (r.cs.lab?.results ?? []).slice(0, r.cs.lab?.read ?? 0);
   if (!all.length && !found.length) return <section class="jd-notes jd-notes--empty"><div class="jd-sheet"><span class="jd-pin" />Пока пусто.</div></section>;
   return (
     <section class="jd-notes">
@@ -421,6 +424,24 @@ export function DeskNotes({ r }: { r: Run }) {
         })}
       </div>
       <div class="jd-notes__papers">
+        {lab.length > 0 && (
+          <>
+            <b class="jd-lbl">ЛАБОРАТОРИЯ · {lab.length}</b>
+            <div class="jd-sheet jd-g jd-g--cyan" style={{ '--tilt': '0.4deg' }}>
+              <span class="jd-pin" />
+              <ul>
+                {lab.map((x, j) => (
+                  <Fragment key={x.id}>
+                    {(j === 0 || lab[j - 1].night !== x.night) && <li class="jd-night">Жертва {x.night}</li>}
+                    <li class={`jd-e jd-e--text${x.kind === 'none' ? ' jd-court__trace--none' : ''}`} title={`${x.object} · ${x.room} — ${x.text}`}>
+                      <span><b>{x.object}</b> · {labShort(x)}</span>
+                    </li>
+                  </Fragment>
+                ))}
+              </ul>
+            </div>
+          </>
+        )}
         <b class="jd-lbl">УЛИКИ · {found.length}</b>
         <PaperPile list={found} suspects={r.cs.suspects} />
       </div>

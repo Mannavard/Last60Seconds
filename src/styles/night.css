@@ -394,3 +394,7 @@
 .lab-paper__item span { color: #6a6250; }
 .lab-paper__sum { display: block; margin-top: 3px; font-size: 12px; color: #6a6250; text-transform: uppercase; letter-spacing: 1px; }
 .lab-paper__sum--yes { color: #b0263a; font-weight: 600; }
+.lab-paper__match { display: block; margin-top: 2px; font-size: 12px; color: #2d6a1a; font-weight: 600; }
+.lab-paper + .lab-paper { margin-top: 10px; }
+.envs--sent .env { opacity: 0.75; }
+.env__stamp { margin-left: auto; flex: none; padding: 2px 6px; border: 2px solid var(--warn); color: var(--warn); font-family: var(--font-head); font-size: 9px; line-height: 1.7; transform: rotate(-4deg); }

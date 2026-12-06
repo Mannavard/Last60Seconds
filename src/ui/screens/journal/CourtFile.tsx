@@ -1,18 +1,10 @@
-import { compareLines, courtCase, courtOutcome, COURT_WORDS, type LabResult } from '../../../core/court';
+import { compareLines, courtCase, courtOutcome, COURT_WORDS } from '../../../core/court';
+import { labShort } from '../../components/LabPaper';
 import { inPlay, isCleared } from '../../../core/caseGen';
 import type { Run } from '../../../core/run';
 import { spriteUrl } from '../../../render/sprites';
 import { BALANCE } from '../../../data/balance';
 import type { ComponentChildren } from 'preact';
-
-/** One line for what the lab found on a piece (kept short: the full paper is in the night's result). */
-const SHORT: Record<LabResult['kind'], (x: LabResult) => string> = {
-  print: () => 'чужой отпечаток пальца',
-  fiber: () => 'ворсинки серой шерсти — он в перчатках',
-  saliva: (x) => `чужая слюна, группа крови ${x.blood}`,
-  trophy: (x) => `унесли ${x.item}`,
-  none: () => 'посторонних следов нет',
-};
 
 /** Where a sample matches the lab's traces, in one short line (empty when nowhere). */
 const matchesOf = (cs: Run['cs'], i: number) => compareLines(cs, i).filter((l) => l.match).map((l) => l.at).join(', ');
@@ -30,7 +22,7 @@ export function courtPeople(r: Run): number[] {
  */
 export function CourtFile({ r, sel, onSel, act }: { r: Run; sel: number | null; onSel: (i: number) => void; act?: (who: number) => ComponentChildren }) {
   const { cs } = r;
-  const results = cs.lab?.results ?? [];
+  const results = (cs.lab?.results ?? []).slice(0, cs.lab?.read ?? 0);
   const nights = [...new Set(results.map((x) => x.night))].sort((a, b) => a - b);
   const samples = cs.samples ?? [];
   const people = courtPeople(r);
@@ -53,7 +45,7 @@ export function CourtFile({ r, sel, onSel, act }: { r: Run; sel: number | null; 
                 <ul>
                   {results.filter((x) => x.night === n).map((x) => (
                     <li key={x.id} class={`jd-court__trace${x.kind === 'none' ? ' jd-court__trace--none' : ''}`}>
-                      <b>{x.object}</b> · {SHORT[x.kind](x)}
+                      <b>{x.object}</b> · {labShort(x)}
                     </li>
                   ))}
                 </ul>
