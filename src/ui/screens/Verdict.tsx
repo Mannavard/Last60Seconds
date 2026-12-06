@@ -5,7 +5,7 @@ import { memoryMotif } from '../../audio/music';
 import { beginService, MAX_STARS } from '../../core/progress';
 import { BALANCE } from '../../data/balance';
 import type { Verdict as VerdictResult } from '../../core/verdict';
-import { convicted, COURT_STAMP } from '../../core/court';
+import { convicted, COURT_STAMP, creditRows } from '../../core/court';
 import { CASES, caseById, isStoryCase, TRAINING_CASE } from '../../data/cases';
 import { Portrait } from '../office/panels';
 import { LAYERS, LAYER_NAMES, TRAITS, type TraitDef } from '../../data/traits';
@@ -85,18 +85,23 @@ export function Verdict() {
         <p>{killer.name}, {killer.job}.{weaponAt(r.cs, v.suspect) ? ` При обыске найден ${TRAITS.tool[r.cs.killer.tool].name.toLowerCase()}.` : ''}</p>
         <div class="panel verdict__reward">
           <p>Награда: <b>${v.reward}</b></p>
-          <p class="dim">$1000 + $250 × {v.savedNights} сэкономленных погружений</p>
           {v.court ? (
-            <p class="dim">
-              {v.court === 'life'
-                ? 'Суд получил ответ на все четыре вопроса: был там, связан с жертвами, оставил след, орудие при нём. Пожизненное.'
-                : v.court === 'convicted'
-                  ? `Доказано ${v.proof} из 4: виновен, но не во всём. Пятнадцать лет.`
-                  : v.court === 'plea'
-                    ? `Доказано ${v.proof} из 4. Адвокат выторговал сделку: он признал один эпизод. Награду урезали.`
-                    : 'Не доказано ничего. Его оправдали. Он вышел из зала — и он вернётся.'}
-            </p>
+            <>
+              <p class="dim">${BALANCE.court.pay.base} за арест + ${BALANCE.court.pay.perSaved} × {v.savedNights} сэкономленных погружений</p>
+              {creditRows(v.credit ?? []).map((c) => <p key={c.text} class="verdict__credit">+{Math.round(c.weight * BALANCE.court.pay.perWeight * 100)}% · {c.text}</p>)}
+              <p class="dim">
+                {v.court === 'life'
+                  ? `Вес доказательств ${v.proof}: суду этого хватило с запасом. Пожизненное.`
+                  : v.court === 'convicted'
+                    ? `Вес доказательств ${v.proof}: виновен, но не во всём. Пятнадцать лет.`
+                    : v.court === 'plea'
+                      ? `Вес доказательств ${v.proof}: мало для суда — адвокат выторговал сделку, признан один эпизод.`
+                      : 'Суду нечего было взвесить. Его оправдали. Он вышел из зала — и он вернётся.'}
+              </p>
+            </>
           ) : (
+          <>
+          <p class="dim">$1000 + $250 × {v.savedNights} сэкономленных погружений</p>
           <p class="dim">
             {v.proof >= 2
               ? `Против него ${v.proof} из 3: повадки по доске, намёк, орудие — суд не сомневается.`
@@ -104,6 +109,7 @@ export function Verdict() {
                 ? 'Против него только одно доказательство. Адвокат торговался — награду урезали.'
                 : 'Против него ничего: ни совпадения с доской, ни намёка, ни орудия. Взяли по чутью — Отдел заплатил гроши и косо смотрит.'}
           </p>
+          </>
           )}
         </div>
         {v.ending && (

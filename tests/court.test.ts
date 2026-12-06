@@ -3,7 +3,7 @@ import { createRun } from '../src/core/run';
 import { CASES } from '../src/data/cases';
 import { Rng } from '../src/core/rng';
 import { createNight, runPurge } from '../src/core/night';
-import { compareLines, courtCase, courtOn, courtScore, examine, pickScene, piecesOf, recordScene, samePiece, sendToLab, victimBlood } from '../src/core/court';
+import { compareLines, courtCase, courtOn, courtOutcome, courtScore, credits, examine, pickScene, piecesOf, recordScene, samePiece, sendToLab, victimBlood } from '../src/core/court';
 import { interrogate, searchHome, takeSample, fled } from '../src/core/day';
 import { bases, judge, petition } from '../src/core/warrant';
 import { isWalkable } from '../src/core/path';
@@ -136,14 +136,35 @@ describe('the court (знать ≠ доказать)', () => {
     expect(of('link')).toBe(true);
   });
 
-  it('opportunity takes both: no alibi, and what he opened the door with found at his home', () => {
+  it('opportunity weighs: no alibi is light, what he opened the door with is heavy', () => {
     const r = runFor('opp');
     const k = r.cs.killerIndex;
-    const opp = () => courtCase(r.cs, r, k).find((p) => p.id === 'opportunity')!.ok;
+    const opp = () => courtCase(r.cs, r, k).find((p) => p.id === 'opportunity')!.weight;
+    expect(opp()).toBe(0);
     r.interrogated = [k];
-    expect(opp()).toBe(false);
+    expect(opp()).toBe(1);
     r.cs.seized = { gloves: [], trophies: [], tools: [k] };
-    expect(opp()).toBe(true);
+    expect(opp()).toBe(1 + BALANCE.court.weights[r.cs.mo!.entry]);
+  });
+
+  it('weight sets the sentence: a pile of light things is no life; a print and her things are', () => {
+    expect(courtOutcome(0)).toBe('acquitted');
+    expect(courtOutcome(BALANCE.court.weigh.plea)).toBe('plea');
+    expect(courtOutcome(BALANCE.court.weigh.convicted)).toBe('convicted');
+    expect(courtOutcome(BALANCE.court.weigh.life)).toBe('life');
+    // No keys, no weapon — but her thing at his home, his slip, his saliva: a term, not a deal.
+    const r = runFor('heavy');
+    const k = r.cs.killerIndex;
+    r.interrogated = [k];
+    r.searched = [k];
+    r.cs.samples = [k];
+    r.cs.lab = { scenes: [], results: [{ id: 1, night: 1, object: 'Стакан', room: 'Кухня', kind: 'saliva', blood: r.cs.bloods![k], text: '' }, { id: 2, night: 2, object: 'Шкатулка', room: 'Спальня', kind: 'trophy', item: 'гребень с перламутровой ручкой', text: '' }] };
+    r.cs.seized = { gloves: [], trophies: [], tools: [], items: { [k]: ['гребень с перламутровой ручкой'] } } as never;
+    r.cs.room = { [k]: { shown: [], slip: { night: 1, said: '', fact: 'гребень' } } } as never;
+    r.cs.warrant = { signed: {}, used: { [k]: ['образец'] }, illegal: [] };
+    const w = courtScore(r.cs, r, k);
+    expect(w).toBeGreaterThanOrEqual(BALANCE.court.weigh.convicted);
+    expect(credits(r.cs, r, k)[0].weight).toBeGreaterThanOrEqual(credits(r.cs, r, k).at(-1)!.weight);
   });
 });
 

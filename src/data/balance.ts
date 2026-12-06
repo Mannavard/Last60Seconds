@@ -66,8 +66,34 @@ export const BALANCE = {
   court: {
     modus: { gloves: 0.5, entry: [0.3, 0.4, 0.3] as const },
     envelopes: 2,
-    /** By questions answered: 0 — acquitted, 1–2 — a deal, 3 — 15 years, 4 — life. */
-    reward: [0.15, 0.35, 0.5, 0.8, 1] as const,
+    /**
+     * The weight of the case (core/court.ts courtWeight), as courts weigh evidence: what names one
+     * person (a print, the victim's keys, her things at his home, the weapon) weighs most; what fits
+     * many (no alibi, a blood group, knowing the victim) weighs little. From `life` — life, from
+     * `convicted` — 15 years, from `plea` — a deal on one episode; less — acquitted.
+     */
+    weigh: { life: 12, convicted: 7, plea: 2 },
+    /**
+     * What each proven thing weighs. A second of the same kind (another scene, another thing of theirs)
+     * adds `more`: it confirms, it doesn't name him anew.
+     */
+    weights: {
+      alibi: 1,
+      key: 3,
+      pick: 2,
+      force: 2,
+      papers: 1,
+      trophy: 3,
+      slip: 2,
+      print: 4,
+      saliva: 1,
+      salivaRh: 2,
+      fiber: 2,
+      weapon: 3,
+      more: 1,
+    },
+    /** The pay for the right arrest, and +`perWeight` of it for every point of weight. */
+    pay: { base: 500, perSaved: 125, perWeight: 0.1 },
     /** Papers about the person a warrant takes (a friendly judge: one); A refusal costs nothing. */
     warrantNeed: 2,
     /**

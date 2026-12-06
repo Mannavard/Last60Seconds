@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
-import { convicted, COURT_DONE, COURT_STAMP, COURT_WORDS, haulOf } from '../../core/court';
+import { convicted, COURT_DONE, COURT_STAMP, creditRows, haulOf } from '../../core/court';
 import { takenIllegally } from '../../core/warrant';
 import { weaponAt } from '../../core/caseGen';
 import { sfx } from '../../audio/sfx';
@@ -156,7 +156,7 @@ function CaseStep({ c, next }: { c: Ctx; next: () => void }) {
               {ok && court ? (
                 <>
                   <p>{weaponFound ? (takenIllegally(r.cs, v.suspect) ? `При обыске без ордера найден ${tool} — суд не принял` : `При обыске по ордеру${r.cs.warrant?.used[v.suspect]?.length ? ` (основания: ${r.cs.warrant.used[v.suspect].join(', ')})` : ''} найден ${tool}`) : 'Орудие так и не нашли'}{haul.length ? `${weaponFound ? '; изъяты' : '. Изъяты'} ${haul.join(', ')}${!weaponFound && v.kind === 'solved' && takenIllegally(r.cs, v.suspect) ? ' — без ордера, суд не принял' : ''}` : ''}.</p>
-                  <p class={convicted(court) ? '' : 'f-dim'}>Приговор: {COURT_DONE[court][killer.she ? 1 : 0]}. Доказано {v.kind === 'solved' ? v.proof : 0} из 4.</p>
+                  <p class={convicted(court) ? '' : 'f-dim'}>Приговор: {COURT_DONE[court][killer.she ? 1 : 0]}. Вес доказательств: {v.kind === 'solved' ? v.proof : 0}.</p>
                 </>
               ) : ok ? <p>При обыске найден {tool}.</p>
                 : arrested ? <p class="f-dim">Арестован{arrested.she ? 'а' : ''} ошибочно: {arrested.name}</p>
@@ -206,7 +206,7 @@ const STEP = 450;
 const BLINK = { half: 180, times: 4 };
 const ease = (t: number, at: number) => Math.max(0, Math.min(1, (t - at) / STEP));
 
-interface Row { label: string; value: string; bad?: boolean; to: number }
+interface Row { label: string; value: string; bad?: boolean; to: number; credit?: boolean }
 
 /** The reward as the bureau counts it, each row moving the total; the last one lands on the verdict's sum. */
 function moneyRows(c: Ctx, p = progress.value): { rows: Row[]; total: number; sign: 1 | -1 } {
@@ -219,24 +219,35 @@ function moneyRows(c: Ctx, p = progress.value): { rows: Row[]; total: number; si
     return { rows: v.reward > 0 ? [{ label: 'Подъёмные от Отдела', value: `$${v.reward}`, to: v.reward }] : [], total: v.reward, sign: 1 };
   }
   const rows: Row[] = [];
-  let x = REWARD.base;
-  rows.push({ label: 'Премия Отдела 60 за поимку', value: `$${REWARD.base}`, to: x });
+  // With the court: the right arrest pays a base, and every proven thing adds to it by its weight (core/court.ts credits).
+  const pay = v.court ? { base: BALANCE.court.pay.base, saved: BALANCE.court.pay.perSaved } : { base: REWARD.base, saved: REWARD.perSavedNight };
+  let x = pay.base;
+  rows.push({ label: 'Премия Отдела 60 за поимку', value: `$${pay.base}`, to: x });
   if (v.savedNights > 0) {
-    x += REWARD.perSavedNight * v.savedNights;
-    rows.push({ label: `Сэкономлено погружений: ${v.savedNights} × $${REWARD.perSavedNight}`, value: `+$${REWARD.perSavedNight * v.savedNights}`, to: x });
+    x += pay.saved * v.savedNights;
+    rows.push({ label: `Сэкономлено погружений: ${v.savedNights} × $${pay.saved}`, value: `+$${pay.saved * v.savedNights}`, to: x });
   }
   if (r.pact.length) {
     const m = 1 + PACT_REWARD * r.pact.length;
     x *= m;
     rows.push({ label: `Пакт угрозы: условий ${r.pact.length}`, value: `× ${m.toFixed(1)}`, to: Math.round(x) });
   }
-  const proofMul = v.court ? BALANCE.court.reward[Math.min(v.proof, 4)] : BALANCE.proofReward[Math.min(v.proof, BALANCE.proofReward.length - 1)];
-  if (proofMul < 1) {
-    x *= proofMul;
-    const label = v.court
-      ? `Суд: ${v.court === 'acquitted' ? COURT_DONE.acquitted[c.killer.she ? 1 : 0] : COURT_WORDS[v.court]} — доказано ${v.proof} из 4`
-      : `Доказательств ${v.proof} из 3 — ${v.proof === 0 ? 'суд сомневается' : 'адвокат торгуется'}`;
-    rows.push({ label, value: `× ${proofMul}`, bad: true, to: Math.round(x) });
+  if (v.court) {
+    // What made the case, heaviest first: each proven thing adds its weight × 10% of the pay above.
+    const per = BALANCE.court.pay.perWeight;
+    const base = x;
+    let w = 0;
+    for (const cr of creditRows(v.credit ?? [])) {
+      w += cr.weight;
+      rows.push({ label: cr.text, value: `+${Math.round(cr.weight * per * 100)}%`, to: Math.round(base * (1 + per * w)), credit: true });
+    }
+    x = base * (1 + per * w);
+  } else {
+    const proofMul = BALANCE.proofReward[Math.min(v.proof, BALANCE.proofReward.length - 1)];
+    if (proofMul < 1) {
+      x *= proofMul;
+      rows.push({ label: `Доказательств ${v.proof} из 3 — ${v.proof === 0 ? 'суд сомневается' : 'адвокат торгуется'}`, value: `× ${proofMul}`, bad: true, to: Math.round(x) });
+    }
   }
   if (r.revenge) {
     x *= BALANCE.revenge.reward;
@@ -317,7 +328,7 @@ function ResultStep({ c, next }: { c: Ctx; next: () => void }) {
         <h3 class="k-side__h">{c.training ? 'УЧЕБНОЕ ДЕЛО' : `ИТОГ ДЕЛА ${caseLabel(info.id)}${ok ? '' : ' · УПУЩЕН'}`}</h3>
         <div class="z-money">
           {money.rows.map((r, i) => (
-            <p key={r.label} class={`z-row${r.bad ? ' is-bad' : ''}${shown(t, AT.row0 + i * AT.rowStep)}`}><span>{r.label}</span><b>{r.value}</b></p>
+            <p key={r.label} class={`z-row${r.bad ? ' is-bad' : ''}${r.credit ? ' is-credit' : ''}${shown(t, AT.row0 + i * AT.rowStep)}`}><span>{r.label}</span><b>{r.value}</b></p>
           ))}
           {extra && <p class={`z-row is-bad${shown(t, at.victims)}`}><span>Убийца уехал: новые жертвы</span><b>+2</b></p>}
           {money.rows.length > 0 && (

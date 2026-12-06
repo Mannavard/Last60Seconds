@@ -9,7 +9,7 @@ import { createRun } from '../src/core/run';
 import { CASES } from '../src/data/cases';
 import { Rng } from '../src/core/rng';
 import { createNight, runPurge } from '../src/core/night';
-import { courtCase, pickScene, piecesOf, recordScene, samePiece, sendToLab, victimBlood, envelopesOf } from '../src/core/court';
+import { courtCase, courtOutcome, type Pillar, pickScene, piecesOf, recordScene, samePiece, sendToLab, victimBlood, envelopesOf } from '../src/core/court';
 import { SCENE_PIECES, type ScenePiece } from '../src/data/court';
 import { interrogate, searchHome, takeSample } from '../src/core/day';
 import { bases, petition } from '../src/core/warrant';
@@ -64,7 +64,7 @@ function play(seed: string, dives: number, skill: number, identCost: number) {
   const full = structuredClone(r);
   interrogate(r, k);
   takeSample(r, k);
-  const quiet = courtCase(cs, r, k).map((p) => p.ok);
+  const quiet = courtCase(cs, r, k);
   // The full way: ask and sample first — they're what a warrant is signed for — then the search.
   interrogate(full, k);
   takeSample(full, k);
@@ -75,7 +75,7 @@ function play(seed: string, dives: number, skill: number, identCost: number) {
   const signed = petition(full, k, mine).answer.signed;
   searchHome(full, k);
   const fled = full.alert > BALANCE.alert.flee;
-  return { survived, quiet, full: courtCase(full.cs, full, k).map((p) => p.ok), fled, signed, slip, entry: cs.mo!.entry };
+  return { survived, quiet, full: courtCase(full.cs, full, k), fled, signed, slip, entry: cs.mo!.entry };
 }
 
 describe.skipIf(!SIM)('court balance sweep', () => {
@@ -86,12 +86,25 @@ describe.skipIf(!SIM)('court balance sweep', () => {
         const N = 200;
         const hit = { quiet: [0, 0, 0, 0], full: [0, 0, 0, 0] };
         const tiers = { quiet: [0, 0, 0, 0, 0], full: [0, 0, 0, 0, 0] };
+        // The weighed court: outcomes, and the pay against the old cut (× of the old full pay).
+        const OUT = ['life', 'convicted', 'plea', 'acquitted'] as const;
+        const weighed = { quiet: [0, 0, 0, 0], full: [0, 0, 0, 0] };
+        const pay = { quiet: [0, 0], full: [0, 0] };
+        const OLD = [0.15, 0.35, 0.5, 0.8, 1];
+        const P = BALANCE.court.pay;
         let fled = 0, surv = 0, signed = 0, slips = 0;
         for (let i = 0; i < N; i++) {
           const g = play(`s${i}`, dives, skill, ident);
           for (const way of ['quiet', 'full'] as const) {
-            g[way].forEach((ok, j) => (hit[way][j] += ok ? 1 : 0));
-            tiers[way][g[way].filter(Boolean).length]++;
+            const ps: Pillar[] = g[way];
+            // The old rule: a question holds only with every need of it.
+            const old = ps.map((p) => p.needs.every((n) => n.ok));
+            old.forEach((ok, j) => (hit[way][j] += ok ? 1 : 0));
+            tiers[way][old.filter(Boolean).length]++;
+            const w = ps.reduce((a, p) => a + p.weight, 0);
+            weighed[way][OUT.indexOf(courtOutcome(w))]++;
+            pay[way][0] += OLD[old.filter(Boolean).length];
+            pay[way][1] += (P.base / 1000) * (1 + P.perWeight * w);
           }
           if (g.fled) fled++;
           if (g.signed) signed++;
@@ -101,6 +114,8 @@ describe.skipIf(!SIM)('court balance sweep', () => {
         for (const way of ['quiet', 'full'] as const) {
           const t = tiers[way];
           console.log(`dives ${dives} ident ${ident} ${way.padEnd(5)}: surv ${(surv / N).toFixed(1)} · opp ${pct(hit[way][0], N)} link ${pct(hit[way][1], N)} phys ${pct(hit[way][2], N)} weap ${pct(hit[way][3], N)} · life ${pct(t[4], N)} 15y ${pct(t[3], N)} deal ${pct(t[1] + t[2], N)} free ${pct(t[0], N)}${way === 'full' ? ` · signed ${pct(signed, N)} · slip ${pct(slips, N)} · fled ${pct(fled, N)}` : ''}`);
+          const nw = weighed[way];
+          console.log(`   weighed ${way.padEnd(5)}: life ${pct(nw[0], N)} 15y ${pct(nw[1], N)} deal ${pct(nw[2], N)} free ${pct(nw[3], N)} · pay old ×${(pay[way][0] / N).toFixed(2)} new ×${(pay[way][1] / N).toFixed(2)}`);
         }
       }
     }

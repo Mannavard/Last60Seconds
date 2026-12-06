@@ -281,6 +281,12 @@ export function sampleText(cs: CaseState, index: number): string {
 export interface Proof {
   text: string;
   ok: boolean;
+  /** What it weighs in court when proven (BALANCE.court.weights). */
+  weight?: number;
+  /** In a word, for the reward: «отпечаток совпал». */
+  credit?: string;
+  /** Proofs of one kind: the first weighs in full, every next one adds `more`. */
+  group?: string;
 }
 
 /** One thing a question needs; any of its proofs answers it. */
@@ -295,9 +301,11 @@ export interface Pillar {
   id: PillarId;
   name: string;
   ask: string;
-  /** Every need answered. */
+  /** Something here is proven. */
   ok: boolean;
   needs: Need[];
+  /** What the proven part weighs. */
+  weight: number;
 }
 
 /**
@@ -330,16 +338,17 @@ export function courtCase(cs: CaseState, run: { interrogated: number[]; searched
   const NO = ' — изъято без ордера, суд не примет';
 
   // Opportunity: no alibi for that night, and a way into the house.
+  const W = BALANCE.court.weights;
   const where: Proof = cleared
     ? { text: say('алиби подтверждено: {его|её} там не было'), ok: false }
     : asked
-      ? { text: story ? say('алиби нет: история, которую никто не подтвердил') : say('алиби нет'), ok: true }
+      ? { text: story ? say('алиби нет: история, которую никто не подтвердил') : say('алиби нет'), ok: true, weight: W.alibi, credit: 'алиби нет' }
       : { text: say('{его|её} не допрашивали'), ok: false };
   const way: Proof[] = [];
   if (mo) {
     const tools = (cs.seized?.tools ?? []).includes(index);
     const t = ENTRY_TOOL[mo.entry];
-    way.push({ text: tools ? say(`${t.door}; у {него|неё} дома — ${t.tool}: ${t.match}${lawless ? NO : ''}`) : say(`${t.door}; ${t.tool} у {него|неё} ${searched ? 'обыск не нашёл' : 'не искали'}`), ok: tools && !lawless });
+    way.push({ text: tools ? say(`${t.door}; у {него|неё} дома — ${t.tool}: ${t.match}${lawless ? NO : ''}`) : say(`${t.door}; ${t.tool} у {него|неё} ${searched ? 'обыск не нашёл' : 'не искали'}`), ok: tools && !lawless, weight: W[mo.entry], credit: say(`${t.tool} у {него|неё} дома`) });
   }
 
   // Link: the victims' own papers name this person, or their things are at this person's home.
@@ -347,10 +356,10 @@ export function courtCase(cs: CaseState, run: { interrogated: number[]; searched
   const held = cs.seized?.items?.[index] ?? [];
   const missing = missingItems(cs);
   const link: Proof[] = [
-    hinted.length ? { text: `бумаги жертв: ${hinted.map((e) => e.title.toLowerCase()).join(', ')}`, ok: true } : { text: say('бумаги жертв, где {он назван|она названа}'), ok: false },
-    ...missing.map((x) => ({ text: `${trophyName(x.item!)} (погружение ${x.night})${held.includes(x.item!) ? say(' — у {него|неё} дома') + (lawless ? NO : '') : ''}`, ok: held.includes(x.item!) && !lawless })),
+    hinted.length ? { text: `бумаги жертв: ${hinted.map((e) => e.title.toLowerCase()).join(', ')}`, ok: true, weight: W.papers, credit: say('бумаги жертв называют {его|её}') } : { text: say('бумаги жертв, где {он назван|она названа}'), ok: false },
+    ...missing.map((x) => ({ text: `${trophyName(x.item!)} (погружение ${x.night})${held.includes(x.item!) ? say(' — у {него|неё} дома') + (lawless ? NO : '') : ''}`, ok: held.includes(x.item!) && !lawless, weight: W.trophy, credit: say(`${trophyName(x.item!)} жертвы у {него|неё} дома`), group: 'trophy' })),
     // He let slip in the interrogation room what only the man who was there knows (core/interrogation.ts).
-    ...(cs.room?.[index]?.slip ? [{ text: say(`на допросе проговорил{ся|ась}: знал{|а}, что ${cs.room[index].slip!.fact} — в газетах этого не было`), ok: true }] : []),
+    ...(cs.room?.[index]?.slip ? [{ text: say(`на допросе проговорил{ся|ась}: знал{|а}, что ${cs.room[index].slip!.fact} — в газетах этого не было`), ok: true, weight: W.slip, credit: say('проговорил{ся|ась} на допросе') }] : []),
     // Found at his home, but nobody has said yet whose it was.
     ...held.filter((it) => !missing.some((x) => x.item === it)).map((it) => ({ text: say(`${trophyName(it)} — у {него|неё} дома, чьё — неизвестно`), ok: false })),
   ];
@@ -359,12 +368,12 @@ export function courtCase(cs: CaseState, run: { interrogated: number[]; searched
   const trace: Proof[] = [];
   for (const x of cs.lab?.results ?? []) {
     const at = `${x.object.toLowerCase()} (погружение ${x.night})`;
-    if (x.kind === 'print') trace.push({ text: `отпечаток: ${at}${sampled ? (index === cs.killerIndex ? ' — совпал' : ' — не совпал') : ''}`, ok: sampled && index === cs.killerIndex });
-    else if (x.kind === 'saliva') trace.push({ text: `слюна, ${salivaGroup(x)}: ${at}${sampled ? (traceMatch(cs, index, x) ? ' — та же' : ' — другая') : ''}`, ok: sampled && traceMatch(cs, index, x) });
+    if (x.kind === 'print') trace.push({ text: `отпечаток: ${at}${sampled ? (index === cs.killerIndex ? ' — совпал' : ' — не совпал') : ''}`, ok: sampled && index === cs.killerIndex, weight: W.print, credit: `отпечаток совпал (${x.object.toLowerCase()}, погружение ${x.night})`, group: 'print' });
+    else if (x.kind === 'saliva') trace.push({ text: `слюна, ${salivaGroup(x)}: ${at}${sampled ? (traceMatch(cs, index, x) ? ' — та же' : ' — другая') : ''}`, ok: sampled && traceMatch(cs, index, x), weight: x.rh ? W.salivaRh : W.saliva, credit: `слюна ${x.rh ? 'той же группы и резуса' : 'той же группы'} (${x.object.toLowerCase()}, погружение ${x.night})`, group: 'saliva' });
     else if (x.kind === 'fiber') {
       const gloves = (cs.seized?.gloves ?? []).includes(index);
       const thread = sampled && traceMatch(cs, index, x);
-      trace.push({ text: say(`ворсинки серой шерсти: ${at}${gloves ? ` — перчатки найдены${lawless ? NO : ''}` : ''}${thread ? ' — как нитка с {его|её} рукава' : ''}`), ok: (gloves && !lawless) || thread });
+      trace.push({ text: say(`ворсинки серой шерсти: ${at}${gloves ? ` — перчатки найдены${lawless ? NO : ''}` : ''}${thread ? ' — как нитка с {его|её} рукава' : ''}`), ok: (gloves && !lawless) || thread, weight: W.fiber, credit: say(`${gloves && !lawless ? 'шерсть от {его|её} перчаток' : 'шерсть как нитка с {его|её} рукава'} (${x.object.toLowerCase()}, погружение ${x.night})`), group: 'fiber' });
     }
   }
   if (!trace.length) trace.push({ text: 'с мест — ни одного чужого следа', ok: false });
@@ -372,7 +381,7 @@ export function courtCase(cs: CaseState, run: { interrogated: number[]; searched
   const weapon: Proof = weaponAt(cs, index)
     ? lawless
       ? { text: say(`${(TRAITS.tool[cs.killer.tool]?.name ?? 'орудие').toLowerCase()} — у {него|неё} дома${NO}`), ok: false }
-      : { text: say(`${(TRAITS.tool[cs.killer.tool]?.name ?? 'орудие').toLowerCase()} — у {него|неё} дома; обыск по ордеру${basis?.length ? `, основания: ${[...new Set(basis)].join(', ')}` : ''}`), ok: true }
+      : { text: say(`${(TRAITS.tool[cs.killer.tool]?.name ?? 'орудие').toLowerCase()} — у {него|неё} дома; обыск по ордеру${basis?.length ? `, основания: ${[...new Set(basis)].join(', ')}` : ''}`), ok: true, weight: W.weapon, credit: say(`${(TRAITS.tool[cs.killer.tool]?.name ?? 'орудие').toLowerCase()} найден у {него|неё}, форма ран совпала`) }
     : { text: searched ? 'обыск орудия не нашёл' : say('орудие — у {него|неё} дома не искали'), ok: false };
 
   const needs: Record<PillarId, Need[]> = {
@@ -381,20 +390,52 @@ export function courtCase(cs: CaseState, run: { interrogated: number[]; searched
     physical: [need(trace)],
     weapon: [need([weapon])],
   };
-  return PILLARS.map((p) => ({ ...p, ask: say(p.ask), needs: needs[p.id], ok: needs[p.id].every((n) => n.ok) }));
+  // What each proven thing weighs: a second one of a kind only confirms the first.
+  const seen = new Set<string>();
+  for (const pf of [where, ...way, ...link, ...trace, weapon]) {
+    if (!pf.ok || !pf.weight) continue;
+    if (pf.group && seen.has(pf.group)) pf.weight = W.more;
+    if (pf.group) seen.add(pf.group);
+  }
+  const weightOf = (ns: Need[]) => ns.flatMap((n) => n.proofs).reduce((a, x) => a + (x.ok ? x.weight ?? 0 : 0), 0);
+  return PILLARS.map((p) => ({ ...p, ask: say(p.ask), needs: needs[p.id], ok: needs[p.id].some((n) => n.ok), weight: weightOf(needs[p.id]) }));
 }
 
-/** How many of the court's questions are answered against this person (0..4). */
+/** What the case against this person weighs (BALANCE.court.weights): the sum of everything proven. */
 export function courtScore(cs: CaseState, run: { interrogated: number[]; searched: number[] }, index: number): number {
-  return courtCase(cs, run, index).filter((p) => p.ok).length;
+  return courtCase(cs, run, index).reduce((a, p) => a + p.weight, 0);
 }
 
-/** 4 answered — life; 3 — guilty, a term; 1–2 — a deal on the one episode they can prove; none — he walks. */
+/** Everything proven, heaviest first: what the reward credits (verdict). */
+export function credits(cs: CaseState, run: { interrogated: number[]; searched: number[] }, index: number): { text: string; weight: number }[] {
+  return courtCase(cs, run, index)
+    .flatMap((p) => p.needs.flatMap((n) => n.proofs))
+    .filter((x) => x.ok && x.weight)
+    .map((x) => ({ text: x.credit ?? x.text, weight: x.weight! }))
+    .sort((a, b) => b.weight - a.weight);
+}
+
+/** The case's credits as rows: the four heaviest one by one, the rest together. */
+export function creditRows(list: readonly { text: string; weight: number }[], keep = 4): { text: string; weight: number }[] {
+  if (list.length <= keep + 1) return [...list];
+  const tail = list.slice(keep);
+  return [...list.slice(0, keep), { text: `и ещё ${tail.length}: подтверждают сказанное`, weight: tail.reduce((a, y) => a + y.weight, 0) }];
+}
+
+/** Heavy enough — life; less — a term; a little — a deal on the one episode they can prove; next to nothing — he walks. */
 export type CourtOutcome = 'life' | 'convicted' | 'plea' | 'acquitted';
 
-/** What a court makes of so many answers. */
-export function courtOutcome(score: number): CourtOutcome {
-  return score >= 4 ? 'life' : score === 3 ? 'convicted' : score >= 1 ? 'plea' : 'acquitted';
+/** What a court makes of a case of this weight. */
+export function courtOutcome(weight: number): CourtOutcome {
+  const w = BALANCE.court.weigh;
+  return weight >= w.life ? 'life' : weight >= w.convicted ? 'convicted' : weight >= w.plea ? 'plea' : 'acquitted';
+}
+
+/** How much more weight the next sentence needs (null at life). */
+export function weightToNext(weight: number): number | null {
+  const w = BALANCE.court.weigh;
+  const next = [w.plea, w.convicted, w.life].find((x) => weight < x);
+  return next === undefined ? null : next - weight;
 }
 
 /** A conviction: the city calms down, the bureau's trust grows. */

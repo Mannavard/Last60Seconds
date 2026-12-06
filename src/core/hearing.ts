@@ -169,7 +169,10 @@ function exchange(cs: CaseState, p: Pillar, index: number): [string, string] | n
         pick: 'Но не у каждого в ящике с инструментом лежат отмычки.',
         force: 'Но не у каждого подошва совпадает со следом на выбитой двери.',
       };
-      return ['Алиби нет у половины города: люди спят по ночам одни.', cs.mo ? back[cs.mo.entry] : 'Но не у каждого.'];
+      const [where, way] = p.needs.map((n) => n.ok);
+      // Only no alibi: light, and the prosecutor knows it.
+      if (!way || !cs.mo) return ['Алиби нет у половины города: люди спят по ночам одни.', 'Согласна. Поэтому обвинение на этом не останавливается.'];
+      return [where ? 'Алиби нет у половины города: люди спят по ночам одни.' : say('Мало ли что лежит дома. Это не значит, что {мой подзащитный был|моя подзащитная была} там той ночью.'), back[cs.mo.entry]];
     }
     case 'link': {
       const proofs = p.needs.flatMap((n) => n.proofs.filter((x) => x.ok).map((x) => x.text));
@@ -264,7 +267,7 @@ export function hearing(cs: CaseState, run: { interrogated: number[]; searched: 
   } else if (outcome === 'acquitted') {
     out.push({ who: 'defence', text: 'Обвинению нечего предъявить. Прошу оправдать.' });
   } else {
-    out.push({ who: 'prosecutor', text: outcome === 'life' ? 'Все четыре вопроса суда закрыты. Обвинение просит пожизненное.' : say('Обвинение просит признать {его|её} виновн{ым|ой}.') });
+    out.push({ who: 'prosecutor', text: outcome === 'life' ? 'Доказательств больше, чем нужно. Обвинение просит пожизненное.' : say('Обвинение просит признать {его|её} виновн{ым|ой}.') });
     out.push({ who: 'defence', text: outcome === 'life' ? 'Защите нечего добавить.' : say('Защита просит учесть: не всё, что здесь сказали, доказано.') });
   }
 

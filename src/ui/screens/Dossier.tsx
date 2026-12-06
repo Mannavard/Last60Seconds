@@ -289,11 +289,11 @@ export function Dossier() {
         <Modal title={`АРЕСТ: ${confirm.name}`} onClose={() => setConfirm(null)}>
           {court ? (() => {
             const pillars = courtCase(cs, r, confirm.index);
-            const score = pillars.filter((p) => p.ok).length;
+            const score = pillars.reduce((a, p) => a + p.weight, 0);
             return (
               <>
-                <p>{confirm.job}. Для суда: {pillars.map((p) => `${p.ok ? '✓' : '✗'} ${p.name.toLowerCase()}`).join(' · ')}.</p>
-                <p class={`court-forecast court-forecast--${courtOutcome(score)}`}>{score} из {pillars.length}: если это он — {COURT_WORDS[courtOutcome(score)]}.</p>
+                <p>{confirm.job}. Для суда: {pillars.map((p) => `${p.ok ? '✓' : '✗'} ${p.name.toLowerCase()}${p.weight ? ` +${p.weight}` : ''}`).join(' · ')}.</p>
+                <p class={`court-forecast court-forecast--${courtOutcome(score)}`}>Вес доказательств {score}: если это он — {COURT_WORDS[courtOutcome(score)]}.</p>
               </>
             );
           })() : (

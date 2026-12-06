@@ -23,8 +23,12 @@ describe('settleCase', () => {
     const run = proven();
     run.cs.night = 2;
     const v = settleCase(p, run, run.cs.killerIndex);
-    expect(v).toMatchObject({ kind: 'solved', savedNights: 3, reward: REWARD.base + 3 * REWARD.perSavedNight });
-    expect(p.budget).toBe(REWARD.base + 3 * REWARD.perSavedNight);
+    // Nothing cut: the pay for the arrest, and every proven thing adds its weight on top.
+    const pay = BALANCE.court.pay;
+    const want = Math.round((pay.base + 3 * pay.perSaved) * (1 + pay.perWeight * (v.kind === 'solved' ? v.proof : 0)));
+    expect(v).toMatchObject({ kind: 'solved', savedNights: 3, reward: want, court: 'life' });
+    expect(want).toBeGreaterThanOrEqual(REWARD.base + 3 * REWARD.perSavedNight);
+    expect(p.budget).toBe(want);
     expect(p.unlockedCase).toBe(2);
     expect(p.solvedCases).toEqual([1]);
     expect(p.stars).toBe(3);
@@ -50,7 +54,7 @@ describe('settleCase', () => {
     // His home was searched before, and nothing turned up.
     run.searched = [run.cs.killerIndex];
     const v = settleCase(p, run, run.cs.killerIndex);
-    expect(v).toMatchObject({ kind: 'solved', proof: 0, court: 'acquitted', reward: Math.round((REWARD.base + 3 * REWARD.perSavedNight) * BALANCE.court.reward[0]) });
+    expect(v).toMatchObject({ kind: 'solved', proof: 0, court: 'acquitted', reward: BALANCE.court.pay.base + 3 * BALANCE.court.pay.perSaved });
     expect(p.stars).toBe(2);
     expect(v.fugitive).toBe(true);
     expect(p.panic).toBe(1);
@@ -65,8 +69,9 @@ describe('settleCase', () => {
     run.searched = [run.cs.killerIndex];
     run.cs.found = run.cs.deck.map((e) => e.id);
     const v = settleCase(p, run, run.cs.killerIndex);
-    // Asked, but nothing shows how he got in: only the papers hold — one question of four.
-    expect(v).toMatchObject({ kind: 'solved', proof: 1, court: 'plea', reward: Math.round((REWARD.base + 3 * REWARD.perSavedNight) * BALANCE.court.reward[1]) });
+    // Asked, but nothing shows how he got in: no alibi and the papers — light things, a deal.
+    expect(v).toMatchObject({ kind: 'solved', proof: 2, court: 'plea', reward: Math.round((BALANCE.court.pay.base + 3 * BALANCE.court.pay.perSaved) * (1 + 2 * BALANCE.court.pay.perWeight)) });
+    expect(v.kind === 'solved' && v.credit?.map((c) => c.weight)).toEqual([1, 1]);
     expect(p.stars).toBe(2);
     expect(v.fugitive).toBe(false);
     expect(p.panic).toBe(0);

@@ -183,3 +183,6 @@
 @media (max-width: 760px) {
   .jd-court { grid-template-columns: minmax(0, 1fr); padding: 12px; }
 }
+
+/* What a proof weighs in court. */
+.jd-court__w { margin-left: 6px; font: 10px/1 var(--font-head); color: inherit; opacity: 0.8; white-space: nowrap; }

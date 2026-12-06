@@ -404,3 +404,8 @@
 .k-end__stamp { align-self: flex-end; margin-top: auto; font-size: 24px; transform: rotate(-6deg); }
 .k-end__h { margin-top: 10px !important; }
 .k-end .f-mug { justify-content: center; }
+
+/* What the case's weight paid for: one proven thing a line, quieter than the money. */
+.z-row.is-credit { padding: 3px 0; font-size: 13px; }
+.z-row.is-credit > b { font-size: 15px; color: var(--ok); }
+.z-side { overflow-y: auto; }

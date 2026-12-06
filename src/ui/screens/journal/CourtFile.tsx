@@ -1,4 +1,4 @@
-import { compareLines, courtCase, courtOutcome, COURT_WORDS, rhOf, rhWord } from '../../../core/court';
+import { compareLines, courtCase, courtOutcome, COURT_WORDS, rhOf, rhWord, weightToNext } from '../../../core/court';
 import { labShort } from '../../components/LabPaper';
 import { inPlay, isCleared } from '../../../core/caseGen';
 import type { Run } from '../../../core/run';
@@ -28,8 +28,10 @@ export function CourtFile({ r, sel, onSel, act }: { r: Run; sel: number | null; 
   const who = sel !== null && !isCleared(cs, sel) ? sel : people[0] ?? null;
   const s = who === null ? null : cs.suspects[who];
   const pillars = who === null ? [] : courtCase(cs, r, who);
-  const score = pillars.filter((p) => p.ok).length;
+  // What the case weighs (BALANCE.court.weights), and what the court makes of it.
+  const score = pillars.reduce((a, p) => a + p.weight, 0);
   const outcome = courtOutcome(score);
+  const toNext = weightToNext(score);
   return (
     <section class="jd-court">
       <div class="jd-court__side">
@@ -89,7 +91,7 @@ export function CourtFile({ r, sel, onSel, act }: { r: Run; sel: number | null; 
                       <span key={k} class="jd-court__need">
                         {n.label && <em class={n.ok ? 'jd-court__lbl--ok' : ''}>{n.label}</em>}
                         {n.proofs.map((pf, j) => (
-                          <span key={j} class={`jd-court__pf${pf.ok ? ' jd-court__pf--ok' : ''}`}>{pf.ok ? '✓' : '·'} {pf.text}</span>
+                          <span key={j} class={`jd-court__pf${pf.ok ? ' jd-court__pf--ok' : ''}`}>{pf.ok ? '✓' : '·'} {pf.text}{pf.weight ? <b class="jd-court__w">{pf.ok ? `+${pf.weight}` : `вес ${pf.weight}`}</b> : null}</span>
                         ))}
                       </span>
                     ))}
@@ -98,7 +100,8 @@ export function CourtFile({ r, sel, onSel, act }: { r: Run; sel: number | null; 
               ))}
             </ol>
             <p class={`jd-court__stamp jd-court__stamp--${outcome}`}>
-              {score} из {pillars.length} · {COURT_WORDS[outcome]}
+              вес {score} · {COURT_WORDS[outcome]}
+              {toNext !== null && <small>до {outcome === 'convicted' ? 'пожизненного' : outcome === 'plea' ? 'пятнадцати лет' : 'сделки'} — ещё {toNext}</small>}
               {outcome === 'plea' && <small>{s.she ? 'признает' : 'признает'} один эпизод</small>}
               {outcome === 'convicted' && <small>часть эпизодов не доказана</small>}
               {outcome === 'acquitted' && <small>{s.she ? 'она выйдет' : 'он выйдет'} на свободу</small>}
