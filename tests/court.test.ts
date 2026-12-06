@@ -8,6 +8,7 @@ import { interrogate, searchHome, takeSample, fled } from '../src/core/day';
 import { bases, judge, petition } from '../src/core/warrant';
 import { isWalkable } from '../src/core/path';
 import { BALANCE } from '../src/data/balance';
+import { SCENE_KINDS } from '../src/data/court';
 
 const runFor = (seed: string) => createRun(CASES[1], seed);
 
@@ -59,6 +60,26 @@ describe('the court (знать ≠ доказать)', () => {
     expect(examine(cs, 1, other, 'Кухня', scene, victim, 1).kind).toBe('none');
     const gloved = examine({ ...cs, mo: { ...cs.mo, gloves: true } }, 1, scene.piece, 'Кухня', scene, victim, 2);
     if (scene.kind === 'switch') expect(gloved.kind).toBe('fiber');
+  });
+
+  it('every quiet thing he does leaves the lab something on that piece, and only there', () => {
+    const r = runFor('kinds');
+    const his = r.cs.bloods![r.cs.killerIndex];
+    for (const kind of SCENE_KINDS) {
+      let seen = false;
+      for (let i = 0; i < 60 && !seen; i++) {
+        const night = createNight(new Rng(`k-${kind}-${i}`), r.cs.killer, {});
+        const scene = pickScene(new Rng(`ks-${i}`), night.house, { gloves: false, entry: 'key', habits: [kind, kind] });
+        if (scene?.kind !== kind) continue;
+        seen = true;
+        for (const gloves of [false, true]) {
+          const hit = examine({ ...r.cs, mo: { gloves, entry: 'key', habits: [kind] } }, 1, scene.piece, 'Комната', scene, victimBlood(new Rng('kv'), his), 0);
+          expect(hit.kind, `${kind}, gloves ${gloves}`).not.toBe('none');
+          expect(hit.text.length).toBeGreaterThan(20);
+        }
+      }
+      expect(seen, kind).toBe(true);
+    }
   });
 
   it('a print names one person; a blood group narrows it down (an innocent can share it)', () => {

@@ -422,39 +422,65 @@ export async function playPurge(): Promise<void> {
         break;
       }
       case 'scene': {
-        // Done with the hunt, he does his thing before leaving: unhurried, and it gives him away.
+        // Done with the hunt, he does his thing before leaving. Most of it is small and quiet: seen, it's a
+        // man lingering at a piece of furniture, said like any other stop; out of sight — a sound, or nothing.
+        // It's said once and never put on the board: the player marks it himself, if he caught it.
         const pc = step.piece;
         face({ x: Math.round(pc.x + pc.w / 2 - 0.5), y: Math.round(pc.y + pc.h / 2 - 0.5) });
         hunterPose.value = 'stop';
         focus.value = 0;
-        if (!(await wait(700, my))) return;
+        if (!(await wait(600, my))) return;
         const inView = !view || ghost.value || view.has(pc.roomId);
         const tv = pc.kind === 'tv';
-        if (step.what === 'switch') {
-          sfx.click();
-          if (tv) tvOff();
-          scenePlayed.value = { what: step.what, piece: pc };
-          say(inView ? (tv ? 'Он выключил телевизор.' : 'Он погасил торшер.') : tv ? 'Где-то в доме смолк телевизор.' : 'Щелчок выключателя.');
-        } else if (step.what === 'drink') {
-          sfx.exhale();
-          if (!(await wait(900, my))) return;
-          sfx.tick();
-          scenePlayed.value = { what: step.what, piece: pc };
-          say(inView ? 'Он налил воды из-под крана и выпил. Стакан оставил.' : 'Где-то шумит вода. Потом звякнул стакан.');
-        } else if (step.what === 'smoke') {
-          sfx.click();
-          if (!(await wait(500, my))) return;
-          sfx.exhale();
-          scenePlayed.value = { what: step.what, piece: pc };
-          say(inView ? 'Он закурил у окна. Окурок раздавил о подоконник.' : 'Чиркнула зажигалка. Потянуло табачным дымом.');
-        } else {
-          sfx.tidy();
-          if (!(await wait(400, my))) return;
-          sfx.tidy();
-          scenePlayed.value = { what: step.what, piece: pc };
-          say(inView ? `Он что-то взял ${pc.kind === 'nightstand' ? 'с тумбочки' : pc.kind === 'desk' ? 'со стола' : 'с комода'} и сунул в карман.` : 'Где-то выдвинули ящик. Потом задвинули.');
+        const from = pc.kind === 'nightstand' ? 'тумбочки' : pc.kind === 'desk' ? 'стола' : 'комода';
+        // What's left of it is only the paint of things a morning would really see (a glass, a cigarette end).
+        scenePlayed.value = { what: step.what, piece: pc };
+        let line = '';
+        switch (step.what) {
+          case 'switch':
+            sfx.click();
+            if (tv) tvOff();
+            line = inView ? (tv ? 'Он выключил телевизор.' : 'Погас торшер.') : tv ? 'Где-то в доме смолк телевизор.' : 'Где-то щёлкнул выключатель.';
+            break;
+          case 'drink':
+            sfx.exhale();
+            if (!(await wait(900, my))) return;
+            sfx.tick();
+            line = inView ? 'Он попил воды из-под крана.' : 'Где-то шумит вода. Потом звякнул стакан.';
+            break;
+          case 'smoke':
+            sfx.click();
+            if (!(await wait(500, my))) return;
+            sfx.exhale();
+            line = inView ? 'Он постоял у окна. Потянуло табачным дымом.' : 'Чиркнула зажигалка. Потянуло табачным дымом.';
+            break;
+          case 'trophy':
+            sfx.tidy();
+            if (!(await wait(400, my))) return;
+            sfx.tidy();
+            line = inView ? `Он задержался у ${from}. Скрипнул ящик.` : 'Где-то выдвинули ящик. Потом задвинули.';
+            break;
+          case 'book':
+            sfx.pages();
+            line = inView ? 'Он задержался у книжной полки.' : 'Где-то тихо зашуршали страницы.';
+            break;
+          case 'piano':
+            sfx.note();
+            line = inView ? 'Он задержался у пианино. Одна нота.' : 'Где-то в доме прозвучала одна нота.';
+            break;
+          case 'fridge':
+            sfx.fridge();
+            if (!(await wait(700, my))) return;
+            sfx.fridge();
+            line = inView ? 'Он заглянул в холодильник.' : 'Где-то мягко хлопнула дверца холодильника.';
+            break;
+          case 'mirror':
+            // No sound at all: from the hiding place only his steps stopping.
+            line = inView ? 'Он постоял у зеркала.' : 'Шаги стихли. Он где-то стоит — и не уходит.';
+            break;
         }
-        if (!(await wait(1500, my))) return;
+        say(line);
+        if (!(await wait(1300, my))) return;
         hunterPose.value = '';
         break;
       }

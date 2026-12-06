@@ -1,7 +1,8 @@
 /**
  * What he left in the house (core/court.ts), drawn over the furniture in its own frame (wall at the top),
- * the way render/furniture.ts draws the furniture itself: a glass on the sink, a cigarette end on the sill,
- * a clean patch in the dust where something stood.
+ * the way render/furniture.ts draws the furniture itself. Only what a morning would really see: a glass on
+ * the sink, a cigarette end on the sill. A book put back, a missing thing in a drawer, a switched-off lamp —
+ * nothing to see from the door: the lab finds those.
  */
 import type { SceneKind, ScenePiece } from '../data/court';
 import { TILE_PX } from './mapRenderer';
@@ -48,14 +49,5 @@ export function paintScene(c: HTMLCanvasElement, houseW: number, houseH: number,
       px(g, '#e8e2d0', bx, 2, 3, 1);
       px(g, '#c87a3a', bx + 3, 2, 1, 1);
     });
-  } else if (what === 'trophy') {
-    onPiece(g, piece, (g, w) => {
-      const bx = Math.round(w / 2) - 3;
-      px(g, '#8a6a4a', bx - 1, 1, 9, 8);
-      px(g, '#5e3c20', bx, 2, 7, 6);
-    });
-  } else if (piece.kind === 'tv') {
-    // The screen he switched off: dead black.
-    onPiece(g, piece, (g, w) => px(g, '#08070c', 2, 0, w - 4, 3));
   }
 }

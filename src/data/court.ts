@@ -17,8 +17,13 @@ export const BLOOD_HOW: Record<Blood, string> = { I: 'у каждого трет
 /** How he gets in: always the same man, always the same way. */
 export type Entry = 'key' | 'pick' | 'force';
 
-/** What he does in the house once the hunt is over, before he leaves (one thing a night). */
-export type SceneKind = 'switch' | 'drink' | 'smoke' | 'trophy';
+/**
+ * What he does in the house once the hunt is over, before he leaves (one thing a night). Most of it is
+ * small and quiet — a book off the shelf, a look in the mirror — and leaves nothing to see in the morning:
+ * it's heard at night, or seen from the hiding place, and the lab finds it.
+ */
+export type SceneKind = 'switch' | 'drink' | 'smoke' | 'trophy' | 'book' | 'mirror' | 'piano' | 'fridge';
+export const SCENE_KINDS: readonly SceneKind[] = ['switch', 'drink', 'smoke', 'trophy', 'book', 'mirror', 'piano', 'fridge'];
 
 /** Furniture each thing can happen at (decor only: never someone's hiding place). */
 export const SCENE_PIECES: Record<SceneKind, readonly string[]> = {
@@ -26,6 +31,10 @@ export const SCENE_PIECES: Record<SceneKind, readonly string[]> = {
   drink: ['sink', 'basin'],
   smoke: ['window', 'curtain', 'balcony'],
   trophy: ['dresser', 'nightstand', 'desk'],
+  book: ['bookshelf'],
+  mirror: ['mirror'],
+  piano: ['piano'],
+  fridge: ['fridge'],
 };
 
 /** A piece of furniture as the scene remembers it (enough to find and draw it again). */

@@ -106,6 +106,12 @@ export const sfx = {
   board: () => { tone(120, 0.32, 'sawtooth', 0.035, -35); noise(0.06, 0.12, 400); },
   /** The pedant setting something straight: a soft wooden knock. */
   tidy: () => tone(140, 0.06, 'triangle', 0.08),
+  /** Pages leafed through: three dry, soft rustles. */
+  pages: () => { for (let i = 0; i < 3; i++) later(i * 170, () => noise(0.08, 0.07, 5200)); },
+  /** One piano key pressed in an empty house: a soft note that hangs. */
+  note: () => { tone(262, 1.6, 'triangle', 0.07); tone(524, 0.9, 'sine', 0.015); },
+  /** A fridge door: the seal lets go with a soft thud. */
+  fridge: () => { noise(0.05, 0.25, 600); tone(90, 0.12, 'sine', 0.06); },
   lameSteps: () => { sfx.step(); later(260, sfx.drag); later(620, () => sfx.step()); later(880, sfx.drag); },
 };
 

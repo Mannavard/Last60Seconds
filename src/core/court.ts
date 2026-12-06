@@ -4,7 +4,7 @@
  * questions. The dive names him to the agent; the court only counts what was proven.
  */
 import { BALANCE } from '../data/balance';
-import { BLOODS, BLOOD_HOW, BLOOD_SHARE, CLOTH_PIECES, PIECE_NAMES, PILLARS, SCENE_PIECES, TROPHY_ITEMS, trophyName, type Blood, type Entry, type PillarId, type SceneKind, type ScenePiece } from '../data/court';
+import { BLOODS, BLOOD_HOW, BLOOD_SHARE, CLOTH_PIECES, PIECE_NAMES, PILLARS, SCENE_KINDS, SCENE_PIECES, TROPHY_ITEMS, trophyName, type Blood, type Entry, type PillarId, type SceneKind, type ScenePiece } from '../data/court';
 import { forPerson, isCleared, papers, weaponAt, type CaseState } from './caseGen';
 import { isWalkable } from './path';
 import type { Rng } from './rng';
@@ -74,12 +74,11 @@ const pick = <T,>(rng: Rng, items: readonly T[], weights: readonly number[]): T 
 export const randomBlood = (rng: Rng): Blood => pick(rng, BLOODS, BLOOD_SHARE);
 
 export function randomModus(rng: Rng): Modus {
-  const all: SceneKind[] = ['switch', 'drink', 'smoke', 'trophy'];
   const m = BALANCE.court.modus;
   return {
     gloves: rng.chance(m.gloves),
     entry: pick<Entry>(rng, ['key', 'pick', 'force'], m.entry),
-    habits: rng.shuffle(all).slice(0, 2),
+    habits: rng.shuffle(SCENE_KINDS).slice(0, 2),
   };
 }
 
@@ -114,7 +113,7 @@ export const pieceName = (p: ScenePiece) => PIECE_NAMES[p.kind] ?? p.kind;
 
 /** What he does tonight before leaving: one of his habits if the house has the furniture for it, else anything it has. */
 export function pickScene(rng: Rng, house: House, mo: Modus, taken: readonly string[] = [], power = true): Scene | null {
-  const all: SceneKind[] = ['switch', 'drink', 'smoke', 'trophy'];
+  const all = SCENE_KINDS;
   // With the power cut at the breaker there's nothing left to switch off.
   const can = (k: SceneKind) => power || k !== 'switch';
   const order = [...rng.shuffle(mo.habits), ...rng.shuffle(all.filter((k) => !mo.habits.includes(k)))].filter(can);
@@ -144,20 +143,30 @@ export function examine(cs: CaseState, night: number, piece: ScenePiece, room: s
   const mo = cs.mo;
   const his = cs.bloods?.[cs.killerIndex];
   if (scene && mo && samePiece(scene.piece, piece)) {
-    const where = piece.kind === 'tv' ? 'на кнопке питания' : 'на выключателе';
-    if (scene.kind === 'switch') {
+    // What he touched with his hand: a print, or wool from the glove.
+    const touched: Partial<Record<SceneKind, [where: string, gloved: string]>> = {
+      switch: [piece.kind === 'tv' ? 'на кнопке питания' : 'на выключателе', 'отпечатков нет — смазанный след ткани и две ворсинки серой шерсти грубой вязки. Брались в перчатке.'],
+      book: ['на обложке одной из книг', 'отпечатков нет; на корешке одной книги — две ворсинки серой шерсти. Книга стоит не вровень с соседними: её доставали.'],
+      mirror: ['на стекле, у самой рамы', 'на раме — смазанный след ткани и ворсинка серой шерсти. Брались в перчатке.'],
+      piano: ['на клавише, поверх пыли', 'крышка поднята, на одной клавише пыль стёрта, отпечатков нет — ворсинки серой шерсти. Нажимали в перчатке.'],
+    };
+    const t = touched[scene.kind];
+    if (t) {
       return mo.gloves
-        ? { ...base, kind: 'fiber', text: `${where} отпечатков нет — смазанный след ткани и две ворсинки серой шерсти грубой вязки. Брались в перчатке.` }
-        : { ...base, kind: 'print', text: `${where} — пригодный отпечаток пальца. Жертве не принадлежит, в картотеке совпадений нет. Пригоден для сравнения.` };
+        ? { ...base, kind: 'fiber', text: t[1] }
+        : { ...base, kind: 'print', text: `${t[0]} — пригодный отпечаток пальца. Жертве не принадлежит, в картотеке совпадений нет. Пригоден для сравнения.` };
     }
     if (scene.kind === 'drink' && his) {
       return { ...base, kind: 'saliva', blood: his, text: `на краю стоит стакан. На кромке слюна, группа крови ${his}; у жертвы — ${victim}. Отпечатки на стекле смыты водой.` };
     }
     if (scene.kind === 'smoke' && his) {
-      return { ...base, kind: 'saliva', blood: his, text: `на подоконнике раздавлен окурок. Слюна, группа крови ${his}; у жертвы — ${victim}, и в доме никто не курил.` };
+      return { ...base, kind: 'saliva', blood: his, text: `${piece.kind === 'balcony' ? 'на пороге' : 'на подоконнике'} раздавлен окурок. Слюна, группа крови ${his}; у жертвы — ${victim}, и в доме никто не курил.` };
+    }
+    if (scene.kind === 'fridge' && his) {
+      return { ...base, kind: 'saliva', blood: his, text: `ручка обтёрта. Внутри — початая бутылка молока, на горлышке слюна, группа крови ${his}; у жертвы — ${victim}.` };
     }
     if (scene.kind === 'trophy') {
-      return { ...base, kind: 'trophy', item: scene.item, text: `пригодных отпечатков нет. В пыли на крышке — чистый след. Родные хватились: отсюда унесли ${scene.item}.` };
+      return { ...base, kind: 'trophy', item: scene.item, text: `пригодных отпечатков нет. В пыли — чистый след. Родные хватились: отсюда унесли ${scene.item}.` };
     }
   }
   const text = CLOTH_PIECES.has(piece.kind) ? 'волокна и волосы — только жертвы.'
