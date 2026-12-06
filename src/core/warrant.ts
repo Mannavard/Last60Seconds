@@ -6,7 +6,6 @@
 import { BALANCE } from '../data/balance';
 import { forPerson, inPlay, isCleared, papers, profileMatch, type CaseState } from './caseGen';
 import { compareLines } from './court';
-import { addNoise } from './day';
 import type { Run } from './run';
 
 /**
@@ -86,7 +85,7 @@ export function judge(cs: CaseState, all: readonly Basis[], target: number, ids:
   return { signed: true, text: 'Подписано.' };
 }
 
-/** A petition to the prosecutor: signed — the next search of this home counts; refused — it leaks, a little. */
+/** A petition to the prosecutor: signed — the next search of this home counts; refused — nothing happens (he never hears of it). */
 export function petition(run: Run, target: number, ids: readonly string[], friendly = false): { answer: Answer; fled: boolean } {
   const cs = run.cs;
   const answer = judge(cs, bases(cs, run), target, ids, friendly ? 1 : BALANCE.court.warrantNeed);
@@ -96,7 +95,7 @@ export function petition(run: Run, target: number, ids: readonly string[], frien
     w.signed = { ...w.signed, [target]: all.filter((b) => ids.includes(b.id)).map((b) => b.source) };
     return { answer, fled: false };
   }
-  return { answer, fled: addNoise(run, BALANCE.court.refusal) };
+  return { answer, fled: false };
 }
 
 /** A signed warrant on this person's home, not yet used. */

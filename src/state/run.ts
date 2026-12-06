@@ -181,7 +181,7 @@ export function daySearch(index: number): DayResult {
   return dayAct((r) => searchHome(r, index, currentDayCosts()));
 }
 
-/** Day: a petition to the prosecutor for a warrant on this person's home (a refusal leaks: a little noise). */
+/** Day: a petition to the prosecutor for a warrant on this person's home (a refusal costs nothing). */
 export function dayPetition(index: number, ids: readonly string[]): { text: string; signed: boolean; fled: boolean } {
   const cur = run.value;
   if (!cur) return { text: '', signed: false, fled: false };

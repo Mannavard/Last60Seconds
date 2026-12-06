@@ -68,9 +68,8 @@ export const BALANCE = {
     envelopes: 2,
     /** By questions answered: 0 — acquitted, 1–2 — a deal, 3 — 15 years, 4 — life. */
     reward: [0.15, 0.35, 0.5, 0.8, 1] as const,
-    /** Papers about the person a warrant takes (a friendly judge: one); a refused petition leaks: +`refusal`%. */
+    /** Papers about the person a warrant takes (a friendly judge: one); A refusal costs nothing. */
     warrantNeed: 2,
-    refusal: 5,
     /**
      * A search of his home (only in the day: the arrest takes the case as it stands) finds each thing he
      * kept with `keep - alert% × keepPerAlert`, never below `keepMin`: an alarmed man gets rid of the

@@ -176,10 +176,10 @@ describe('the warrant', () => {
     expect(judge(r.cs, all, k, ['paper-900'], 2)).toMatchObject({ signed: false, text: 'Мало. Одной бумаги мало.' });
   });
 
-  it('a refusal leaks: +5%; a signed warrant is used by one search', () => {
+  it('a refusal costs nothing; a signed warrant is used by one search', () => {
     const { r, k } = setUp('w-use');
     expect(petition(r, k, [`ask-${k}`]).answer.signed).toBe(false);
-    expect(r.alert).toBe(BALANCE.court.refusal);
+    expect(r.alert).toBe(0);
     expect(petition(r, k, ['paper-900', `ask-${k}`]).answer.signed).toBe(true);
     searchHome(r, k);
     expect(r.cs.warrant).toMatchObject({ signed: {}, used: { [k]: ['находка', 'допрос'] }, illegal: [] });

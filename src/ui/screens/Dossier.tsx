@@ -260,6 +260,9 @@ export function Dossier() {
               </>
             )}
             {garrett && !signed && <p class="quote warrant__answer">Прокурор Гаррет: «{garrett}»</p>}
+            <p class="dim warrant__alert">
+              Настороженность: {Math.min(r.alert, BALANCE.alert.flee)}%. Обыск: +{costs.search}% → {Math.min(r.alert + costs.search, BALANCE.alert.flee)}%{r.alert + costs.search > BALANCE.alert.flee ? ' — уедет' : ''}.
+            </p>
             <div class="modal__actions">
               {signed
                 ? <Button variant="go" onClick={() => search(s)}>ОБЫСКАТЬ +{costs.search}%</Button>
