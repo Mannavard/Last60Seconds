@@ -87,7 +87,7 @@ describe('the day: interrogation and search (part 39)', () => {
       const res = searchHome(r, r.cs.killerIndex);
       expect(res.ok).toBe(true);
       if (res.ok) {
-        expect(['proof', 'hint']).toContain(res.note?.kind);
+        expect(['proof', 'hint', 'note']).toContain(res.note?.kind);
         expect(res.note?.about).toBe(r.cs.killerIndex);
         if (res.note?.kind === 'proof') weapons++;
       }
@@ -115,7 +115,7 @@ describe('the day: interrogation and search (part 39)', () => {
 
   it('a search and an interrogation fit; one more interrogation and he is gone', () => {
     const r = fresh('mix');
-    expect(actionsLeft(r)).toEqual({ watch: 6, ask: 4, search: 1 });
+    expect(actionsLeft(r)).toMatchObject({ watch: 6, ask: 4, search: 1 });
     searchHome(r, innocent(r));
     expect(interrogate(r, r.cs.killerIndex).ok && fled(r)).toBe(false);
     const res = interrogate(r, (innocent(r) + 1) % r.cs.suspects.length);

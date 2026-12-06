@@ -4,11 +4,12 @@ import { createRun } from '../src/core/run';
 import { settleCase } from '../src/core/verdict';
 import { BALANCE } from '../src/data/balance';
 import { CASES, REVENGE_BASE, revengeCase } from '../src/data/cases';
+import { proveInCourt } from './helpers/court';
 
 const proven = (seed: string) => {
   const r = createRun(CASES[0], seed);
   r.cs.found = r.cs.deck.map((e) => e.id);
-  return r;
+  return proveInCourt(r);
 };
 
 describe('failure hurts (part 33)', () => {
@@ -39,7 +40,7 @@ describe('failure hurts (part 33)', () => {
     expect(r.extraChecks).toBe(BALANCE.revenge.extraChecks);
     expect(r.alert).toBe(p.panic * BALANCE.alert.perPanic + BALANCE.alert.revenge);
     r.cs.found = r.cs.deck.map((e) => e.id);
-    const v = settleCase(p, r, r.cs.killerIndex);
+    const v = settleCase(p, proveInCourt(r), r.cs.killerIndex);
     expect(v.kind).toBe('solved');
     expect(p.panic).toBe(0);
     expect(p.fugitives).toHaveLength(0);

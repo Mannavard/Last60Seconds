@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef } from 'preact/hooks';
 import { ROOM_NAMES } from '../../data/rooms';
+import { BALANCE } from '../../data/balance';
 import { PaperIcon } from './PaperIcon';
 import { TagChip } from './TagChip';
 import { Pix, VerdictMark } from './Pix';
@@ -13,8 +14,11 @@ import { lightAt } from '../../core/sight';
 import { run } from '../../state/run';
 import { bubble, canSearch, choose, chosen, startSearch, hovered, limitedViewRooms, night, phase, purge, searchTick, searching, timeLeft, uvRoom } from '../../state/night';
 import {
-  blackout, facing, finished, revealed, fireTick, ghost, hunter, hunterPose, lairOpen, limp, litRooms, petrol, runner, sniffing, speed, stepMs, struck, sway, targeting, trail,
+  blackout, envelopes, facing, finished, revealed, fireTick, ghost, hunter, hunterPose, lairOpen, limp, litRooms, petrol, runner, scenePlayed, sniffing, speed, stepMs, struck, sway, targeting, trail,
 } from '../../state/purgePlayer';
+import { inspecting, toggleEnvelope } from '../../state/inspect';
+import { pieceName, piecesOf, samePiece } from '../../core/court';
+import { paintScene } from '../../render/scene';
 
 const pct = (v: number, of: number) => `${(v / of) * 100}%`;
 
@@ -24,6 +28,15 @@ export function HouseMap() {
   const { house } = n;
   const canvas = useRef<HTMLCanvasElement>(null);
   const fireCanvas = useRef<HTMLCanvasElement>(null);
+  const sceneCanvas = useRef<HTMLCanvasElement>(null);
+  const played = scenePlayed.value;
+  useEffect(() => {
+    const c = sceneCanvas.current;
+    if (c) paintScene(c, house.w, house.h, played?.what ?? null, played?.piece ?? null);
+  }, [house, played]);
+  // The morning: every piece of furniture can go into an envelope.
+  const morning = inspecting.value;
+  const pieces = useMemo(() => piecesOf(house), [house]);
   const squint = useRef({ key: '', on: false });
 
   useEffect(() => {
@@ -114,6 +127,7 @@ export function HouseMap() {
       style={{ aspectRatio: `${house.w} / ${house.h}`, '--ratio': String(house.w / house.h), '--step': `${0.11 / speed.value}s` }}
     >
       <canvas ref={canvas} class="map__canvas px" aria-hidden="true" />
+      <canvas ref={sceneCanvas} class="map__scene px" aria-hidden="true" data-overlap-ok />
       <div class="map__trail" aria-hidden="true">
         {inPurge && petrol.value.map((p, i) => (
           <span key={`p${i}`} class="petrol" style={{ left: pct(p.x + 0.25 + ((i * 5) % 3) * 0.12, house.w), top: pct(p.y + 0.3 + ((i * 7) % 3) * 0.12, house.h) }} />
@@ -142,7 +156,25 @@ export function HouseMap() {
           </span>
         ))}
 
-        {n.spots.map((s) => {
+        {morning && pieces.map((p) => {
+          const at = envelopes.value.findIndex((x) => samePiece(x, p));
+          const full = at < 0 && envelopes.value.length >= BALANCE.court.envelopes;
+          return (
+            <button
+              key={`${p.kind}-${p.x}-${p.y}`}
+              type="button"
+              class={`ev${at >= 0 ? ' ev--on' : ''}${full ? ' ev--full' : ''}`}
+              style={{ left: pct(p.x, house.w), top: pct(p.y, house.h), width: pct(p.w, house.w), height: pct(p.h, house.h) }}
+              aria-label={pieceName(p)}
+              aria-pressed={at >= 0}
+              onClick={() => toggleEnvelope(p)}
+            >
+              <span class="ev__name">{at >= 0 && <b>{at + 1}</b>}{pieceName(p)}</span>
+            </button>
+          );
+        })}
+
+        {!morning && n.spots.map((s) => {
           const order = hits.indexOf(s.index);
           const verdict = phase.value === 'door' ? verdictOf(s, signs).kind : null;
           const cls = ['pin'];

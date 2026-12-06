@@ -4,7 +4,10 @@ import {
   bubble, uvRoom, beginNight, choose, nightMemories, chosen, endHide, night, nightOf, notice, pauseNight, phase, phaseTotal, purge,
   canSearch, diving, resumeNight, searching, searchTick, startDive, startHide, startSearch, timeLeft, useUv, uvCharges,
 } from '../../state/night';
-import { blackout, finished, flash, ghost, hunter, litRooms, log, nightClues, nightSeen, playPurge, resetPurge, speed, toggleSpeed } from '../../state/purgePlayer';
+import { blackout, envelopes, finished, flash, ghost, hunter, labPaper, litRooms, log, nightClues, nightSeen, playPurge, resetPurge, speed, toggleSpeed } from '../../state/purgePlayer';
+import { inspecting, sendEnvelopes } from '../../state/inspect';
+import { courtOn, pieceName, roomName, type LabResult } from '../../core/court';
+import { BALANCE } from '../../data/balance';
 import { lightAt } from '../../core/sight';
 import { run } from '../../state/run';
 import { nightKey } from '../../core/run';
@@ -341,6 +344,7 @@ function NightResult() {
             ))}
           </section>
         )}
+        {run.value && courtOn(run.value) && <Inspection />}
         {/* What goes onto the board tonight: what he was seen doing, what was heard, what he left. */}
         {o.survived && run.value ? (
           <NightNotes r={run.value} night={run.value.cs.night} />
@@ -353,7 +357,64 @@ function NightResult() {
           )
         )}
       </div>
-      <Button variant="go" onClick={() => go('dossier', { fromNight: false })}>НА ДОСКУ ▶</Button>
+      {inspecting.value ? (
+        <Button variant="go" disabled={!envelopes.value.length} onClick={sendEnvelopes}>В ЛАБОРАТОРИЮ ▶</Button>
+      ) : (
+        <Button variant="go" onClick={() => go('dossier', { fromNight: false })}>НА ДОСКУ ▶</Button>
+      )}
     </div>
+  );
+}
+
+/** What the lab says of one envelope, in a word: is there anything of someone else's on it? */
+const LAB_SUM: Record<LabResult['kind'], string> = {
+  print: 'Чужой отпечаток',
+  fiber: 'Чужие волокна',
+  saliva: 'Чужая слюна',
+  trophy: 'Пропала вещь',
+  none: 'Посторонних следов нет',
+};
+
+/**
+ * The morning (core/court.ts): the house in daylight, the lab's envelopes. Before they're sent: what's in
+ * them (picked on the map). After: the lab's paper — it answers only about what was sent.
+ */
+function Inspection() {
+  const n = night.value!;
+  const paper = labPaper.value;
+  if (paper) {
+    return (
+      <section class="night-result__sec">
+        <h3>ЛАБОРАТОРИЯ</h3>
+        <div class="lab-paper">
+          <div class="lab-paper__head">ЗАКЛЮЧЕНИЕ · ЖЕРТВА {run.value?.cs.night}</div>
+          {paper.length === 0 && <p class="lab-paper__item">Конвертов не было.</p>}
+          {paper.map((x) => (
+            <p key={x.id} class="lab-paper__item">
+              <b>{x.object}</b> <span>· {x.room}</span> — {x.text}
+              <span class={`lab-paper__sum${x.kind !== 'none' ? ' lab-paper__sum--yes' : ''}`}>{LAB_SUM[x.kind]}</span>
+            </p>
+          ))}
+        </div>
+      </section>
+    );
+  }
+  const slots = Array.from({ length: BALANCE.court.envelopes }, (_, i) => envelopes.value[i] ?? null);
+  return (
+    <section class="night-result__sec">
+      <h3>ОСМОТР МЕСТА · КОНВЕРТЫ В ЛАБОРАТОРИЮ</h3>
+      <div class="envs">
+        {slots.map((p, i) => (
+          <div key={i} class={`env${p ? ' env--on' : ''}`}>
+            <span class="env__n">{i + 1}</span>
+            {p ? (
+              <span>{pieceName(p)}<small>{roomName(n.house, p)}</small></span>
+            ) : (
+              <span>пусто</span>
+            )}
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }

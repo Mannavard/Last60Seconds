@@ -16,6 +16,8 @@ import { progress, updateProgress } from './progress';
 import { difficultyOf, gadgetsAtHand, gainShards, spendGadget, talents } from '../core/progress';
 import { SHARDS } from '../data/memories';
 import { markUvUsed, recordRumor, run } from './run';
+import { courtOn, pickScene, victimBlood } from '../core/court';
+import { tvOff, tvOn } from '../audio/tv';
 
 /**
  * Night controller (Part 36): four phases —
@@ -124,6 +126,13 @@ export function beginNight(): void {
     const spot = beside(n);
     if (spot && n.noteIndex !== null) n = { ...n, noteIndex: spot.index };
   }
+  // «Знать ≠ доказать»: what he'll do in this house before leaving, and whose blood is whose.
+  if (courtOn(r)) {
+    const his = r.cs.bloods![r.cs.killerIndex];
+    const taken = (r.cs.lab?.scenes ?? []).flatMap((t) => (t.item ? [t.item] : []));
+    const power = r.cs.killer.sense !== 'night';
+    n = { ...n, scene: pickScene(nightRng(r).fork('scene'), n.house, r.cs.mo!, taken, power), victim: victimBlood(nightRng(r).fork('victim'), his) };
+  }
   night.value = n;
   nightOf.value = nightKey(r);
   chosen.value = null;
@@ -147,7 +156,9 @@ export function beginNight(): void {
   // Every night waits for the agent to be ready. The lesson's first two nights don't: Dr. Welz opens them
   // herself (and holds the clock while she talks).
   diving.value = !(r.tutorial && r.cs.night <= 2);
+  tvOff();
   if (diving.value) stopTimer();
+  else houseSounds();
 }
 
 function startPhase(p: Phase, seconds: number): void {
@@ -394,7 +405,16 @@ export function startDive(): void {
   if (!diving.value) return;
   diving.value = false;
   sfx.step(0.5);
+  houseSounds();
   runTimer();
+}
+
+/** The house's own sounds (court cases): a television left on, if there is one. */
+function houseSounds(): void {
+  const n = night.value;
+  const r = run.value;
+  tvOff();
+  if (n && r && courtOn(r) && n.house.decor.some((d) => d.id === 'tv')) tvOn();
 }
 
 /** The lesson's second night: no hurry in recon until the victim's paper is found. */
@@ -406,6 +426,7 @@ export function clockHeld(): boolean {
 
 export function clearNight(): void {
   stopTimer();
+  tvOff();
   night.value = null;
   purge.value = null;
   nightOf.value = '';

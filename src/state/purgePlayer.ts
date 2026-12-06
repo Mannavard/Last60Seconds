@@ -7,8 +7,11 @@ import type { FireResult } from '../core/fire';
 import { BALANCE } from '../data/balance';
 import { BALK_PAUSE, BLOCK_PAUSE, EAR_HALT, EAR_LISTEN, GAIT, LIGHT_PAUSE, LOOKBACK, OUT_PAUSE, OVER_SHOULDER, SURVEY, SURVEY_MARKS, SUSPICION } from '../data/gait';
 import type { BeatKind } from '../core/night';
+import { ENTRY_LOG, type SceneKind, type ScenePiece } from '../data/court';
+import { tvOff } from '../audio/tv';
+import type { LabResult } from '../core/court';
 import { limitedViewRooms, night, purge } from './night';
-import { awardClues, awardNotes, recordDeath, recordObservations, run } from './run';
+import { awardClues, awardNotes, keepScene, recordDeath, recordObservations, run } from './run';
 import { difficultyOf, gainShards } from '../core/progress';
 import { SHARDS } from '../data/memories';
 import { progress, updateProgress } from './progress';
@@ -69,6 +72,12 @@ export const runner = signal<Point | null>(null);
 /** His hiding place, once he's climbed out of it (a lair night). */
 export const lairOpen = signal<number | null>(null);
 
+/** What he did before leaving (core/court.ts), once he did it: the map shows it, the morning looks at it. */
+export const scenePlayed = signal<{ what: SceneKind; piece: ScenePiece } | null>(null);
+/** The morning inspection: the pieces picked for the lab's envelopes, and the lab's paper once it came back. */
+export const envelopes = signal<ScenePiece[]>([]);
+export const labPaper = signal<LabResult[] | null>(null);
+
 /** The lesson holds the hunt still for a look at him (a freeze-frame): every pause waits it out. */
 export const held = signal(false);
 
@@ -121,6 +130,9 @@ export function resetPurge(): void {
   fireTick.value = null;
   runner.value = null;
   lairOpen.value = null;
+  scenePlayed.value = null;
+  envelopes.value = [];
+  labPaper.value = null;
 }
 
 export function toggleSpeed(): void {
@@ -388,12 +400,64 @@ export async function playPurge(): Promise<void> {
     if (cut) break;
     if (k > 0) sights(k - 1);
     switch (step.kind) {
-      case 'enter':
+      case 'enter': {
+        // How he gets in is his own, every night: a key, a pick, a shoulder.
+        const entry = r.tutorial ? undefined : r.cs.mo?.entry;
+        if (entry === 'pick') {
+          for (let i = 0; i < 3; i++) {
+            sfx.scrape();
+            if (!(await wait(420, my))) return;
+          }
+          sfx.click();
+        } else if (entry === 'force') {
+          sfx.knock();
+          if (!(await wait(260, my))) return;
+          sfx.stab();
+        } else if (entry === 'key') sfx.handle();
+        if (entry && !(await wait(300, my))) return;
         hunter.value = step.at;
         sfx.creak();
-        say('Дверь открывается…');
+        say(entry ? ENTRY_LOG[entry] : 'Дверь открывается…');
         if (!(await wait(1100, my))) return;
         break;
+      }
+      case 'scene': {
+        // Done with the hunt, he does his thing before leaving: unhurried, and it gives him away.
+        const pc = step.piece;
+        face({ x: Math.round(pc.x + pc.w / 2 - 0.5), y: Math.round(pc.y + pc.h / 2 - 0.5) });
+        hunterPose.value = 'stop';
+        focus.value = 0;
+        if (!(await wait(700, my))) return;
+        const inView = !view || ghost.value || view.has(pc.roomId);
+        const tv = pc.kind === 'tv';
+        if (step.what === 'switch') {
+          sfx.click();
+          if (tv) tvOff();
+          scenePlayed.value = { what: step.what, piece: pc };
+          say(inView ? (tv ? 'Он выключил телевизор.' : 'Он погасил торшер.') : tv ? 'Где-то в доме смолк телевизор.' : 'Щелчок выключателя.');
+        } else if (step.what === 'drink') {
+          sfx.exhale();
+          if (!(await wait(900, my))) return;
+          sfx.tick();
+          scenePlayed.value = { what: step.what, piece: pc };
+          say(inView ? 'Он налил воды из-под крана и выпил. Стакан оставил.' : 'Где-то шумит вода. Потом звякнул стакан.');
+        } else if (step.what === 'smoke') {
+          sfx.click();
+          if (!(await wait(500, my))) return;
+          sfx.exhale();
+          scenePlayed.value = { what: step.what, piece: pc };
+          say(inView ? 'Он закурил у окна. Окурок раздавил о подоконник.' : 'Чиркнула зажигалка. Потянуло табачным дымом.');
+        } else {
+          sfx.tidy();
+          if (!(await wait(400, my))) return;
+          sfx.tidy();
+          scenePlayed.value = { what: step.what, piece: pc };
+          say(inView ? `Он что-то взял ${pc.kind === 'nightstand' ? 'с тумбочки' : pc.kind === 'desk' ? 'со стола' : 'с комода'} и сунул в карман.` : 'Где-то выдвинули ящик. Потом задвинули.');
+        }
+        if (!(await wait(1500, my))) return;
+        hunterPose.value = '';
+        break;
+      }
       case 'emerge':
         hunter.value = step.at;
         lairOpen.value = step.spot;
@@ -594,6 +658,8 @@ export async function playPurge(): Promise<void> {
   if (!(await wait((cut as boolean) ? 1800 : 700, my))) return;
 
   recordObservations(p.observations);
+  // He did his thing whether or not you lived to see it.
+  if (n.scene && n.victim && p.script.some((st) => st.kind === 'scene')) keepScene(n.house, n.scene, n.victim);
   if (!p.outcome.survived) {
     recordDeath();
     // Dying in the dive shakes a memory loose.
@@ -606,6 +672,7 @@ export async function playPurge(): Promise<void> {
   nightClues.value = clues;
   if (p.outcome.survived) sfx.good();
   else sfx.sting();
+  tvOff();
   finished.value = true;
 }
 

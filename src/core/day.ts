@@ -5,6 +5,7 @@ import { HOUSE_ALIBIS, HOUSE_HINTS, SEARCH_EMPTY } from '../data/evidence';
 import { Rng } from './rng';
 import { FINAL_CASE } from '../data/cases';
 import type { Run } from './run';
+import { courtOn, keepChance, sampleText, trophiesTaken } from './court';
 
 /*
  * The day between nights (Part 39): three actions, no daily limit — the only limit is him.
@@ -14,7 +15,7 @@ import type { Run } from './run';
  * Every function here changes the run it is given: the state layer passes a clone.
  */
 
-export type DayAction = 'watch' | 'ask' | 'search';
+export type DayAction = 'watch' | 'ask' | 'search' | 'sample';
 
 export type DayResult =
   | { ok: true; note: Evidence | null; fled: boolean }
@@ -25,9 +26,11 @@ export interface DayCosts {
   watch: number;
   ask: number;
   search: number;
+  /** Old callers lack it: the base cost then. */
+  sample?: number;
 }
 
-export const BASE_COSTS: DayCosts = { watch: BALANCE.noise.watch, ask: BALANCE.noise.ask, search: BALANCE.noise.search };
+export const BASE_COSTS: DayCosts = { watch: BALANCE.noise.watch, ask: BALANCE.noise.ask, search: BALANCE.noise.search, sample: BALANCE.noise.sample };
 
 function addNote(run: Run, title: string, note: Omit<Evidence, 'id' | 'title'>): Evidence {
   const e: Evidence = { id: 1000 + run.cs.notes.length, title, ...note };
@@ -121,9 +124,13 @@ export function searchHome(run: Run, index: number, costs: DayCosts = BASE_COSTS
   const proof = run.cs.stories?.[index]?.proof;
   let note: Evidence;
   if (index === run.cs.killerIndex) {
-    note = run.tutorial || rng.chance(BALANCE.day.weaponChance)
+    // With the court, an alarmed man has had time to get rid of it.
+    const court = courtOn(run);
+    const found = run.tutorial || rng.chance(court ? keepChance(run.alert) : BALANCE.day.weaponChance);
+    note = found
       ? addNote(run, title, { kind: 'proof', about: index, text: run.cs.weapon })
-      : addNote(run, title, { kind: 'hint', about: index, text: say(rng.pick(SEARCH_HINTS)) });
+      : addNote(run, title, { kind: court ? 'note' : 'hint', about: index, text: say(court ? CLEANED : rng.pick(SEARCH_HINTS)) });
+    if (court) seize(run, index, note, rng);
   } else if (proof) {
     clearSuspect(run.cs, index);
     note = addNote(run, title, { kind: 'alibi', about: index, text: say(proof) });
@@ -133,6 +140,54 @@ export function searchHome(run: Run, index: number, costs: DayCosts = BASE_COSTS
   } else note = addNote(run, title, { kind: 'note', about: index, text: say(SEARCH_EMPTY) });
   return { ok: true, note, fled: addNoise(run, costs.search) };
 }
+
+/**
+ * A search of his home under the court (core/court.ts): his gloves, if he works in them, and whatever he
+ * took from the houses so far. Added to the search's paper.
+ */
+function seize(run: Run, index: number, note: Evidence, rng: Rng): void {
+  const cs = run.cs;
+  const seized = (cs.seized ??= { gloves: [], trophies: [] });
+  const extra: string[] = [];
+  const kept = () => rng.chance(keepChance(run.alert));
+  if (cs.mo?.gloves && kept()) {
+    seized.gloves = [...seized.gloves.filter((i) => i !== index), index];
+    extra.push('В кармане куртки — шерстяные перчатки серой грубой вязки, изъяты.');
+  }
+  // How he got in is a fact from the first night: what he opened the doors with is evidence.
+  if ((cs.mo?.entry === 'key' || cs.mo?.entry === 'pick') && kept()) {
+    seized.tools = [...(seized.tools ?? []).filter((i) => i !== index), index];
+    extra.push(cs.mo.entry === 'key'
+      ? 'На гвозде у двери — связка чужих ключей; один подошёл к замку жертвы.'
+      : 'В ящике с инструментом — набор отмычек. Царапины на замке жертвы — от такой же.');
+  }
+  const things = trophiesTaken(cs).filter(kept);
+  if (things.length) {
+    seized.trophies = [...seized.trophies.filter((i) => i !== index), index];
+    extra.push(`В ящике, завёрнуто в газету: ${things.map((t) => t.item).join(', ')}. Изъято для опознания.`);
+  }
+  if (extra.length) note.text = `${note.text} ${extra.join(' ')}`;
+}
+
+/**
+ * A sample (quiet, but not silent: a glass from his café table, a cup at the office): his blood group and
+ * prints, compared with every foreign trace the lab holds. Once per person; it is compared again
+ * whenever the lab finds more (the court's file does that by itself).
+ */
+export function takeSample(run: Run, index: number, costs: DayCosts = BASE_COSTS): DayResult {
+  if (!canAct(run)) return { ok: false, reason: 'Поздно: он уже уехал.' };
+  if (isSelf(run, index)) return { ok: false, reason: 'Это ты сам.' };
+  const person = run.cs.suspects[index];
+  const say = (t: string) => forPerson(t, person);
+  if (isCleared(run.cs, index)) return { ok: false, reason: say('{Его|Её} алиби уже проверено. {Он|Она} ни при чём.') };
+  if ((run.cs.samples ?? []).includes(index)) return { ok: false, reason: say('{Его|Её} образец уже в лаборатории.') };
+  run.cs.samples = [...(run.cs.samples ?? []), index];
+  const note = addNote(run, `Образец: ${person.name}`, { kind: 'note', about: index, text: sampleText(run.cs, index) });
+  return { ok: true, note, fled: addNoise(run, costs.sample ?? BALANCE.noise.sample) };
+}
+
+/** A search of his place under the court when the weapon is gone: he was warned, and he cleaned up. */
+const CLEANED = 'орудия нет. В печи — свежая зола, в мусоре — обрывки обгоревшей ткани. Похоже, {он|она} успел{|а} избавиться от лишнего.';
 
 /** What a search of his place finds when the weapon is hidden too well. */
 const SEARCH_HINTS: readonly string[] = [
@@ -158,7 +213,7 @@ export function addNoise(run: Run, amount: number): boolean {
 }
 
 /** How many more of each action he'll stand before he runs. */
-export function actionsLeft(run: Run, costs: DayCosts = BASE_COSTS): { watch: number; ask: number; search: number } {
+export function actionsLeft(run: Run, costs: DayCosts = BASE_COSTS): { watch: number; ask: number; search: number; sample: number } {
   const room = Math.max(0, BALANCE.alert.flee - run.alert);
-  return { watch: Math.floor(room / costs.watch), ask: Math.floor(room / costs.ask), search: Math.floor(room / costs.search) };
+  return { watch: Math.floor(room / costs.watch), ask: Math.floor(room / costs.ask), search: Math.floor(room / costs.search), sample: Math.floor(room / (costs.sample ?? BALANCE.noise.sample)) };
 }

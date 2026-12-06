@@ -9,6 +9,8 @@ import { Rng } from './rng';
 import { CASES, COPYCAT_BASE, DAILY_MIN } from '../data/cases';
 import { GOALS, PACT_REWARD, TROPHIES } from '../data/meta';
 import type { Run } from './run';
+import { courtOn, courtOutcome, courtScore, haulOf, type CourtOutcome } from './court';
+import { searchHome } from './day';
 
 /** The lesson counts as fully proven. */
 const LAYERS_PROVEN = 4;
@@ -17,7 +19,7 @@ export const REWARD = { base: 1000, perSavedNight: 250, wrongArrest: 600, escape
 
 /** Every verdict, good or bad, brings memories back (`memories` = the flashes it unlocked). */
 export type Verdict = (
-  | { kind: 'solved'; caseId: number; suspect: number; reward: number; savedNights: number; flawless: boolean; ending: boolean; proof: number }
+  | { kind: 'solved'; caseId: number; suspect: number; reward: number; savedNights: number; flawless: boolean; ending: boolean; proof: number; court?: CourtOutcome; arrestSearch?: string; haul?: string[] }
   | { kind: 'wrong'; caseId: number; suspect: number; penalty: number; gameOver: boolean }
   | { kind: 'escaped'; caseId: number; penalty: number; gameOver: boolean }
 ) & {
@@ -87,10 +89,14 @@ function afterCase(p: Progress, run: Run, v: Verdict): Pick<Verdict, 'panic' | '
     if (old) title = old.title;
     p.fugitives = p.fugitives.filter((f) => f.n !== n);
   }
-  if (solved) addPanic(p, run.revenge ? -2 : v.proof > 0 ? -1 : 0);
+  // Acquitted: the right man walks out of court — the city knows, and he'll be back.
+  const walks = v.kind === 'solved' && v.court === 'acquitted';
+  if (walks) addPanic(p, 1);
+  else if (solved && v.court) addPanic(p, v.court === 'convicted' ? (run.revenge ? -2 : -1) : 0);
+  else if (solved) addPanic(p, run.revenge ? -2 : v.proof > 0 ? -1 : 0);
   else addPanic(p, 1);
   let fugitive = false;
-  if (!solved && run.caseId !== FINAL_CASE.id) {
+  if ((!solved || walks) && run.caseId !== FINAL_CASE.id) {
     const { dueMin, dueMax } = BALANCE.revenge;
     const n = ++p.service.fugitivesSeen;
     p.fugitives.push({
@@ -101,7 +107,7 @@ function afterCase(p: Progress, run: Run, v: Verdict): Pick<Verdict, 'panic' | '
   }
   const sv = p.service;
   sv.cases += 1;
-  if (solved) sv.caught += 1;
+  if (solved && !walks) sv.caught += 1;
   else sv.lost += 1;
   const gameOver = v.kind !== 'solved' && v.gameOver;
   let shards = 0;
@@ -129,9 +135,14 @@ function settle(p: Progress, run: Run, suspect: number | null): Verdict {
   if (suspect !== null && isKiller(cs, suspect)) {
     const savedNights = cs.maxNights - cs.night;
     const bonus = hasTalent(p, 'debtor') ? 300 : 0;
-    // Right man, but how much of it holds up in court? His file fits the journal, a hint, the weapon.
-    const proof = proofAgainst(cs, suspect);
-    const proofMul = BALANCE.proofReward[Math.min(proof, BALANCE.proofReward.length - 1)];
+    // Right man, but how much of it holds up in court? With the court (core/court.ts): its four questions.
+    // Old saves: his file fits the journal, a hint, the weapon.
+    const court = courtOn(run);
+    // With the court, his home is searched at the arrest (silently: he's in custody) if it wasn't before.
+    const held = court ? arrested(run, suspect) : null;
+    const proof = court ? courtScore(held!.run.cs, held!.run, suspect) : proofAgainst(cs, suspect);
+    const outcome = court ? courtOutcome(proof) : undefined;
+    const proofMul = court ? BALANCE.court.reward[Math.min(proof, 4)] : BALANCE.proofReward[Math.min(proof, BALANCE.proofReward.length - 1)];
     const revengeMul = run.revenge ? BALANCE.revenge.reward : 1;
     const reward = bonus + Math.round((REWARD.base + REWARD.perSavedNight * savedNights) * (1 + PACT_REWARD * run.pact.length) * proofMul * revengeMul);
     p.budget += reward;
@@ -153,8 +164,8 @@ function settle(p: Progress, run: Run, suspect: number | null): Verdict {
     addFlag(p, 'solved');
     if (flawless) addFlag(p, 'flawless');
     for (const l of ['sense', 'phobia', 'pattern', 'tool'] as const) addFlag(p, `killer:${l}:${cs.killer[l]}`);
-    // No proof — no trust: the bureau doesn't give a star back for a lucky guess.
-    if (flawless && proof > 0) gainStar(p);
+    // No proof — no trust: the bureau doesn't give a star back for a lucky guess (with the court: only for a conviction).
+    if (flawless && (outcome ? outcome === 'convicted' : proof > 0)) gainStar(p);
     offerPerks(p, new Rng(run.seed).fork('perks'));
     const ending = caseId === FINAL_CASE.id;
     if (ending) p.endingSeen = true;
@@ -169,7 +180,7 @@ function settle(p: Progress, run: Run, suspect: number | null): Verdict {
       }
     }
     const goals = checkGoals(p, run, true, ending, memories);
-    return { kind: 'solved', caseId, suspect, reward, savedNights, flawless, ending, proof, memories, trophies, goals };
+    return { kind: 'solved', caseId, suspect, reward, savedNights, flawless, ending, proof, ...(outcome ? { court: outcome } : {}), ...(held?.found ? { arrestSearch: held.found } : {}), ...(held ? { haul: haulOf(held.run.cs, suspect) } : {}), memories, trophies, goals };
   }
   // A story case lost: its folder comes back stamped «ПОВТОРНО».
   if (caseId < COPYCAT_BASE && !isArchiveCase(caseId) && !p.solvedCases.includes(caseId)) addFlag(p, `failed:${caseId}`);
@@ -185,6 +196,14 @@ function settle(p: Progress, run: Run, suspect: number | null): Verdict {
   p.budget -= penalty;
   const memories = gainShards(p, SHARDS.escaped);
   return { kind: 'escaped', caseId, penalty, gameOver: forgiving ? false : loseStar(p), memories };
+}
+
+/** The search at the arrest, on a copy of the run: what it found (null if his home was searched before). */
+function arrested(run: Run, suspect: number): { run: Run; found: string | null } {
+  if (run.searched.includes(suspect)) return { run, found: null };
+  const copy = structuredClone(run);
+  const res = searchHome(copy, suspect, { watch: 0, ask: 0, search: 0, sample: 0 });
+  return { run: copy, found: res.ok && res.note ? res.note.text : null };
 }
 
 /** Mark newly met goals of "the case of a lifetime" and pay them in shards (memories go to `memories`). */

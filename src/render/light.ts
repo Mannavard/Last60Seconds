@@ -44,6 +44,8 @@ export interface LightFrame {
   lit: ReadonlyMap<number, number>;
   /** 0..1 torch flicker. */
   flicker: number;
+  /** Lamps he switched off ("x,y" of the piece's top-left tile). */
+  off?: ReadonlySet<string>;
 }
 
 /** Pixels per tile of the light mask (the canvas is stretched over the map). */
@@ -116,7 +118,7 @@ function paintLight(g: CanvasRenderingContext2D, f: LightFrame, s: number) {
   // Lamps and windows: the house's own light. A room he switched on is lit all through.
   const pieces = [...house.decor.map((d) => ({ kind: d.id, x: d.x, y: d.y, w: d.w, h: d.h })), ...house.spots.map((sp) => ({ kind: sp.furniture, x: sp.x, y: sp.y, w: sp.w, h: sp.h }))];
   for (const p of pieces) {
-    if (!LIGHTS[p.kind]) continue;
+    if (!LIGHTS[p.kind] || f.off?.has(`${p.x},${p.y}`)) continue;
     const cool = MOON.has(p.kind);
     const room = house.roomOf[Math.floor(p.y + p.h / 2)]?.[Math.floor(p.x + p.w / 2)] ?? -1;
     const on = f.lit.get(room) ?? 0;

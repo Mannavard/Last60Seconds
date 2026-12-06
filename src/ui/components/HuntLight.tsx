@@ -2,8 +2,9 @@ import { useEffect, useRef } from 'preact/hooks';
 import type { House } from '../../core/types';
 import type { Killer } from '../../data/traits';
 import { sfx } from '../../audio/sfx';
+import { tvOff } from '../../audio/tv';
 import { drawLight, lookOf } from '../../render/light';
-import { facing, focus, hunter, litRooms, speed, stepMs, sway } from '../../state/purgePlayer';
+import { facing, focus, hunter, litRooms, scenePlayed, speed, stepMs, sway } from '../../state/purgePlayer';
 
 /** A switched-on room flickers as the bulb catches: on, dim, on. */
 const SWITCH_ON: readonly [ms: number, level: number][] = [[0, 0], [60, 1], [130, 0.3], [210, 1]];
@@ -31,7 +32,10 @@ export function HuntLight({ house, killer, on }: { house: House; killer: Killer 
     const look = lookOf(killer);
     const start = performance.now();
     // He cut the power: a dry clunk from the breaker, and the house is dark at once.
-    if (!look.mains) sfx.breaker();
+    if (!look.mains) {
+      sfx.breaker();
+      tvOff();
+    }
     const litAt = new Map<number, number>();
     let pos: { x: number; y: number } | null = null;
     let from = { x: 0, y: 0 };
@@ -77,7 +81,9 @@ export function HuntLight({ house, killer, on }: { house: House; killer: Killer 
       }
       const flicker = 0.96 + Math.sin(now / 97) * 0.02 + Math.sin(now / 41) * 0.02;
       const power = look.mains ? 1 : levelAt(CUT, now - start);
-      drawLight(d, w, scratch, { house, look: torch === t ? look : { ...look, torch }, power, at: pos, facing: face, lit, flicker });
+      const sc = scenePlayed.peek();
+      const off = sc?.what === 'switch' ? new Set([`${sc.piece.x},${sc.piece.y}`]) : undefined;
+      drawLight(d, w, scratch, { house, look: torch === t ? look : { ...look, torch }, power, at: pos, facing: face, lit, flicker, off });
       raf = requestAnimationFrame(frame);
     };
     raf = requestAnimationFrame(frame);

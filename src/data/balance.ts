@@ -44,7 +44,7 @@ export const BALANCE = {
    * (only a fear to see), asking louder (a statement too), searching the loudest (the weapon).
    * With a perk each drops to its floor: 15 → 5, 25 → 15, 60 → 35.
    */
-  noise: { watch: 15, ask: 25, search: 60, quietWatch: 5, quietAsk: 15, friendlySearch: 35 },
+  noise: { watch: 15, ask: 25, search: 60, sample: 10, quietWatch: 5, quietAsk: 15, friendlySearch: 35 },
   /** Alertness, %: words change at the thresholds; past `flee` he's gone at once. Panic and a returning killer start him higher. */
   alert: { thresholds: [40, 70] as const, flee: 100, perPanic: 10, revenge: 20 },
   /** Trust = stars = authority (Part 33): nights the bureau gives you for a case. Index = stars. */
@@ -55,8 +55,29 @@ export const BALANCE = {
   revenge: { dueMin: 1, dueMax: 2, reward: 1.5, extraChecks: 1 },
   /** A service (Part 34): cases in one run; finishing it pays shards. */
   service: { cases: 6, completeShards: 3 },
-  /** Arrest reward by how many of his traits the evidence proves: 0, 1, 2+. */
+  /** Arrest reward by how many of his traits the evidence proves: 0, 1, 2+ (old saves, before the court). */
   proofReward: [0.3, 0.7, 1] as const,
+  /**
+   * «Знать ≠ доказать» (core/court.ts). How he works: gloves, how he gets in (key / pick / force).
+   * The morning inspection sends `envelopes` pieces of furniture to the lab. The court's four questions:
+   * `convict` answered — guilty; `plea` — he admits a part; fewer — acquitted, and he walks.
+   * `reward`: the arrest's pay by answers, 0..4.
+   */
+  court: {
+    modus: { gloves: 0.5, entry: [0.3, 0.4, 0.3] as const },
+    envelopes: 2,
+    convict: 4,
+    plea: 2,
+    reward: [0.15, 0.25, 0.55, 0.8, 1] as const,
+    /**
+     * A search of his home (a day's, or the one at the arrest — that one is silent: he's in custody)
+     * finds each thing he kept with `keep - alert% × keepPerAlert`, never below `keepMin`: an alarmed
+     * man gets rid of the weapon and the things first.
+     */
+    keep: 0.95,
+    keepPerAlert: 0.005,
+    keepMin: 0.3,
+  },
   /** Signs heard at the door each night (Part 36): part of him, never the whole profile. */
   doorSigns: 2,
   /** Chance a sign at the door is heard right. */

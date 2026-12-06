@@ -4,6 +4,7 @@
  * Two tabs: the suspects on a cork board (with the picked person's file beside it) and the notes,
  * one card per kind of note, every night together.
  */
+import { courtOn } from '../../../core/court';
 import { Fragment } from 'preact';
 import { useEffect } from 'preact/hooks';
 import { contradicts, fitsJournal, hintsAt, isCleared, isLocked, knownTrait, lookContradicts, lookMark, lookOf, LOOKS, markOf, papers, pickedLook, pickedTrait, weaponAt, type Evidence, type LookId, type Mark, type Suspect } from '../../../core/caseGen';
@@ -18,7 +19,7 @@ import { spriteUrl } from '../../../render/sprites';
 import { toggleLook, toggleMark } from '../../../state/run';
 import { EvidenceCard } from '../../components/EvidenceCard';
 
-export type DeskTab = 'board' | 'signs' | 'notes';
+export type DeskTab = 'board' | 'signs' | 'notes' | 'court';
 
 const traitDef = (layer: LayerId, id: string): TraitDef => (TRAITS[layer] as Record<string, TraitDef>)[id];
 const cap = (t: string) => t[0].toUpperCase() + t.slice(1);
@@ -74,6 +75,11 @@ export function DeskTabs({ r, tab, onTab, fits }: { r: Run; tab: DeskTab; onTab:
       <button type="button" role="tab" data-tab="notes" aria-selected={tab === 'notes'} class={`jd-tab${tab === 'notes' ? ' jd-tab--on' : ''}`} onClick={() => onTab('notes')}>
         ЗАМЕТКИ <b>{noteCount(r)}</b>
       </button>
+      {courtOn(r) && (
+        <button type="button" role="tab" data-tab="court" aria-selected={tab === 'court'} class={`jd-tab${tab === 'court' ? ' jd-tab--on' : ''}`} onClick={() => onTab('court')}>
+          ДЕЛО ДЛЯ СУДА <b>{(r.cs.lab?.results ?? []).filter((x) => x.kind !== 'none').length}</b>
+        </button>
+      )}
     </nav>
   );
 }
