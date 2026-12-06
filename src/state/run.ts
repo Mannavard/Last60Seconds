@@ -6,6 +6,7 @@ import { difficultyOf, markTraitSeen, talents } from '../core/progress';
 import { advanceNight, createRun, nightRng, type Run, type RunContext } from '../core/run';
 import { interrogate, observe, searchHome, takeSample, type DayCosts, type DayResult } from '../core/day';
 import { recordScene, sendToLab, type LabResult, type Scene } from '../core/court';
+import { petition } from '../core/warrant';
 import type { Blood, ScenePiece } from '../data/court';
 import type { House } from '../core/types';
 import { dayCosts } from '../core/mods';
@@ -178,6 +179,16 @@ export function dayAsk(index: number): DayResult {
 /** Day: search a home with a warrant (very loud). */
 export function daySearch(index: number): DayResult {
   return dayAct((r) => searchHome(r, index, currentDayCosts()));
+}
+
+/** Day: a petition to the prosecutor for a warrant on this person's home (a refusal leaks: a little noise). */
+export function dayPetition(index: number, ids: readonly string[]): { text: string; signed: boolean; fled: boolean } {
+  const cur = run.value;
+  if (!cur) return { text: '', signed: false, fled: false };
+  const next: Run = structuredClone(cur);
+  const { answer, fled } = petition(next, index, ids, progress.value.perks.includes('friendlyWarrant'));
+  run.value = next;
+  return { ...answer, fled };
 }
 
 /** Day: a sample for the lab (quiet): blood group and prints. */

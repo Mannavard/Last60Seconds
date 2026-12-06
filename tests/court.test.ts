@@ -5,6 +5,7 @@ import { Rng } from '../src/core/rng';
 import { createNight, runPurge } from '../src/core/night';
 import { compareLines, courtCase, courtOn, courtScore, examine, pickScene, piecesOf, recordScene, samePiece, sendToLab, victimBlood } from '../src/core/court';
 import { interrogate, searchHome, takeSample, fled } from '../src/core/day';
+import { bases, judge, petition } from '../src/core/warrant';
 import { isWalkable } from '../src/core/path';
 import { BALANCE } from '../src/data/balance';
 
@@ -72,7 +73,7 @@ describe('the court (знать ≠ доказать)', () => {
     if (same >= 0) expect(compareLines(r.cs, same)[1].match).toBe(false);
   });
 
-  it('all four questions answered fit into one day: ask him, sample him, search his home', () => {
+  it('all four questions answered fit into one day: ask him, sample him, a warrant, search his home', () => {
     const r = runFor('day');
     const k = r.cs.killerIndex;
     r.cs.mo = { gloves: false, entry: 'force', habits: ['switch', 'trophy'] };
@@ -85,6 +86,8 @@ describe('the court (знать ≠ доказать)', () => {
     expect(courtScore(r.cs, r, k)).toBe(1);
     expect(interrogate(r, k).ok).toBe(true);
     expect(takeSample(r, k).ok).toBe(true);
+    const mine = bases(r.cs, r).filter((b) => b.about === k && b.weight !== 'own').map((b) => b.id);
+    expect(petition(r, k, mine).answer.signed).toBe(true);
     expect(searchHome(r, k).ok).toBe(true);
     expect(fled(r)).toBe(false);
     const pillars = courtCase(r.cs, r, k);
@@ -99,6 +102,7 @@ describe('the court (знать ≠ доказать)', () => {
     const k = r.cs.killerIndex;
     r.cs.mo = { gloves: true, entry: 'pick', habits: ['trophy', 'switch'] };
     r.cs.lab = { scenes: [{ night: 1, kind: 'trophy', object: 'Комод', room: 'Спальня', item: 'карманные часы на цепочке', victim: 'I' }], results: [{ id: 0, night: 1, object: 'Торшер', room: 'Гостиная', kind: 'fiber', text: '' }] };
+    r.cs.warrant = { signed: { [k]: ['находка'] }, used: {}, illegal: [] };
     searchHome(r, k);
     expect(r.cs.seized).toMatchObject({ gloves: [k], trophies: [k], tools: [k], items: { [k]: ['карманные часы на цепочке'] } });
     expect(r.cs.notes.at(-1)!.text).toContain('карманные часы');
@@ -119,5 +123,54 @@ describe('the court (знать ≠ доказать)', () => {
     expect(opp()).toBe(false);
     r.cs.seized = { gloves: [], trophies: [], tools: [k] };
     expect(opp()).toBe(true);
+  });
+});
+
+describe('the warrant', () => {
+  const setUp = (seed: string) => {
+    const r = runFor(seed);
+    const k = r.cs.killerIndex;
+    const other = (k + 1) % r.cs.suspects.length;
+    r.cs.notes.push({ id: 900, title: 'Ежедневник жертвы', kind: 'hint', about: k, text: '' });
+    r.cs.notes.push({ id: 901, title: 'Долговая расписка', kind: 'hint', about: other, text: '' });
+    r.interrogated = [k];
+    return { r, k, other, all: bases(r.cs, r) };
+  };
+
+  it('Garrett signs for papers about the person: a thing and a word', () => {
+    const { r, k, all } = setUp('w-ok');
+    expect(judge(r.cs, all, k, ['paper-900', `ask-${k}`], 2).signed).toBe(true);
+    // A friendly judge takes one paper.
+    expect(judge(r.cs, all, k, ['paper-900'], 1).signed).toBe(true);
+  });
+
+  it('a paper about someone else, or a trace about nobody: «не вижу, почему вещи там»', () => {
+    const { r, k, all } = setUp('w-stray');
+    expect(judge(r.cs, all, k, ['paper-900', `ask-${k}`, 'paper-901'], 2)).toMatchObject({ signed: false, text: expect.stringContaining('Не вижу') });
+  });
+
+  it('words alone, or the agent’s own board, are too little', () => {
+    const { r, k, all } = setUp('w-few');
+    expect(judge(r.cs, all, k, [`ask-${k}`], 2)).toMatchObject({ signed: false, text: expect.stringContaining('Мало') });
+    expect(judge(r.cs, all, k, ['paper-900'], 2)).toMatchObject({ signed: false, text: 'Мало. Одной бумаги мало.' });
+  });
+
+  it('a refusal leaks: +5%; a signed warrant is used by one search', () => {
+    const { r, k } = setUp('w-use');
+    expect(petition(r, k, [`ask-${k}`]).answer.signed).toBe(false);
+    expect(r.alert).toBe(BALANCE.court.refusal);
+    expect(petition(r, k, ['paper-900', `ask-${k}`]).answer.signed).toBe(true);
+    searchHome(r, k);
+    expect(r.cs.warrant).toMatchObject({ signed: {}, used: { [k]: ['находка', 'допрос'] }, illegal: [] });
+  });
+
+  it('a search without a warrant finds the same, but the court takes none of it', () => {
+    const { r, k } = setUp('w-illegal');
+    r.alert = 0;
+    searchHome(r, k);
+    expect(r.cs.warrant!.illegal).toEqual([k]);
+    const weapon = courtCase(r.cs, r, k).find((p) => p.id === 'weapon')!;
+    expect(weapon.ok).toBe(false);
+    if (r.cs.notes.at(-1)!.kind === 'proof') expect(r.cs.notes.at(-1)!.text).toContain('ИЗЪЯТО БЕЗ ОРДЕРА');
   });
 });

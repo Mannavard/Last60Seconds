@@ -6,6 +6,7 @@ import { Rng } from './rng';
 import { FINAL_CASE } from '../data/cases';
 import type { Run } from './run';
 import { courtOn, keepChance, missingItems, sampleText, trophiesTaken } from './court';
+import { hasWarrant, warrantsOf } from './warrant';
 import { trophyName, type Entry } from '../data/court';
 
 /*
@@ -121,7 +122,18 @@ export function searchHome(run: Run, index: number, costs: DayCosts = BASE_COSTS
   const rng = new Rng(run.seed).fork(`search-${index}`);
   const person = run.cs.suspects[index];
   const say = (t: string) => forPerson(t, person);
-  const title = `Обыск у: ${person.name}`;
+  // With the court a search needs a warrant (core/warrant.ts); without one, what it takes doesn't count.
+  const lawless = courtOn(run) && !hasWarrant(run.cs, index);
+  if (courtOn(run)) {
+    const w = warrantsOf(run.cs);
+    if (lawless) w.illegal = [...w.illegal, index];
+    else {
+      w.used = { ...w.used, [index]: w.signed[index] };
+      const { [index]: _, ...rest } = w.signed;
+      w.signed = rest;
+    }
+  }
+  const title = lawless ? `Обыск без ордера: ${person.name}` : `Обыск у: ${person.name}`;
   const proof = run.cs.stories?.[index]?.proof;
   let note: Evidence;
   if (index === run.cs.killerIndex) {
@@ -139,6 +151,7 @@ export function searchHome(run: Run, index: number, costs: DayCosts = BASE_COSTS
     clearSuspect(run.cs, index);
     note = addNote(run, title, { kind: 'alibi', about: index, text: say(rng.pick(HOUSE_ALIBIS).text) });
   } else note = addNote(run, title, { kind: 'note', about: index, text: say(SEARCH_EMPTY) });
+  if (lawless && index === run.cs.killerIndex) note.text = `${note.text} ИЗЪЯТО БЕЗ ОРДЕРА: суд этого не примет.`;
   return { ok: true, note, fled: addNoise(run, costs.search) };
 }
 

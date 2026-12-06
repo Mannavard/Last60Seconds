@@ -284,6 +284,10 @@ export function courtCase(cs: CaseState, run: { interrogated: number[]; searched
   const story = cs.stories?.[index];
   const sampled = (cs.samples ?? []).includes(index);
   const mo = cs.mo;
+  // Taken from his home without a warrant: the court won't take it.
+  const lawless = (cs.warrant?.illegal ?? []).includes(index);
+  const basis = cs.warrant?.used[index];
+  const NO = ' — изъято без ордера, суд не примет';
 
   // Opportunity: no alibi for that night, and a way into the house.
   const where: Proof = cleared
@@ -295,7 +299,7 @@ export function courtCase(cs: CaseState, run: { interrogated: number[]; searched
   if (mo) {
     const tools = (cs.seized?.tools ?? []).includes(index);
     const t = ENTRY_TOOL[mo.entry];
-    way.push({ text: tools ? say(`${t.door}; у {него|неё} дома — ${t.tool}: ${t.match}`) : say(`${t.door}; ${t.tool} у {него|неё} ${searched ? 'обыск не нашёл' : 'не искали'}`), ok: tools });
+    way.push({ text: tools ? say(`${t.door}; у {него|неё} дома — ${t.tool}: ${t.match}${lawless ? NO : ''}`) : say(`${t.door}; ${t.tool} у {него|неё} ${searched ? 'обыск не нашёл' : 'не искали'}`), ok: tools && !lawless });
   }
 
   // Link: the victims' own papers name this person, or their things are at this person's home.
@@ -304,7 +308,7 @@ export function courtCase(cs: CaseState, run: { interrogated: number[]; searched
   const missing = missingItems(cs);
   const link: Proof[] = [
     hinted.length ? { text: `бумаги жертв: ${hinted.map((e) => e.title.toLowerCase()).join(', ')}`, ok: true } : { text: say('бумаги жертв, где {он назван|она названа}'), ok: false },
-    ...missing.map((x) => ({ text: `${trophyName(x.item!)} (жертва ${x.night})${held.includes(x.item!) ? say(' — у {него|неё} дома') : ''}`, ok: held.includes(x.item!) })),
+    ...missing.map((x) => ({ text: `${trophyName(x.item!)} (жертва ${x.night})${held.includes(x.item!) ? say(' — у {него|неё} дома') + (lawless ? NO : '') : ''}`, ok: held.includes(x.item!) && !lawless })),
     // Found at his home, but nobody has said yet whose it was.
     ...held.filter((it) => !missing.some((x) => x.item === it)).map((it) => ({ text: say(`${trophyName(it)} — у {него|неё} дома, чьё — неизвестно`), ok: false })),
   ];
@@ -317,13 +321,15 @@ export function courtCase(cs: CaseState, run: { interrogated: number[]; searched
     else if (x.kind === 'saliva') trace.push({ text: `слюна, группа ${x.blood}: ${at}${sampled ? (cs.bloods?.[index] === x.blood ? ' — та же группа' : ' — другая группа') : ''}`, ok: sampled && cs.bloods?.[index] === x.blood });
     else if (x.kind === 'fiber') {
       const gloves = (cs.seized?.gloves ?? []).includes(index);
-      trace.push({ text: `ворсинки серой шерсти: ${at}${gloves ? ' — перчатки найдены' : ''}`, ok: gloves });
+      trace.push({ text: `ворсинки серой шерсти: ${at}${gloves ? ` — перчатки найдены${lawless ? NO : ''}` : ''}`, ok: gloves && !lawless });
     }
   }
   if (!trace.length) trace.push({ text: 'с мест — ни одного чужого следа', ok: false });
 
   const weapon: Proof = weaponAt(cs, index)
-    ? { text: say(`${(TRAITS.tool[cs.killer.tool]?.name ?? 'орудие').toLowerCase()} — у {него|неё} дома`), ok: true }
+    ? lawless
+      ? { text: say(`${(TRAITS.tool[cs.killer.tool]?.name ?? 'орудие').toLowerCase()} — у {него|неё} дома${NO}`), ok: false }
+      : { text: say(`${(TRAITS.tool[cs.killer.tool]?.name ?? 'орудие').toLowerCase()} — у {него|неё} дома; обыск по ордеру${basis?.length ? `, основания: ${basis.join(', ')}` : ''}`), ok: true }
     : { text: searched ? 'обыск орудия не нашёл' : say('орудие — у {него|неё} дома не искали'), ok: false };
 
   const needs: Record<PillarId, Need[]> = {

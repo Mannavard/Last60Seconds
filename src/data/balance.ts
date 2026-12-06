@@ -44,7 +44,7 @@ export const BALANCE = {
    * (only a fear to see), asking louder (a statement too), searching the loudest (the weapon).
    * With a perk each drops to its floor: 15 → 5, 25 → 15, 60 → 35.
    */
-  noise: { watch: 15, ask: 25, search: 45, sample: 10, quietWatch: 5, quietAsk: 15, friendlySearch: 25 },
+  noise: { watch: 15, ask: 25, search: 45, sample: 10, quietWatch: 5, quietAsk: 15 },
   /** Alertness, %: words change at the thresholds; past `flee` he's gone at once. Panic and a returning killer start him higher. */
   alert: { thresholds: [40, 70] as const, flee: 100, perPanic: 10, revenge: 20 },
   /** Trust = stars = authority (Part 33): nights the bureau gives you for a case. Index = stars. */
@@ -68,6 +68,9 @@ export const BALANCE = {
     envelopes: 2,
     /** By questions answered: 0 — acquitted, 1–2 — a deal, 3 — 15 years, 4 — life. */
     reward: [0.15, 0.35, 0.5, 0.8, 1] as const,
+    /** Papers about the person a warrant takes (a friendly judge: one); a refused petition leaks: +`refusal`%. */
+    warrantNeed: 2,
+    refusal: 5,
     /**
      * A search of his home (only in the day: the arrest takes the case as it stands) finds each thing he
      * kept with `keep - alert% × keepPerAlert`, never below `keepMin`: an alarmed man gets rid of the

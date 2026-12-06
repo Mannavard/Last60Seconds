@@ -1,4 +1,5 @@
 import { BALANCE } from '../data/balance';
+import type { Warrants } from './warrant';
 import { SUSPECTS, SUSPECT_TINTS, type Height, type PersonDef } from '../data/suspects';
 import { ALIBI_LINES, FEAR_NOTES, HOUSE_ALIBIS, HOUSE_HINTS, NO_ALIBI_LINES, SEARCH_EMPTY, STORIES, WEAPON_FOUND, type StoryDef } from '../data/evidence';
 import { BASE_POOL, clashes, isSuspectLayer, LAYERS, OPEN_LAYERS, profileOf, SUSPECT_LAYERS, TRAITS, traitIds, type Killer, type LayerId, type Profile, type TraitDef, type TraitPool } from '../data/traits';
@@ -98,6 +99,8 @@ export interface CaseState {
   /** What searches took from homes besides papers: his gloves, the victims' things. */
   /** `items`: the victims' things found at a person's home, by person. */
   seized?: { gloves: number[]; trophies: number[]; tools?: number[]; items?: Record<number, string[]> };
+  /** Warrants: signed, used, and searches made without one (core/warrant.ts). */
+  warrant?: Warrants;
 }
 
 /**

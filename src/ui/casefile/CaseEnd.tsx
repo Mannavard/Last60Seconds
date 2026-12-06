@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { convicted, COURT_DONE, COURT_STAMP, COURT_WORDS, haulOf } from '../../core/court';
+import { takenIllegally } from '../../core/warrant';
 import { weaponAt } from '../../core/caseGen';
 import { sfx } from '../../audio/sfx';
 import { memoryMotif } from '../../audio/music';
@@ -154,7 +155,7 @@ function CaseStep({ c, next }: { c: Ctx; next: () => void }) {
               <p>{killer.job}, {height}.</p>
               {ok && court ? (
                 <>
-                  <p>{weaponFound ? `При обыске найден ${tool}` : 'Орудие так и не нашли'}{haul.length ? `${weaponFound ? '; изъяты' : '. Изъяты'} ${haul.join(', ')}` : ''}.</p>
+                  <p>{weaponFound ? (takenIllegally(r.cs, v.suspect) ? `При обыске без ордера найден ${tool} — суд не принял` : `При обыске по ордеру${r.cs.warrant?.used[v.suspect]?.length ? ` (основания: ${r.cs.warrant.used[v.suspect].join(', ')})` : ''} найден ${tool}`) : 'Орудие так и не нашли'}{haul.length ? `${weaponFound ? '; изъяты' : '. Изъяты'} ${haul.join(', ')}${!weaponFound && v.kind === 'solved' && takenIllegally(r.cs, v.suspect) ? ' — без ордера, суд не принял' : ''}` : ''}.</p>
                   <p class={convicted(court) ? '' : 'f-dim'}>Приговор: {COURT_DONE[court][killer.she ? 1 : 0]}. Доказано {v.kind === 'solved' ? v.proof : 0} из 4.</p>
                 </>
               ) : ok ? <p>При обыске найден {tool}.</p>
@@ -419,7 +420,7 @@ function LeftPaper({ c }: { c: Ctx }) {
             <div class="np-cols">
               {ok ? (
                 <>
-                  <p>{place}: задержан{she ? 'а' : ''} {killer.job}.{v.kind !== 'solved' || !v.court || weaponAt(r.cs, v.suspect) ? ` При обыске изъят ${tool}.` : ' Орудие убийства так и не найдено.'}</p>
+                  <p>{place}: задержан{she ? 'а' : ''} {killer.job}.{v.kind !== 'solved' || !v.court || (weaponAt(r.cs, v.suspect) && !takenIllegally(r.cs, v.suspect)) ? ` При обыске изъят ${tool}.` : weaponAt(r.cs, v.suspect) ? ' Орудие изъяли без ордера — суд его не принял.' : ' Орудие убийства так и не найдено.'}</p>
                   <p>{paper.mood}</p>
                   <p>В отделе от подробностей отказались: «Следствие продолжается».</p>
                 </>

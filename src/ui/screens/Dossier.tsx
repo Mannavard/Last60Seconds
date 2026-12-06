@@ -8,9 +8,10 @@ import type { Evidence } from '../../core/caseGen';
 import { BALANCE } from '../../data/balance';
 import { LAYERS, LAYER_NAMES, SUSPECT_LAYERS, TRAITS, type LayerId, type TraitDef } from '../../data/traits';
 import { spriteUrl } from '../../render/sprites';
-import { closeCase, currentDayCosts, dayAsk, daySample, daySearch, dayWatch, nextNight, run, toggleLook, toggleMark, toggleSuspect } from '../../state/run';
+import { closeCase, currentDayCosts, dayAsk, dayPetition, daySample, daySearch, dayWatch, nextNight, run, toggleLook, toggleMark, toggleSuspect } from '../../state/run';
 import { courtCase, courtOn, courtOutcome, COURT_WORDS } from '../../core/court';
 import { CourtFile } from './journal/CourtFile';
+import { bases, hasWarrant } from '../../core/warrant';
 import { Button } from '../components/Button';
 import { EvidenceCard } from '../components/EvidenceCard';
 import { LabPaper } from '../components/LabPaper';
@@ -41,6 +42,10 @@ export function Dossier() {
   const setArresting = (on: boolean) => setMode(on ? 'arrest' : null);
   const [dayShown, setDayShown] = useState<{ title: string; note: Evidence | null; fled: boolean; error?: string } | null>(null);
   const [confirm, setConfirm] = useState<Suspect | null>(null);
+  /** The search under the court: a petition first (core/warrant.ts). */
+  const [warrantFor, setWarrantFor] = useState<Suspect | null>(null);
+  const [attached, setAttached] = useState<string[]>([]);
+  const [garrett, setGarrett] = useState<string | null>(null);
   const [confirmEscape, setConfirmEscape] = useState(false);
   const [tab, setTab] = useState<JTab>('signs');
   // Desktop: two tabs, and a picked person whose file is open beside the board.
@@ -117,12 +122,24 @@ export function Dossier() {
   const showDay = (title: string, res: DayResult) =>
     setDayShown(res.ok ? { title, note: res.note, fled: res.fled } : { title, note: null, fled: false, error: res.reason });
 
+  /** A search: under the court, the warrant's paper comes first; elsewhere, straight away. */
+  const toSearch = (s: Suspect) => {
+    if (!r || !courtOn(r)) return showDay(`ОБЫСК: ${s.name}`, daySearch(s.index));
+    setAttached([]);
+    setGarrett(null);
+    setWarrantFor(s);
+  };
+  const search = (s: Suspect) => {
+    setWarrantFor(null);
+    showDay(`ОБЫСК: ${s.name}`, daySearch(s.index));
+  };
+
   const onSuspect = (s: Suspect) => {
     const m = mode;
     if (m !== 'arrest') setMode(null);
     if (m === 'watch') showDay(`НАБЛЮДЕНИЕ: ${s.name}`, dayWatch(s.index));
     else if (m === 'ask') showDay(`ДОПРОС: ${s.name}`, dayAsk(s.index));
-    else if (m === 'search') showDay(`ОБЫСК: ${s.name}`, daySearch(s.index));
+    else if (m === 'search') toSearch(s);
     else if (m === 'sample') showDay(`ОБРАЗЕЦ: ${s.name}`, daySample(s.index));
     else if (m === 'arrest') setConfirm(s);
     else if (desk) setSel(sel === s.index ? null : s.index);
@@ -209,6 +226,51 @@ export function Dossier() {
         </Modal>
       )}
 
+      {warrantFor && (() => {
+        const s = warrantFor;
+        const signed = hasWarrant(cs, s.index);
+        const all = bases(cs, r);
+        const send = () => {
+          const res = dayPetition(s.index, attached);
+          if (res.fled) {
+            setWarrantFor(null);
+            setDayShown({ title: `ОРДЕР: ${s.name}`, note: null, fled: true });
+          } else setGarrett(res.text);
+        };
+        return (
+          <Modal title={`ОБЫСК: ${s.name}`} onClose={() => setWarrantFor(null)}>
+            {signed ? (
+              <p>Ордер подписан. Основания: {cs.warrant!.signed[s.index].join(', ')}.</p>
+            ) : (
+              <>
+                <h4 class="warrant__head">ХОДАТАЙСТВО ПРОКУРОРУ</h4>
+                {all.length ? (
+                  <ul class="warrant__list">
+                    {all.map((b) => (
+                      <li key={b.id}>
+                        <label class={attached.includes(b.id) ? 'warrant__on' : ''}>
+                          <input type="checkbox" checked={attached.includes(b.id)} onChange={() => { setGarrett(null); setAttached((a) => (a.includes(b.id) ? a.filter((x) => x !== b.id) : [...a, b.id])); }} />
+                          <span class="warrant__src">{b.source}</span>
+                          <span>{b.text}</span>
+                        </label>
+                      </li>
+                    ))}
+                  </ul>
+                ) : <p class="dim">Приложить нечего.</p>}
+              </>
+            )}
+            {garrett && !signed && <p class="quote warrant__answer">Прокурор Гаррет: «{garrett}»</p>}
+            <div class="modal__actions">
+              {signed
+                ? <Button variant="go" onClick={() => search(s)}>ОБЫСКАТЬ +{costs.search}%</Button>
+                : <Button disabled={!attached.length} onClick={send}>К ПРОКУРОРУ</Button>}
+              {!signed && <Button variant="danger" onClick={() => search(s)}>БЕЗ ОРДЕРА +{costs.search}%</Button>}
+              <Button variant="ghost" onClick={() => setWarrantFor(null)}>ОТМЕНА</Button>
+            </div>
+          </Modal>
+        );
+      })()}
+
       {confirm && (
         <Modal title={`АРЕСТ: ${confirm.name}`} onClose={() => setConfirm(null)}>
           {court ? (() => {
@@ -257,7 +319,7 @@ export function Dossier() {
     // A picked person: the step goes to him at once. Nobody picked: the old way — the step, then his card.
     const watch = () => (picked ? showDay(`НАБЛЮДЕНИЕ: ${picked.name}`, dayWatch(picked.index)) : act('watch'));
     const ask = () => (picked ? showDay(`ДОПРОС: ${picked.name}`, dayAsk(picked.index)) : act('ask'));
-    const search = () => (picked ? showDay(`ОБЫСК: ${picked.name}`, daySearch(picked.index)) : act('search'));
+    const search = () => (picked ? toSearch(picked) : act('search'));
     const sample = () => (picked ? showDay(`ОБРАЗЕЦ: ${picked.name}`, daySample(picked.index)) : act('sample'));
     const arrest = () => (picked ? setConfirm(picked) : (setArresting(true), setDeskTab('board')));
     const hover = (cost: number) => ({ onMouseEnter: () => setGhost(cost), onMouseLeave: () => setGhost(0), onFocus: () => setGhost(cost), onBlur: () => setGhost(0) });

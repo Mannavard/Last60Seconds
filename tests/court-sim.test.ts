@@ -12,6 +12,7 @@ import { createNight, runPurge } from '../src/core/night';
 import { courtCase, pickScene, piecesOf, recordScene, samePiece, sendToLab, victimBlood } from '../src/core/court';
 import { SCENE_PIECES } from '../src/data/court';
 import { interrogate, searchHome, takeSample } from '../src/core/day';
+import { bases, petition } from '../src/core/warrant';
 import { takeEvidence } from '../src/core/caseGen';
 import { planPurge } from '../src/core/killer';
 import { BALANCE } from '../src/data/balance';
@@ -55,12 +56,14 @@ function play(seed: string, dives: number, skill: number, identCost: number) {
   interrogate(r, k);
   takeSample(r, k);
   const quiet = courtCase(cs, r, k).map((p) => p.ok);
-  // The full way searches first, while he's calmest.
-  searchHome(full, k);
+  // The full way: ask and sample first — they're what a warrant is signed for — then the search.
   interrogate(full, k);
   takeSample(full, k);
+  const mine = bases(full.cs, full).filter((b) => b.about === k && b.weight !== 'own').map((b) => b.id);
+  const signed = petition(full, k, mine).answer.signed;
+  searchHome(full, k);
   const fled = full.alert > BALANCE.alert.flee;
-  return { survived, quiet, full: courtCase(full.cs, full, k).map((p) => p.ok), fled, entry: cs.mo!.entry };
+  return { survived, quiet, full: courtCase(full.cs, full, k).map((p) => p.ok), fled, signed, entry: cs.mo!.entry };
 }
 
 describe.skipIf(!SIM)('court balance sweep', () => {
@@ -71,7 +74,7 @@ describe.skipIf(!SIM)('court balance sweep', () => {
         const N = 200;
         const hit = { quiet: [0, 0, 0, 0], full: [0, 0, 0, 0] };
         const tiers = { quiet: [0, 0, 0, 0, 0], full: [0, 0, 0, 0, 0] };
-        let fled = 0, surv = 0;
+        let fled = 0, surv = 0, signed = 0;
         for (let i = 0; i < N; i++) {
           const g = play(`s${i}`, dives, skill, ident);
           for (const way of ['quiet', 'full'] as const) {
@@ -79,11 +82,12 @@ describe.skipIf(!SIM)('court balance sweep', () => {
             tiers[way][g[way].filter(Boolean).length]++;
           }
           if (g.fled) fled++;
+          if (g.signed) signed++;
           surv += g.survived;
         }
         for (const way of ['quiet', 'full'] as const) {
           const t = tiers[way];
-          console.log(`dives ${dives} ident ${ident} ${way.padEnd(5)}: surv ${(surv / N).toFixed(1)} · opp ${pct(hit[way][0], N)} link ${pct(hit[way][1], N)} phys ${pct(hit[way][2], N)} weap ${pct(hit[way][3], N)} · life ${pct(t[4], N)} 15y ${pct(t[3], N)} deal ${pct(t[1] + t[2], N)} free ${pct(t[0], N)}${way === 'full' ? ` · fled ${pct(fled, N)}` : ''}`);
+          console.log(`dives ${dives} ident ${ident} ${way.padEnd(5)}: surv ${(surv / N).toFixed(1)} · opp ${pct(hit[way][0], N)} link ${pct(hit[way][1], N)} phys ${pct(hit[way][2], N)} weap ${pct(hit[way][3], N)} · life ${pct(t[4], N)} 15y ${pct(t[3], N)} deal ${pct(t[1] + t[2], N)} free ${pct(t[0], N)}${way === 'full' ? ` · signed ${pct(signed, N)} · fled ${pct(fled, N)}` : ''}`);
         }
       }
     }
