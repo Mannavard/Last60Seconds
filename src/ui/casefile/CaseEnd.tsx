@@ -157,7 +157,7 @@ function CaseStep({ c, next }: { c: Ctx; next: () => void }) {
               {ok && court ? (
                 <>
                   <p>{weaponFound ? (takenIllegally(r.cs, v.suspect) ? `При обыске без ордера найден ${tool} — суд не принял` : `При обыске по ордеру${r.cs.warrant?.used[v.suspect]?.length ? ` (основания: ${r.cs.warrant.used[v.suspect].join(', ')})` : ''} найден ${tool}`) : 'Орудие так и не нашли'}{haul.length ? `${weaponFound ? '; изъяты' : '. Изъяты'} ${haul.join(', ')}${!weaponFound && v.kind === 'solved' && takenIllegally(r.cs, v.suspect) ? ' — без ордера, суд не принял' : ''}` : ''}.</p>
-                  <p class={convicted(court) ? '' : 'f-dim'}>Приговор: {COURT_DONE[court][killer.she ? 1 : 0]}. Вес доказательств: {v.kind === 'solved' ? v.proof : 0}.</p>
+                  <p class={convicted(court) ? '' : 'f-dim'}>Приговор: {COURT_DONE[court][killer.she ? 1 : 0]}.</p>
                 </>
               ) : ok ? <p>При обыске найден {tool}.</p>
                 : arrested ? <p class="f-dim">Арестован{arrested.she ? 'а' : ''} ошибочно: {arrested.name}</p>
@@ -238,7 +238,7 @@ function moneyRows(c: Ctx, p = progress.value): { rows: Row[]; total: number; si
     const per = BALANCE.court.pay.perWeight;
     const base = x;
     let w = 0;
-    for (const cr of creditRows(v.credit ?? [])) {
+    for (const cr of creditRows(v.credit ?? [], 3)) {
       w += cr.weight;
       rows.push({ label: cr.text, value: `+${Math.round(cr.weight * per * 100)}%`, to: Math.round(base * (1 + per * w)), credit: true });
     }

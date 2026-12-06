@@ -110,7 +110,6 @@ export function Court() {
           <img src={art[desk ? 0 : 1]} alt="" draggable={false} data-overlap-ok />
           {/* Acquitted, he walks: the dock empties. */}
           {free && <img class="court-dock" src={courtDock} alt="" draggable={false} data-overlap-ok />}
-          <div class={`court-accused${free ? ' court-accused--out' : ''}`} aria-hidden="true"><i /><i /></div>
           <div key={at} class={`court-light court-light--${line.who}`} style={seat(line.who)} aria-hidden="true" />
           <button type="button" class="court-spot court-spot--paper" style={seat('prosecutor')} onClick={(e) => { e.stopPropagation(); setPaper((x) => !x); }} aria-label="Обвинительное заключение" />
           <button type="button" class="court-spot court-spot--door" style={seat('door')} onClick={(e) => { e.stopPropagation(); leave(); }} aria-label="Покинуть здание суда">

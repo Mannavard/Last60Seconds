@@ -431,13 +431,6 @@ export function courtOutcome(weight: number): CourtOutcome {
   return weight >= w.life ? 'life' : weight >= w.convicted ? 'convicted' : weight >= w.plea ? 'plea' : 'acquitted';
 }
 
-/** How much more weight the next sentence needs (null at life). */
-export function weightToNext(weight: number): number | null {
-  const w = BALANCE.court.weigh;
-  const next = [w.plea, w.convicted, w.life].find((x) => weight < x);
-  return next === undefined ? null : next - weight;
-}
-
 /** A conviction: the city calms down, the bureau's trust grows. */
 export const convicted = (o: CourtOutcome | undefined) => o === 'life' || o === 'convicted';
 

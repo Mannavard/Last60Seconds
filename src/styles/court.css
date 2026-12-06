@@ -12,7 +12,8 @@
   position: absolute;
   pointer-events: none;
   --c: 255, 222, 150;
-  background: radial-gradient(ellipse at 50% 55%, rgba(var(--c), 0.5), rgba(var(--c), 0.18) 45%, transparent 72%);
+  /* Barely there: the triangle says who speaks, the glow only warms the seat. */
+  background: radial-gradient(ellipse at 50% 55%, rgba(var(--c), 0.13), rgba(var(--c), 0.05) 45%, transparent 72%);
   animation: court-light 0.35s ease-out;
 }
 .court-light::before {
@@ -30,12 +31,6 @@
 .court-light--clerk { --c: 190, 184, 220; }
 @keyframes court-light { from { opacity: 0; } to { opacity: 1; } }
 
-/* The accused in the dock is the art's dark shape; only his two eyes are ours. He looks at the bench. */
-.court-accused { position: absolute; left: 11.45%; top: 46.4%; width: 1.25%; aspect-ratio: 3; pointer-events: none; }
-.court-accused i { position: absolute; top: 0; width: 30%; height: 100%; background: #7dffb0; box-shadow: 0 0 6px #7dffb0; }
-.court-accused i:first-child { left: 0; }
-.court-accused i:last-child { left: 62%; }
-.court-accused--out { opacity: 0; transition: opacity 1.2s 0.6s; }
 /* The empty dock (from the empty room) fades in over him. */
 .court-art .court-dock { position: absolute; left: 7.27%; top: 41.67%; width: 11.63%; height: 31.25%; pointer-events: none; animation: court-dock 1.4s 0.6s ease-in both; }
 @keyframes court-dock { from { opacity: 0; } to { opacity: 1; } }

@@ -292,8 +292,8 @@ export function Dossier() {
             const score = pillars.reduce((a, p) => a + p.weight, 0);
             return (
               <>
-                <p>{confirm.job}. Для суда: {pillars.map((p) => `${p.ok ? '✓' : '✗'} ${p.name.toLowerCase()}${p.weight ? ` +${p.weight}` : ''}`).join(' · ')}.</p>
-                <p class={`court-forecast court-forecast--${courtOutcome(score)}`}>Вес доказательств {score}: если это он — {COURT_WORDS[courtOutcome(score)]}.</p>
+                <p>{confirm.job}. Для суда: {pillars.map((p) => `${p.ok ? '✓' : '✗'} ${p.name.toLowerCase()}`).join(' · ')}.</p>
+                <p class={`court-forecast court-forecast--${courtOutcome(score)}`}>Если это он — {COURT_WORDS[courtOutcome(score)]}.</p>
               </>
             );
           })() : (
