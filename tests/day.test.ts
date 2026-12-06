@@ -113,12 +113,13 @@ describe('the day: interrogation and search (part 39)', () => {
     expect(interrogate(r, people[5]).ok).toBe(false);
   });
 
-  it('a search and an interrogation fit; one more interrogation and he is gone', () => {
+  it('a search and two interrogations fit; one more search and he is gone', () => {
     const r = fresh('mix');
-    expect(actionsLeft(r)).toMatchObject({ watch: 6, ask: 4, search: 1 });
+    expect(actionsLeft(r)).toMatchObject({ watch: 6, ask: 4, search: 2 });
     searchHome(r, innocent(r));
     expect(interrogate(r, r.cs.killerIndex).ok && fled(r)).toBe(false);
-    const res = interrogate(r, (innocent(r) + 1) % r.cs.suspects.length);
+    expect(interrogate(r, (innocent(r) + 1) % r.cs.suspects.length).ok && fled(r)).toBe(false);
+    const res = searchHome(r, (innocent(r) + 2) % r.cs.suspects.length);
     expect(res.ok && res.fled).toBe(true);
   });
 });

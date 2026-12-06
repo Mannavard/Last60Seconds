@@ -19,6 +19,7 @@ import { spriteUrl } from '../../../render/sprites';
 import { toggleLook, toggleMark } from '../../../state/run';
 import { EvidenceCard } from '../../components/EvidenceCard';
 import { labShort } from '../../components/LabPaper';
+import { WITNESS_HEIGHT } from '../../../core/court';
 
 export type DeskTab = 'board' | 'signs' | 'notes' | 'court';
 
@@ -436,6 +437,9 @@ export function DeskNotes({ r }: { r: Run }) {
                     <li class={`jd-e jd-e--text${x.kind === 'none' ? ' jd-court__trace--none' : ''}`} title={`${x.object} · ${x.room} — ${x.text}`}>
                       <span><b>{x.object}</b> · {labShort(x)}</span>
                     </li>
+                    {(j === lab.length - 1 || lab[j + 1].night !== x.night) && (r.cs.lab?.witnesses ?? []).filter((w) => w.night === x.night).map((w) => (
+                      <li key="w" class="jd-e jd-e--text"><span><b>Соседка</b> · видела: {WITNESS_HEIGHT[w.height]} человек</span></li>
+                    ))}
                   </Fragment>
                 ))}
               </ul>

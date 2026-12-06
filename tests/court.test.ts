@@ -100,10 +100,34 @@ describe('the court (знать ≠ доказать)', () => {
     r.cs.mo = { gloves: true, entry: 'pick', habits: ['trophy', 'switch'] };
     r.cs.lab = { scenes: [{ night: 1, kind: 'trophy', object: 'Комод', room: 'Спальня', item: 'карманные часы на цепочке', victim: 'I' }], results: [{ id: 0, night: 1, object: 'Торшер', room: 'Гостиная', kind: 'fiber', text: '' }] };
     searchHome(r, k);
-    expect(r.cs.seized).toMatchObject({ gloves: [k], trophies: [k], tools: [k] });
-    const pillars = courtCase(r.cs, r, k);
-    expect(pillars.find((p) => p.id === 'physical')!.ok).toBe(true);
-    expect(pillars.find((p) => p.id === 'link')!.ok).toBe(true);
+    expect(r.cs.seized).toMatchObject({ gloves: [k], trophies: [k], tools: [k], items: { [k]: ['карманные часы на цепочке'] } });
     expect(r.cs.notes.at(-1)!.text).toContain('карманные часы');
+    const of = (id: string) => courtCase(r.cs, r, k).find((p) => p.id === id)!.ok;
+    expect(of('physical')).toBe(true);
+    // Nobody reported the watch missing: whose it is, the court can't say.
+    expect(of('link')).toBe(false);
+    // The lab's paper from that dresser names it: now it's the victim's.
+    r.cs.lab.results.push({ id: 1, night: 1, object: 'Комод', room: 'Спальня', kind: 'trophy', item: 'карманные часы на цепочке', text: '' });
+    expect(of('link')).toBe(true);
+  });
+
+  it('opportunity takes both: no alibi, and a way into the house (his tools, or a neighbour who saw him)', () => {
+    const r = runFor('opp');
+    const k = r.cs.killerIndex;
+    const opp = () => courtCase(r.cs, r, k).find((p) => p.id === 'opportunity')!.ok;
+    r.interrogated = [k];
+    expect(opp()).toBe(false);
+    r.cs.lab!.witnesses = [{ night: 1, height: r.cs.suspects[k].height! }];
+    expect(opp()).toBe(true);
+    r.cs.lab!.witnesses = [];
+    r.cs.seized = { gloves: [], trophies: [], tools: [k] };
+    expect(opp()).toBe(true);
+  });
+
+  it('a door broken in leaves a neighbour who saw his height', () => {
+    const r = runFor('force');
+    r.cs.mo = { gloves: false, entry: 'force', habits: ['drink', 'smoke'] };
+    sendToLab(r.cs, 1, createNight(new Rng('h').fork('n'), r.cs.killer, { night: 1 }).house, null, 'I', []);
+    expect(r.cs.lab!.witnesses).toEqual([{ night: 1, height: r.cs.suspects[r.cs.killerIndex].height }]);
   });
 });

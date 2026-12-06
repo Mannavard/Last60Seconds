@@ -65,28 +65,20 @@ describe('settleCase', () => {
     run.searched = [run.cs.killerIndex];
     run.cs.found = run.cs.deck.map((e) => e.id);
     const v = settleCase(p, run, run.cs.killerIndex);
-    expect(v).toMatchObject({ kind: 'solved', proof: 2, court: 'plea', reward: Math.round((REWARD.base + 3 * REWARD.perSavedNight) * BALANCE.court.reward[2]) });
+    // Asked, but nothing shows how he got in: only the papers hold — one question of four.
+    expect(v).toMatchObject({ kind: 'solved', proof: 1, court: 'plea', reward: Math.round((REWARD.base + 3 * REWARD.perSavedNight) * BALANCE.court.reward[1]) });
     expect(p.stars).toBe(2);
     expect(v.fugitive).toBe(false);
     expect(p.panic).toBe(0);
   });
 
-  it('his home is searched at the arrest if it was not before: a calm man kept the weapon more often', () => {
-    let calm = 0;
-    let warned = 0;
-    for (let i = 0; i < 80; i++) {
-      for (const alert of [0, 90]) {
-        const run = createRun(CASES[0], `arrest-${i}`);
-        run.alert = alert;
-        const v = settleCase(defaultProgress(), run, run.cs.killerIndex);
-        expect(v.kind === 'solved' && v.arrestSearch).toBeTruthy();
-        if (v.kind === 'solved' && v.arrestSearch?.startsWith(run.cs.weapon)) {
-          if (alert) warned++;
-          else calm++;
-        }
-      }
-    }
-    expect(calm).toBeGreaterThan(warned + 20);
+  it('the arrest takes the case as it stands: no search of his home comes with it', () => {
+    const p = defaultProgress();
+    const run = fresh();
+    run.cs.night = 2;
+    const v = settleCase(p, run, run.cs.killerIndex);
+    expect(v).toMatchObject({ kind: 'solved', proof: 0, court: 'acquitted' });
+    expect(run.searched).toEqual([]);
   });
 
   it('the old proof counts on a save from before the court', () => {

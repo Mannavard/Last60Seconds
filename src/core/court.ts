@@ -4,14 +4,15 @@
  * questions. The dive names him to the agent; the court only counts what was proven.
  */
 import { BALANCE } from '../data/balance';
-import { BLOODS, BLOOD_HOW, BLOOD_SHARE, CLOTH_PIECES, PIECE_NAMES, PILLARS, SCENE_PIECES, TROPHY_ITEMS, type Blood, type Entry, type PillarId, type SceneKind, type ScenePiece } from '../data/court';
-import { forPerson, hintsAt, isCleared, weaponAt, type CaseState } from './caseGen';
+import { BLOODS, BLOOD_HOW, BLOOD_SHARE, CLOTH_PIECES, PIECE_NAMES, PILLARS, SCENE_PIECES, TROPHY_ITEMS, trophyName, type Blood, type Entry, type PillarId, type SceneKind, type ScenePiece } from '../data/court';
+import { forPerson, isCleared, lookOf, papers, weaponAt, type CaseState } from './caseGen';
 import { isWalkable } from './path';
 import type { Rng } from './rng';
 import type { House, Point } from './types';
 import type { Run } from './run';
 import { FINAL_CASE, TRAINING_CASE } from '../data/cases';
 import { ROOM_NAMES } from '../data/rooms';
+import { TRAITS } from '../data/traits';
 
 /** How he works: the same every night of the case. */
 export interface Modus {
@@ -180,6 +181,11 @@ export function sendToLab(cs: CaseState, night: number, house: House, scene: Sce
   const lab = (cs.lab ??= { scenes: [], results: [] });
   const out = pieces.map((p, i) => examine(cs, night, p, roomName(house, p), scene, victim, lab.results.length + i));
   lab.results.push(...out);
+  // A door broken in at night wakes the neighbours: someone saw who came down the stairs.
+  const height = lookOf(cs.suspects[cs.killerIndex], 'height');
+  if (cs.mo?.entry === 'force' && height && !(lab.witnesses ?? []).some((w) => w.night === night)) {
+    lab.witnesses = [...(lab.witnesses ?? []), { night, height }];
+  }
   return out;
 }
 
@@ -212,8 +218,8 @@ export function compareLines(cs: CaseState, index: number): { text: string; matc
 export function haulOf(cs: CaseState, index: number): string[] {
   const out: string[] = [];
   if ((cs.seized?.gloves ?? []).includes(index)) out.push('шерстяные перчатки');
-  if ((cs.seized?.tools ?? []).includes(index)) out.push(cs.mo?.entry === 'key' ? 'связка чужих ключей' : 'набор отмычек');
-  if ((cs.seized?.trophies ?? []).includes(index)) out.push('вещи убитых');
+  if (cs.mo && (cs.seized?.tools ?? []).includes(index)) out.push(ENTRY_TOOL[cs.mo.entry].split(' — ')[0]);
+  out.push(...(cs.seized?.items?.[index] ?? []).map(trophyName));
   return out;
 }
 
@@ -236,64 +242,111 @@ export function sampleText(cs: CaseState, index: number): string {
   return `${head} ${lines.join(' ')}`;
 }
 
+/** One piece of evidence the court would take for a question: found against this person, or not (yet). */
+export interface Proof {
+  text: string;
+  ok: boolean;
+}
+
+/** One thing a question needs; any of its proofs answers it. */
+export interface Need {
+  /** Shown when a question needs more than one thing (opportunity: where he was, and how he got in). */
+  label?: string;
+  ok: boolean;
+  proofs: Proof[];
+}
+
 export interface Pillar {
   id: PillarId;
   name: string;
   ask: string;
+  /** Every need answered. */
   ok: boolean;
-  /** What answers it, or why nothing does yet. */
-  why: string;
+  needs: Need[];
 }
+
+/** What a neighbour saw on a night he broke the door in: who came down the stairs, by height. */
+export const WITNESS_HEIGHT: Record<string, string> = { low: 'невысокий', mid: 'среднего роста', tall: 'высокий' };
+/** The same, as «видели …» says it. */
+export const WITNESS_SAW: Record<string, string> = { low: 'невысокого человека', mid: 'человека среднего роста', tall: 'высокого человека' };
+
+/** What he opened the door with, as found at his home (the door itself showed how). */
+export const ENTRY_TOOL: Record<Entry, string> = {
+  key: 'связка чужих ключей — один от двери жертвы',
+  pick: 'набор отмычек — царапины на замке от таких же',
+  force: 'фомка — след на косяке от неё',
+};
+
+/** Things he took that the families reported missing (the lab's paper names them): only those can be identified. */
+export const missingItems = (cs: CaseState) => (cs.lab?.results ?? []).filter((x) => x.kind === 'trophy' && x.item);
 
 /** The court's four questions about one person, as the case stands now. */
 export function courtCase(cs: CaseState, run: { interrogated: number[]; searched: number[] }, index: number): Pillar[] {
   const s = cs.suspects[index];
   const say = (t: string) => forPerson(t, s);
+  const need = (proofs: Proof[], label?: string): Need => ({ label, ok: proofs.some((p) => p.ok), proofs });
   const asked = run.interrogated.includes(index);
+  const searched = run.searched.includes(index);
   const cleared = isCleared(cs, index);
   const story = cs.stories?.[index];
   const sampled = (cs.samples ?? []).includes(index);
-  const matches = sampled ? compareLines(cs, index).filter((l) => l.match) : [];
-  const print = sampled && comparable(cs).some((x) => x.kind === 'print') && index === cs.killerIndex;
-  const fibers = (cs.lab?.results ?? []).filter((x) => x.kind === 'fiber');
-  const gloves = (cs.seized?.gloves ?? []).includes(index) && fibers.length > 0;
-  const hints = hintsAt(cs, index);
-  const trophies = (cs.seized?.trophies ?? []).includes(index);
-  const tools = (cs.seized?.tools ?? []).includes(index);
-  const foreign = comparable(cs).length + fibers.length;
-  const answer: Record<PillarId, { ok: boolean; why: string }> = {
-    opportunity: cleared
-      ? { ok: false, why: say('алиби подтверждено: {его|её} там не было.') }
-      : asked
-        ? { ok: true, why: story ? say('на допросе — история, которую никто не подтвердил.') : say('на допросе: алиби нет.') }
-        : { ok: false, why: say('{его|её} не допрашивали: где {он был|она была} той ночью — неизвестно.') },
-    link: trophies
-      ? { ok: true, why: say('у {него|неё} дома — вещи, унесённые из домов жертв.') }
-      : hints > 0
-        ? { ok: true, why: say(`на {него|неё} указывают бумаги по делу (${hints}).`) }
-        : tools
-          ? { ok: true, why: say(cs.mo?.entry === 'key' ? 'у {него|неё} — ключ от двери жертвы.' : 'у {него|неё} — отмычки, как те, что вскрыли замок.') }
-          : { ok: false, why: 'ничто не связывает с убитыми.' },
-    physical: print
-      ? { ok: true, why: say('{его|её} отпечаток на месте преступления.') }
-      : gloves
-        ? { ok: true, why: say('у {него|неё} дома — шерстяные перчатки, ворсинки как на месте.') }
-        : matches.length
-          ? { ok: true, why: say(`группа крови совпала со следами на месте (${matches.length}).`) }
-          : !foreign
-            ? { ok: false, why: 'с мест преступления — ни одного чужого следа.' }
-            : !comparable(cs).length
-              ? { ok: false, why: say('с мест — только ворсинки от перчаток: без самих перчаток сравнивать не с чем.') }
-            : sampled
-              ? { ok: false, why: 'образец не совпал ни с одним следом.' }
-              : { ok: false, why: say('с мест есть чужие следы — но {его|её} образца нет.') },
-    weapon: weaponAt(cs, index)
-      ? { ok: true, why: say('орудие найдено у {него|неё} дома.') }
-      : run.searched.includes(index)
-        ? { ok: false, why: 'обыск орудия не нашёл.' }
-        : { ok: false, why: say('обыска не было. При аресте обыщут — найдут, если {он|она} не успел{|а} избавиться от орудия.') },
+  const mo = cs.mo;
+
+  // Opportunity: no alibi for that night, and a way into the house.
+  const where: Proof = cleared
+    ? { text: say('алиби подтверждено: {его|её} там не было'), ok: false }
+    : asked
+      ? { text: story ? say('алиби нет: история, которую никто не подтвердил') : say('алиби нет'), ok: true }
+      : { text: say('{его|её} не допрашивали'), ok: false };
+  const way: Proof[] = [];
+  if (mo) {
+    const tools = (cs.seized?.tools ?? []).includes(index);
+    way.push({ text: tools ? `у ${say('{него|неё}')} дома: ${ENTRY_TOOL[mo.entry]}` : ENTRY_TOOL[mo.entry].split(' — ')[0] + (searched ? ' — обыск не нашёл' : ''), ok: tools });
+  }
+  const height = lookOf(s, 'height');
+  // The neighbours of every broken door saw the same man: one line for all of them.
+  const seen = cs.lab?.witnesses ?? [];
+  if (seen.length) {
+    const w = seen[0].height;
+    const at = seen.length > 1 ? `жертвы ${seen.map((x) => x.night).join(', ')}` : `жертва ${seen[0].night}`;
+    way.push({ text: `соседи видели ${WITNESS_SAW[w]} (${at})${height && height !== w ? say(' — не похож{|а}') : ''}`, ok: height === w && !cleared });
+  }
+
+  // Link: the victims' own papers name this person, or their things are at this person's home.
+  const hinted = papers(cs).filter((e) => e.kind === 'hint' && e.about === index);
+  const held = cs.seized?.items?.[index] ?? [];
+  const missing = missingItems(cs);
+  const link: Proof[] = [
+    hinted.length ? { text: `бумаги жертв: ${hinted.map((e) => e.title.toLowerCase()).join(', ')}`, ok: true } : { text: say('бумаги жертв, где {он назван|она названа}'), ok: false },
+    ...missing.map((x) => ({ text: `${trophyName(x.item!)} (жертва ${x.night})${held.includes(x.item!) ? say(' — у {него|неё} дома') : ''}`, ok: held.includes(x.item!) })),
+    // Found at his home, but nobody has said yet whose it was.
+    ...held.filter((it) => !missing.some((x) => x.item === it)).map((it) => ({ text: say(`${trophyName(it)} — у {него|неё} дома, чьё — неизвестно`), ok: false })),
+  ];
+
+  // A trace of his body on the scene: his print, saliva of his group, the gloves that left the wool.
+  const trace: Proof[] = [];
+  for (const x of cs.lab?.results ?? []) {
+    const at = `${x.object.toLowerCase()} (жертва ${x.night})`;
+    if (x.kind === 'print') trace.push({ text: `отпечаток: ${at}${sampled ? (index === cs.killerIndex ? ' — совпал' : ' — не совпал') : ''}`, ok: sampled && index === cs.killerIndex });
+    else if (x.kind === 'saliva') trace.push({ text: `слюна, группа ${x.blood}: ${at}${sampled ? (cs.bloods?.[index] === x.blood ? ' — та же группа' : ' — другая группа') : ''}`, ok: sampled && cs.bloods?.[index] === x.blood });
+    else if (x.kind === 'fiber') {
+      const gloves = (cs.seized?.gloves ?? []).includes(index);
+      trace.push({ text: `ворсинки серой шерсти: ${at}${gloves ? ' — перчатки найдены' : ''}`, ok: gloves });
+    }
+  }
+  if (!trace.length) trace.push({ text: 'с мест — ни одного чужого следа', ok: false });
+
+  const weapon: Proof = weaponAt(cs, index)
+    ? { text: say(`${(TRAITS.tool[cs.killer.tool]?.name ?? 'орудие').toLowerCase()} — у {него|неё} дома`), ok: true }
+    : { text: searched ? 'обыск орудия не нашёл' : say('орудие — у {него|неё} дома не искали'), ok: false };
+
+  const needs: Record<PillarId, Need[]> = {
+    opportunity: [need([where], 'Где был' + say('{|а}') + ' той ночью'), need(way, 'Как попал' + say('{|а}') + ' в дом')],
+    link: [need(link)],
+    physical: [need(trace)],
+    weapon: [need([weapon])],
   };
-  return PILLARS.map((p) => ({ ...p, ask: say(p.ask), ...answer[p.id] }));
+  return PILLARS.map((p) => ({ ...p, ask: say(p.ask), needs: needs[p.id], ok: needs[p.id].every((n) => n.ok) }));
 }
 
 /** How many of the court's questions are answered against this person (0..4). */
@@ -301,23 +354,37 @@ export function courtScore(cs: CaseState, run: { interrogated: number[]; searche
   return courtCase(cs, run, index).filter((p) => p.ok).length;
 }
 
-export type CourtOutcome = 'convicted' | 'plea' | 'acquitted';
+/** 4 answered — life; 3 — guilty, a term; 1–2 — a deal on the one episode they can prove; none — he walks. */
+export type CourtOutcome = 'life' | 'convicted' | 'plea' | 'acquitted';
 
 /** What a court makes of so many answers. */
 export function courtOutcome(score: number): CourtOutcome {
-  const c = BALANCE.court;
-  return score >= c.convict ? 'convicted' : score >= c.plea ? 'plea' : 'acquitted';
+  return score >= 4 ? 'life' : score === 3 ? 'convicted' : score >= 1 ? 'plea' : 'acquitted';
 }
 
-/** What the court did, said after it (verdict screens). */
+/** A conviction: the city calms down, the bureau's trust grows. */
+export const convicted = (o: CourtOutcome | undefined) => o === 'life' || o === 'convicted';
+
+/** The sentence, said after it (verdict screens). */
 export const COURT_DONE: Record<CourtOutcome, [he: string, she: string]> = {
-  convicted: ['осуждён', 'осуждена'],
-  plea: ['сделка, признал часть', 'сделка, признала часть'],
+  life: ['пожизненное заключение', 'пожизненное заключение'],
+  convicted: ['осуждён на 15 лет', 'осуждена на 15 лет'],
+  plea: ['сделка, 6 лет — признал один эпизод', 'сделка, 6 лет — признала один эпизод'],
   acquitted: ['оправдан', 'оправдана'],
 };
 
+/** The forecast (court file, arrest). */
 export const COURT_WORDS: Record<CourtOutcome, string> = {
-  convicted: 'осудят',
-  plea: 'сделка, признает часть',
+  life: 'пожизненное',
+  convicted: '15 лет',
+  plea: 'сделка, 6 лет',
   acquitted: 'оправдают',
+};
+
+/** The sentence in a word, for a stamp. */
+export const COURT_STAMP: Record<CourtOutcome, string> = {
+  life: 'ПОЖИЗНЕННО',
+  convicted: '15 ЛЕТ',
+  plea: 'СДЕЛКА',
+  acquitted: 'ОПРАВДАН',
 };

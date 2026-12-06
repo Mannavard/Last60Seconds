@@ -3,7 +3,6 @@ import { labShort } from '../../components/LabPaper';
 import { inPlay, isCleared } from '../../../core/caseGen';
 import type { Run } from '../../../core/run';
 import { spriteUrl } from '../../../render/sprites';
-import { BALANCE } from '../../../data/balance';
 import type { ComponentChildren } from 'preact';
 
 /** Where a sample matches the lab's traces, in one short line (empty when nowhere). */
@@ -86,16 +85,23 @@ export function CourtFile({ r, sel, onSel, act }: { r: Run; sel: number | null; 
                   <span class="jd-court__box">{p.ok ? '✓' : '✗'}</span>
                   <span>
                     <b>{p.name}</b> <i>{p.ask}</i>
-                    <span class="jd-court__why">{p.why}</span>
+                    {p.needs.map((n, k) => (
+                      <span key={k} class="jd-court__need">
+                        {n.label && <em class={n.ok ? 'jd-court__lbl--ok' : ''}>{n.label}</em>}
+                        {n.proofs.map((pf, j) => (
+                          <span key={j} class={`jd-court__pf${pf.ok ? ' jd-court__pf--ok' : ''}`}>{pf.ok ? '✓' : '·'} {pf.text}</span>
+                        ))}
+                      </span>
+                    ))}
                   </span>
                 </li>
               ))}
             </ol>
             <p class={`jd-court__stamp jd-court__stamp--${outcome}`}>
               {score} из {pillars.length} · {COURT_WORDS[outcome]}
-              {score < BALANCE.court.convict && outcome !== 'acquitted' && <small>дело закроют не до конца</small>}
+              {outcome === 'plea' && <small>{s.she ? 'признает' : 'признает'} один эпизод</small>}
+              {outcome === 'convicted' && <small>часть эпизодов не доказана</small>}
               {outcome === 'acquitted' && <small>{s.she ? 'она выйдет' : 'он выйдет'} на свободу</small>}
-              {!r.searched.includes(s.index) && <small>и обыск при аресте — что найдут, то добавят</small>}
             </p>
             {act && who !== null && act(who)}
           </div>

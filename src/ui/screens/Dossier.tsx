@@ -228,7 +228,6 @@ export function Dossier() {
               <>
                 <p>{confirm.job}. Для суда: {pillars.map((p) => `${p.ok ? '✓' : '✗'} ${p.name.toLowerCase()}`).join(' · ')}.</p>
                 <p class={`court-forecast court-forecast--${courtOutcome(score)}`}>{score} из {pillars.length}: если это он — {COURT_WORDS[courtOutcome(score)]}.</p>
-                {!r.searched.includes(confirm.index) && <p class="dim">При аресте дом обыщут — что найдут, добавят к делу.</p>}
               </>
             );
           })() : (

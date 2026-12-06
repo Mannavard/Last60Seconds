@@ -39,6 +39,6 @@ export const PERKS: Record<PerkId, PerkDef> = {
   secondLook: { id: 'secondLook', name: 'Последний взгляд', desc: 'Погибнув, запоминаешь 2 наблюдения, а не одно.' },
   quietWatch: { id: 'quietWatch', name: 'Незаметный взгляд', desc: 'Наблюдение настораживает его на 5%, а не на 15%.' },
   quietAsk: { id: 'quietAsk', name: 'Тихий допрос', desc: 'Допрос настораживает его на 15%, а не на 25%.' },
-  friendlyWarrant: { id: 'friendlyWarrant', name: 'Ордер по знакомству', desc: 'Обыск настораживает его на 35%, а не на 60%.' },
+  friendlyWarrant: { id: 'friendlyWarrant', name: 'Ордер по знакомству', desc: 'Обыск настораживает его на 25%, а не на 45%.' },
 };
 

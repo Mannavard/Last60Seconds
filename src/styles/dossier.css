@@ -150,6 +150,6 @@
 .alert-bar__label { position: absolute; inset: 0; display: grid; place-items: center; font-size: 11px; color: #fff; }
 /* The arrest: what the court will make of it (core/court.ts). */
 .court-forecast { margin: 6px 0; padding: 4px 8px; border-left: 4px solid currentColor; font-weight: 600; }
-.court-forecast--convicted { color: var(--ok); }
+.court-forecast--life, .court-forecast--convicted { color: var(--ok); }
 .court-forecast--plea { color: var(--warn); }
 .court-forecast--acquitted { color: var(--red); }

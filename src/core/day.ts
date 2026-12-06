@@ -5,7 +5,8 @@ import { HOUSE_ALIBIS, HOUSE_HINTS, SEARCH_EMPTY } from '../data/evidence';
 import { Rng } from './rng';
 import { FINAL_CASE } from '../data/cases';
 import type { Run } from './run';
-import { courtOn, keepChance, sampleText, trophiesTaken } from './court';
+import { courtOn, keepChance, missingItems, sampleText, trophiesTaken } from './court';
+import { trophyName, type Entry } from '../data/court';
 
 /*
  * The day between nights (Part 39): three actions, no daily limit — the only limit is him.
@@ -154,17 +155,20 @@ function seize(run: Run, index: number, note: Evidence, rng: Rng): void {
     seized.gloves = [...seized.gloves.filter((i) => i !== index), index];
     extra.push('В кармане куртки — шерстяные перчатки серой грубой вязки, изъяты.');
   }
-  // How he got in is a fact from the first night: what he opened the doors with is evidence.
-  if ((cs.mo?.entry === 'key' || cs.mo?.entry === 'pick') && kept()) {
+  // How he got in is plain from the door: what he opened it with is evidence.
+  if (cs.mo && kept()) {
     seized.tools = [...(seized.tools ?? []).filter((i) => i !== index), index];
-    extra.push(cs.mo.entry === 'key'
-      ? 'На гвозде у двери — связка чужих ключей; один подошёл к замку жертвы.'
-      : 'В ящике с инструментом — набор отмычек. Царапины на замке жертвы — от такой же.');
+    extra.push(TOOL_FOUND[cs.mo.entry]);
   }
-  const things = trophiesTaken(cs).filter(kept);
+  const things = trophiesTaken(cs).filter(kept).map((t) => t.item!);
   if (things.length) {
     seized.trophies = [...seized.trophies.filter((i) => i !== index), index];
-    extra.push(`В ящике, завёрнуто в газету: ${things.map((t) => t.item).join(', ')}. Изъято для опознания.`);
+    seized.items = { ...(seized.items ?? {}), [index]: things };
+    // Only what the families reported missing can be named as theirs.
+    const known = new Set(missingItems(cs).map((x) => x.item));
+    const named = things.filter((t) => known.has(t));
+    const list = (xs: string[]) => xs.map(trophyName).join(', ');
+    extra.push(`В ящике, завёрнуто в газету: ${list(things)}. ${named.length === things.length ? 'Родные жертв опознали.' : named.length ? `Опознаны: ${list(named)}; чьё остальное — неизвестно.` : 'Чьё — пока неизвестно: о пропаже никто не заявлял.'}`);
   }
   if (extra.length) note.text = `${note.text} ${extra.join(' ')}`;
 }
@@ -185,6 +189,13 @@ export function takeSample(run: Run, index: number, costs: DayCosts = BASE_COSTS
   const note = addNote(run, `Образец: ${person.name}`, { kind: 'note', about: index, text: sampleText(run.cs, index) });
   return { ok: true, note, fled: addNoise(run, costs.sample ?? BALANCE.noise.sample) };
 }
+
+/** What a search finds that he opened the doors with. */
+const TOOL_FOUND: Record<Entry, string> = {
+  key: 'На гвозде у двери — связка чужих ключей; один подошёл к замку жертвы.',
+  pick: 'В ящике с инструментом — набор отмычек. Царапины на замке жертвы — от такой же.',
+  force: 'За шкафом — фомка. Её профиль совпал со следом на косяке жертвы.',
+};
 
 /** A search of his place under the court when the weapon is gone: he was warned, and he cleaned up. */
 const CLEANED = 'орудия нет. В печи — свежая зола, в мусоре — обрывки обгоревшей ткани. Похоже, {он|она} успел{|а} избавиться от лишнего.';

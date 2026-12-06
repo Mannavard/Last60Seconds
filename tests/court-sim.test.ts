@@ -47,35 +47,44 @@ function play(seed: string, dives: number, skill: number, identCost: number) {
     } else picks = rng.shuffle(guessable.length >= 2 ? guessable : all).slice(0, 2);
     sendToLab(cs, n, night.house, did, victim, picks);
   }
-  // The day: identification first, then the court's two quiet actions on him; his home is searched at the arrest.
+  // The day: identification first, then the court's actions on him. Two ways to the arrest: quiet
+  // (ask, sample) and full (and a search of his home at the end, at whatever alertness is left).
   r.alert = identCost;
   const k = cs.killerIndex;
-  const asked = interrogate(r, k);
-  const sampled = takeSample(r, k);
-  const fled = r.alert > BALANCE.alert.flee;
-  const held = structuredClone(r);
-  searchHome(held, k, { watch: 0, ask: 0, search: 0, sample: 0 });
-  const pillars = courtCase(held.cs, held, k);
-  return { survived, pillars: pillars.map((p) => p.ok), fled, ok: asked.ok && sampled.ok };
+  const full = structuredClone(r);
+  interrogate(r, k);
+  takeSample(r, k);
+  const quiet = courtCase(cs, r, k).map((p) => p.ok);
+  // The full way searches first, while he's calmest.
+  searchHome(full, k);
+  interrogate(full, k);
+  takeSample(full, k);
+  const fled = full.alert > BALANCE.alert.flee;
+  return { survived, quiet, full: courtCase(full.cs, full, k).map((p) => p.ok), fled, entry: cs.mo!.entry };
 }
 
 describe.skipIf(!SIM)('court balance sweep', () => {
   it('prints how often each question is answered', { timeout: 600_000 }, () => {
+    const pct = (x: number, n: number) => `${Math.round((x / n) * 100)}%`;
     for (const [dives, skill] of [[2, 0.5], [3, 0.6], [4, 0.6]] as const) {
-      for (const ident of [0, 40, 60]) {
+      for (const ident of [0, 20, 40]) {
         const N = 200;
-        const hit = [0, 0, 0, 0];
-        let four = 0, fled = 0, surv = 0, free = 0;
+        const hit = { quiet: [0, 0, 0, 0], full: [0, 0, 0, 0] };
+        const tiers = { quiet: [0, 0, 0, 0, 0], full: [0, 0, 0, 0, 0] };
+        let fled = 0, surv = 0;
         for (let i = 0; i < N; i++) {
           const g = play(`s${i}`, dives, skill, ident);
-          g.pillars.forEach((ok, j) => (hit[j] += ok ? 1 : 0));
-          if (g.pillars.every(Boolean) && !g.fled) four++;
+          for (const way of ['quiet', 'full'] as const) {
+            g[way].forEach((ok, j) => (hit[way][j] += ok ? 1 : 0));
+            tiers[way][g[way].filter(Boolean).length]++;
+          }
           if (g.fled) fled++;
-          if (g.pillars.filter(Boolean).length < BALANCE.court.plea) free++;
           surv += g.survived;
         }
-        const pct = (x: number) => `${Math.round((x / N) * 100)}%`;
-        console.log(`dives ${dives} skill ${skill} ident ${ident}: survived ${(surv / N).toFixed(1)}/${dives} · opp ${pct(hit[0])} link ${pct(hit[1])} phys ${pct(hit[2])} weapon ${pct(hit[3])} · 4/4 ${pct(four)} · acquitted ${pct(free)} · fled ${pct(fled)}`);
+        for (const way of ['quiet', 'full'] as const) {
+          const t = tiers[way];
+          console.log(`dives ${dives} ident ${ident} ${way.padEnd(5)}: surv ${(surv / N).toFixed(1)} · opp ${pct(hit[way][0], N)} link ${pct(hit[way][1], N)} phys ${pct(hit[way][2], N)} weap ${pct(hit[way][3], N)} · life ${pct(t[4], N)} 15y ${pct(t[3], N)} deal ${pct(t[1] + t[2], N)} free ${pct(t[0], N)}${way === 'full' ? ` · fled ${pct(fled, N)}` : ''}`);
+        }
       }
     }
   });

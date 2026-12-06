@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
-import { COURT_DONE, haulOf } from '../../core/court';
+import { convicted, COURT_DONE, COURT_STAMP, COURT_WORDS, haulOf } from '../../core/court';
 import { weaponAt } from '../../core/caseGen';
 import { sfx } from '../../audio/sfx';
 import { memoryMotif } from '../../audio/music';
@@ -110,7 +110,7 @@ function CaseStep({ c, next }: { c: Ctx; next: () => void }) {
   const height = killer.height === 'low' ? 'невысокого роста' : killer.height === 'tall' ? 'высокого роста' : 'среднего роста';
   const court = v.kind === 'solved' ? v.court : undefined;
   const haul = v.kind === 'solved' && court ? v.haul ?? haulOf(r.cs, v.suspect) : [];
-  const weaponFound = v.kind === 'solved' && (weaponAt(r.cs, v.suspect) || Boolean(v.arrestSearch?.startsWith(r.cs.weapon)));
+  const weaponFound = v.kind === 'solved' && weaponAt(r.cs, v.suspect);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Enter') next(); };
     window.addEventListener('keydown', onKey);
@@ -141,7 +141,7 @@ function CaseStep({ c, next }: { c: Ctx; next: () => void }) {
           </table>
           {c.training ? <Stamp cls="k-cstamp" color="blue">{ok ? 'ЗАЧТЕНО' : 'НЕ ЗАЧТЕНО'}</Stamp>
             : court === 'acquitted' ? <Stamp cls="k-cstamp" color="blue">ОПРАВДАН{killer.she ? 'А' : ''}</Stamp>
-            : court === 'plea' ? <Stamp cls="k-cstamp">СДЕЛКА</Stamp>
+            : court ? <Stamp cls="k-cstamp">{COURT_STAMP[court]}</Stamp>
             : ok ? <Stamp cls="k-cstamp">ДЕЛО ЗАКРЫТО</Stamp> : <Stamp cls="k-cstamp" color="blue">ГЛУХАРЬ</Stamp>}
         </div>
         <div class="f-paper k-concl" style={rot(1.4)}>
@@ -155,7 +155,7 @@ function CaseStep({ c, next }: { c: Ctx; next: () => void }) {
               {ok && court ? (
                 <>
                   <p>{weaponFound ? `При обыске найден ${tool}` : 'Орудие так и не нашли'}{haul.length ? `${weaponFound ? '; изъяты' : '. Изъяты'} ${haul.join(', ')}` : ''}.</p>
-                  <p class={court === 'convicted' ? '' : 'f-dim'}>Приговор: {COURT_DONE[court][killer.she ? 1 : 0]} ({v.kind === 'solved' ? v.proof : 0} из 4).</p>
+                  <p class={convicted(court) ? '' : 'f-dim'}>Приговор: {COURT_DONE[court][killer.she ? 1 : 0]}. Доказано {v.kind === 'solved' ? v.proof : 0} из 4.</p>
                 </>
               ) : ok ? <p>При обыске найден {tool}.</p>
                 : arrested ? <p class="f-dim">Арестован{arrested.she ? 'а' : ''} ошибочно: {arrested.name}</p>
@@ -233,7 +233,7 @@ function moneyRows(c: Ctx, p = progress.value): { rows: Row[]; total: number; si
   if (proofMul < 1) {
     x *= proofMul;
     const label = v.court
-      ? `Для суда ${v.proof} из 4 — ${v.court === 'plea' ? 'сделка с адвокатом' : 'оправдан'}`
+      ? `Суд: ${v.court === 'acquitted' ? COURT_DONE.acquitted[c.killer.she ? 1 : 0] : COURT_WORDS[v.court]} — доказано ${v.proof} из 4`
       : `Доказательств ${v.proof} из 3 — ${v.proof === 0 ? 'суд сомневается' : 'адвокат торгуется'}`;
     rows.push({ label, value: `× ${proofMul}`, bad: true, to: Math.round(x) });
   }
@@ -410,7 +410,7 @@ function LeftPaper({ c }: { c: Ctx }) {
         <article class="np-lead">
           <p class="np-kicker">{ok ? `${place.toUpperCase()} · ПРОИСШЕСТВИЯ` : `${place.toUpperCase()} · ${c.city.toUpperCase()}`}</p>
           <h2 class="np-head">{acquitted ? `СУД ОПРАВДАЛ «${info.title.toUpperCase()}»` : ok ? `«${info.title.toUpperCase()}» ЗА РЕШЁТКОЙ` : 'УБИЙЦА ПОКИНУЛ ГОРОД'}</h2>
-          <p class="np-deck">{acquitted ? 'Улик не хватило: обвиняемый вышел из зала суда свободным' : plea ? 'Сделка со следствием: обвиняемый признал часть эпизодов' : ok ? `Ночи страха закончились арестом` : arrested ? `Пока в камере сидел невиновный, «${info.title}» нашёл новый город` : `Следствие не успело: «${info.title}» нашёл новый город`}</p>
+          <p class="np-deck">{acquitted ? `Улик не хватило: ${she ? 'обвиняемая вышла' : 'обвиняемый вышел'} из зала суда ${she ? 'свободной' : 'свободным'}` : plea ? `Сделка со следствием: ${she ? 'обвиняемая признала' : 'обвиняемый признал'} один эпизод из всей серии` : v.kind === 'solved' && v.court === 'convicted' ? 'Суд дал пятнадцать лет: часть эпизодов доказать не удалось' : v.kind === 'solved' && v.court === 'life' ? 'Приговор — пожизненное заключение: доказан каждый эпизод' : ok ? `Ночи страха закончились арестом` : arrested ? `Пока в камере сидел невиновный, «${info.title}» нашёл новый город` : `Следствие не успело: «${info.title}» нашёл новый город`}</p>
           <div class="np-body">
             <figure class="np-photo">
               {ok ? <Mug k={5} she={she} height={killer.height} cls="np-photo__mug" /> : <div class="np-photo__art"><CasePhoto info={info} /></div>}
@@ -419,7 +419,7 @@ function LeftPaper({ c }: { c: Ctx }) {
             <div class="np-cols">
               {ok ? (
                 <>
-                  <p>{place}: задержан{she ? 'а' : ''} {killer.job}. При обыске изъят {tool}.</p>
+                  <p>{place}: задержан{she ? 'а' : ''} {killer.job}.{v.kind !== 'solved' || !v.court || weaponAt(r.cs, v.suspect) ? ` При обыске изъят ${tool}.` : ' Орудие убийства так и не найдено.'}</p>
                   <p>{paper.mood}</p>
                   <p>В отделе от подробностей отказались: «Следствие продолжается».</p>
                 </>

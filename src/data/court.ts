@@ -49,6 +49,17 @@ export const TROPHY_ITEMS: readonly string[] = [
   'фарфоровую статуэтку',
 ];
 
+/** The same things as they're listed (nominative: «изъяты: …»). */
+export const TROPHY_NAME: Record<string, string> = {
+  'шкатулку с брошью': 'шкатулка с брошью',
+  'гребень с перламутровой ручкой': 'гребень с перламутровой ручкой',
+  'фотографию в латунной рамке': 'фотография в латунной рамке',
+  'карманные часы на цепочке': 'карманные часы на цепочке',
+  'записную книжку в кожаной обложке': 'записная книжка в кожаной обложке',
+  'фарфоровую статуэтку': 'фарфоровая статуэтка',
+};
+export const trophyName = (item: string) => TROPHY_NAME[item] ?? item;
+
 /** Names of furniture on the morning inspection and in lab reports. */
 export const PIECE_NAMES: Record<string, string> = {
   bed: 'Кровать', nightstand: 'Тумбочка', wardrobe: 'Шкаф', furs: 'Шкаф с шубами', closet: 'Стенной шкаф', sofa: 'Диван',

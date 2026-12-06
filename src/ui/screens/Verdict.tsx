@@ -5,6 +5,7 @@ import { memoryMotif } from '../../audio/music';
 import { beginService, MAX_STARS } from '../../core/progress';
 import { BALANCE } from '../../data/balance';
 import type { Verdict as VerdictResult } from '../../core/verdict';
+import { convicted, COURT_STAMP } from '../../core/court';
 import { CASES, caseById, isStoryCase, TRAINING_CASE } from '../../data/cases';
 import { Portrait } from '../office/panels';
 import { LAYERS, LAYER_NAMES, TRAITS, type TraitDef } from '../../data/traits';
@@ -79,20 +80,21 @@ export function Verdict() {
     const next = CASES.find((c) => c.id === v.caseId + 1);
     return (
       <Screen center desk="paper" footer={<Button variant="danger" onClick={toCases}>В ОФИС ▶</Button>}>
-        <h1>{v.court === 'acquitted' ? 'ОПРАВДАН' : v.court === 'plea' ? 'СДЕЛКА' : 'ДЕЛО ЗАКРЫТО'}</h1>
+        <h1>{v.court ? COURT_STAMP[v.court] : 'ДЕЛО ЗАКРЫТО'}</h1>
         <p class="verdict__big">«{info.title}» {v.court === 'acquitted' ? 'на свободе.' : 'пойман.'}</p>
         <p>{killer.name}, {killer.job}.{weaponAt(r.cs, v.suspect) ? ` При обыске найден ${TRAITS.tool[r.cs.killer.tool].name.toLowerCase()}.` : ''}</p>
-        {v.arrestSearch && <p class="dim">Обыск при аресте: {v.arrestSearch}</p>}
         <div class="panel verdict__reward">
           <p>Награда: <b>${v.reward}</b></p>
           <p class="dim">$1000 + $250 × {v.savedNights} сэкономленных погружений</p>
           {v.court ? (
             <p class="dim">
-              {v.court === 'convicted'
-                ? 'Суд получил ответ на все четыре вопроса: был там, связан с жертвами, оставил след, орудие при нём. Приговор обвинительный.'
-                : v.court === 'plea'
-                  ? `Для суда — ${v.proof} из 4. Адвокат выторговал сделку: он признал часть. Награду урезали.`
-                  : `Для суда — ${v.proof} из 4. Улик не хватило: его оправдали. Он вышел из зала — и он вернётся.`}
+              {v.court === 'life'
+                ? 'Суд получил ответ на все четыре вопроса: был там, связан с жертвами, оставил след, орудие при нём. Пожизненное.'
+                : v.court === 'convicted'
+                  ? `Доказано ${v.proof} из 4: виновен, но не во всём. Пятнадцать лет.`
+                  : v.court === 'plea'
+                    ? `Доказано ${v.proof} из 4. Адвокат выторговал сделку: он признал один эпизод. Награду урезали.`
+                    : 'Не доказано ничего. Его оправдали. Он вышел из зала — и он вернётся.'}
             </p>
           ) : (
           <p class="dim">
@@ -125,7 +127,7 @@ export function Verdict() {
           </div>
         )}
         <Memories list={v.memories} />
-        {v.flawless && (v.court ? v.court === 'convicted' : v.proof > 0) && <p class="verdict__unlock">Ни одной смерти при погружении — репутация растёт: {starLine}</p>}
+        {v.flawless && (v.court ? convicted(v.court) : v.proof > 0) && <p class="verdict__unlock">Ни одной смерти при погружении — репутация растёт: {starLine}</p>}
         <Aftermath v={v} />
         <Debrief r={r} />
         {progress.value.perkOffer.length > 0 && (
