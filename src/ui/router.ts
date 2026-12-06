@@ -8,6 +8,7 @@ export type ScreenId =
   | 'briefing'
   | 'night'
   | 'dossier'
+  | 'court'
   | 'verdict'
   | 'encyclopedia'
   | 'office';
@@ -21,7 +22,7 @@ export const route = signal<Route>({ id: 'menu' });
 const stack: Route[] = [];
 
 /** Screens where the phone's Back button must not leave (mid-night, results). */
-const NO_BACK: ReadonlySet<ScreenId> = new Set(['night', 'verdict']);
+const NO_BACK: ReadonlySet<ScreenId> = new Set(['night', 'court', 'verdict']);
 
 function pushBrowserEntry(): void {
   try {

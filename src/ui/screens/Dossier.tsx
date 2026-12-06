@@ -116,7 +116,8 @@ export function Dossier() {
 
   const finish = (suspect: number | null) => {
     const verdict = closeCase(suspect);
-    reset('verdict', { verdict });
+    // A right arrest under the court is heard first (screens/Court.tsx); the agent may walk out.
+    reset(verdict?.kind === 'solved' && verdict.court ? 'court' : 'verdict', { verdict });
   };
 
   const showDay = (title: string, res: DayResult) =>
