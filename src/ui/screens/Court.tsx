@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
-import courtArt from '../../assets/court.webp';
-import courtArtSmall from '../../assets/court-sm.webp';
+import courtDock from '../../assets/court-dock.webp';
+import courtF from '../../assets/court-f.webp';
+import courtFSmall from '../../assets/court-f-sm.webp';
+import courtM from '../../assets/court-m.webp';
+import courtMSmall from '../../assets/court-m-sm.webp';
 import { sfx } from '../../audio/sfx';
 import { hearing, indictment, SPEAKERS, type Episode, type Speaker } from '../../core/hearing';
 import type { Verdict } from '../../core/verdict';
@@ -11,13 +14,29 @@ import { arrows, Button } from '../components/Button';
 import { reset, route } from '../router';
 import { useDesktop } from '../useDesktop';
 
-/** Where each of them sits on `art/court.jpg` (percent of width/height: x, y, w, h). */
+/**
+ * How full the public benches are: one day by how loud the case was (`art/court-m-few.jpg`,
+ * `art/court-m-full.jpg` wait for that). For now every hearing draws a half-full room.
+ */
+export type Crowd = 'few' | 'some' | 'full';
+
+/** The room, by who sits in the dock (`art/court-m.jpg`, `art/court-f.jpg`): desk and phone sizes. */
+const ROOM: Record<'m' | 'f', Partial<Record<Crowd, readonly [string, string]>>> = {
+  m: { some: [courtM, courtMSmall] },
+  f: { some: [courtF, courtFSmall] },
+};
+const roomArt = (she: boolean, crowd: Crowd = 'some') => {
+  const r = ROOM[she ? 'f' : 'm'];
+  return r[crowd] ?? r.some!;
+};
+
+/** Where each of them sits on the room's art (percent of width/height: x, y, w, h). */
 const SEATS: Record<Speaker | 'door', readonly [number, number, number, number]> = {
-  judge: [40.5, 20, 19, 40],
-  prosecutor: [24.5, 55, 15.5, 36],
-  defence: [60.5, 58, 13.5, 33],
-  clerk: [63, 36, 15, 23],
-  accused: [6.5, 40, 9, 26],
+  judge: [40.5, 18, 19, 42],
+  prosecutor: [60, 54, 15, 37],
+  defence: [24.5, 53, 15.5, 38],
+  clerk: [63, 29, 15, 30],
+  accused: [7.5, 42, 10.5, 31],
   door: [79.5, 12, 16, 37],
 };
 
@@ -81,13 +100,17 @@ export function Court() {
     return { left: `${x}%`, top: `${y}%`, width: `${w}%`, height: `${h}%` };
   };
   const p = data.paper;
+  const art = roomArt(v.kind === 'solved' && Boolean(r.cs.suspects[v.suspect]?.she));
+  const free = v.kind === 'solved' && v.court === 'acquitted' && last;
 
   return (
     <div class={`court ${desk ? 'court--desk' : 'court--phone'}`}>
       <div class="court-stage">
         <div class="court-art" onClick={next}>
-          <img src={desk ? courtArt : courtArtSmall} alt="" draggable={false} data-overlap-ok />
-          <div class={`court-accused${v.kind === 'solved' && v.court === 'acquitted' && last ? ' court-accused--out' : ''}`} aria-hidden="true"><i /><i /></div>
+          <img src={art[desk ? 0 : 1]} alt="" draggable={false} data-overlap-ok />
+          {/* Acquitted, he walks: the dock empties. */}
+          {free && <img class="court-dock" src={courtDock} alt="" draggable={false} data-overlap-ok />}
+          <div class={`court-accused${free ? ' court-accused--out' : ''}`} aria-hidden="true"><i /><i /></div>
           <div key={at} class={`court-light court-light--${line.who}`} style={seat(line.who)} aria-hidden="true" />
           <button type="button" class="court-spot court-spot--paper" style={seat('prosecutor')} onClick={(e) => { e.stopPropagation(); setPaper((x) => !x); }} aria-label="Обвинительное заключение" />
           <button type="button" class="court-spot court-spot--door" style={seat('door')} onClick={(e) => { e.stopPropagation(); leave(); }} aria-label="Покинуть здание суда">
