@@ -70,6 +70,9 @@ const NOT_FOUND: Record<Entry, string> = {
   force: 'Дверь выбили ногой — но ботинок с таким рисунком у {него|неё} не нашли.',
 };
 
+/** The «where was he» answer is a lie the archive caught (core/court.ts), not a bare «no alibi». */
+const lied = (where: { ok: boolean; proofs: { ok: boolean; text: string }[] }) => where.ok && where.proofs.some((x) => x.ok && x.text.startsWith('солгал'));
+
 /** What the defence says of a question the case doesn't answer. */
 function rebuttal(cs: CaseState, p: Pillar, index: number, sampled: boolean): string {
   const s = cs.suspects[index];
@@ -78,6 +81,7 @@ function rebuttal(cs: CaseState, p: Pillar, index: number, sampled: boolean): st
   if (id === 'opportunity') {
     const where = p.needs[0];
     if (!where.ok) return say('Где {мой подзащитный был|моя подзащитная была} в ночь убийства? {Его|Её} даже не спросили.');
+    if (lied(where)) return say(`Спутал{|а} ночи — через столько лет немудрено. Но как {он|она} попал{|а} в дом? ${cs.mo ? NOT_FOUND[cs.mo.entry] : ''}`).trim();
     return say(`Алиби нет — допустим. Но как {он|она} попал{|а} в дом? ${cs.mo ? NOT_FOUND[cs.mo.entry] : ''}`).trim();
   }
   if (id === 'link') return say('Что связывает {моего подзащитного|мою подзащитную} с убитыми? Ни одной бумаги, ни одной их вещи.');
@@ -174,6 +178,8 @@ function exchange(cs: CaseState, p: Pillar, index: number): [string, string] | n
         force: 'Но не у каждого подошва совпадает со следом на выбитой двери.',
       };
       const [where, way] = p.needs.map((n) => n.ok);
+      // The archive caught his story out: the defence calls it a slip of memory.
+      if (lied(p.needs[0])) return ['Через столько лет люди путают ночи. Ошибиться — не преступление.', say('Ошибиться можно. Но ту ночь {он|она} назвал{|а} сам{|а} — и рассказал{|а} то, чего не было.')];
       // Only no alibi: light, and the prosecutor knows it.
       if (!way || !cs.mo) return ['Алиби нет у половины города: люди спят по ночам одни.', 'Согласна. Поэтому обвинение на этом не останавливается.'];
       return [where ? 'Алиби нет у половины города: люди спят по ночам одни.' : say('Мало ли что лежит дома. Это не значит, что {мой подзащитный был|моя подзащитная была} там той ночью.'), back[cs.mo.entry]];

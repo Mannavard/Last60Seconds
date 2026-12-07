@@ -13,6 +13,7 @@ import type { Run } from './run';
 import { FINAL_CASE, TRAINING_CASE } from '../data/cases';
 import { ROOM_NAMES } from '../data/rooms';
 import { TRAITS } from '../data/traits';
+import { nthMurder } from '../data/evidence';
 
 /** How he works: the same every night of the case. */
 export interface Modus {
@@ -337,6 +338,11 @@ export interface Proof {
   there?: boolean;
   /** What it proves of the episode, in a few words. */
   why?: string;
+  /**
+   * Talk, not a thing: no alibi, a lie the archive caught, the street he lived on. It adds weight, but on
+   * talk alone nobody is charged — a deal needs at least one thing (a trace, a paper, a tool, her things).
+   */
+  soft?: boolean;
 }
 
 /** One thing a question needs; any of its proofs answers it. */
@@ -391,10 +397,16 @@ export function courtCase(cs: CaseState, run: { interrogated: number[]; searched
 
   // Opportunity: no alibi for that night, and a way into the house.
   const W = BALANCE.court.weights;
+  // The archive (core/day.ts askArchive): his story refuted by the papers of those years; the street he lived on.
+  const filed = (cs.archive ?? []).filter((f) => f.who === index);
+  const lie = filed.find((f) => f.lie)?.lie;
+  const near = filed.find((f) => f.near)?.near;
   const where: Proof = cleared
     ? { text: say('алиби подтверждено: {его|её} там не было'), ok: false }
+    : lie
+      ? { text: say(`солгал{|а} следствию о ночи ${nthMurder(lie)}: архив опроверг {его|её} историю`), ok: true, weight: W.lie, credit: say('солгал{|а} о том, где {был|была}'), soft: true }
     : asked
-      ? { text: story ? say('алиби нет: история, которую никто не подтвердил') : say('алиби нет'), ok: true, weight: W.alibi, credit: 'алиби нет' }
+      ? { text: story ? say('алиби нет: история, которую никто не подтвердил') : say('алиби нет'), ok: true, weight: W.alibi, credit: 'алиби нет', soft: true }
       : { text: say('{его|её} не допрашивали'), ok: false };
   const way: Proof[] = [];
   if (mo) {
@@ -409,6 +421,7 @@ export function courtCase(cs: CaseState, run: { interrogated: number[]; searched
   const missing = missingItems(cs);
   const link: Proof[] = [
     hinted.length ? { text: `бумаги жертв: ${hinted.map((e) => e.title.toLowerCase()).join(', ')}`, ok: true, weight: W.papers, credit: say('бумаги жертв называют {его|её}') } : { text: say('бумаги жертв, где {он назван|она названа}'), ok: false },
+    ...(near ? [{ text: say(`в годы убийств жил{|а} или работал{|а} рядом с жертвой (погружение ${near}) — по архиву`), ok: true, weight: W.near, credit: say('жил{|а} рядом с жертвой'), soft: true }] : []),
     ...missing.map((x) => ({ text: `${trophyName(x.item!)} (погружение ${x.night})${held.includes(x.item!) ? say(' — у {него|неё} дома') + (lawless ? NO : '') : ''}`, ok: held.includes(x.item!) && !lawless, weight: W.trophy, credit: say(`${trophyName(x.item!)} жертвы у {него|неё} дома`), group: 'trophy', act: true, night: x.night, why: say(`${trophyName(x.item!)} жертвы у {него|неё} дома`) })),
     // He let slip in the interrogation room what only the man who was there knows (core/interrogation.ts).
     ...(cs.room?.[index]?.slip ? [{ text: say(`на допросе проговорил{ся|ась}: знал{|а}, что ${cs.room[index].slip!.fact} — в том, что публиковали, этого не было`), ok: true, weight: W.slip, credit: say('проговорил{ся|ась} на допросе'), act: true, night: cs.room[index].slip!.night, why: say('проговорил{ся|ась} на допросе') }] : []),
@@ -539,7 +552,8 @@ export function caseVerdict(cs: CaseState, run: { interrogated: number[]; search
   const eps = episodes(cs, run, index);
   const proven = eps.filter((e) => e.proof).length;
   const weight = courtScore(cs, run, index);
-  const outcome: CourtOutcome = proven >= BALANCE.court.episodes.life ? 'life' : proven ? 'convicted' : weight >= BALANCE.court.weigh.plea ? 'plea' : 'acquitted';
+  const thing = courtCase(cs, run, index).some((p) => p.needs.some((n) => n.proofs.some((x) => x.ok && !x.soft)));
+  const outcome: CourtOutcome = proven >= BALANCE.court.episodes.life ? 'life' : proven ? 'convicted' : thing && weight >= BALANCE.court.weigh.plea ? 'plea' : 'acquitted';
   return { outcome, proven, total: eps.length };
 }
 

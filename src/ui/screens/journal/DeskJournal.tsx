@@ -8,7 +8,7 @@ import { courtOn } from '../../../core/court';
 import { Fragment } from 'preact';
 import { useEffect } from 'preact/hooks';
 import { contradicts, fitsJournal, hintsAt, isCleared, isLocked, knownTrait, lookContradicts, lookMark, lookOf, LOOKS, markOf, papers, pickedLook, pickedTrait, weaponAt, type Evidence, type LookId, type Mark, type Suspect } from '../../../core/caseGen';
-import { statementOf } from '../../../core/day';
+import { archiveOn, statementOf } from '../../../core/day';
 import type { Observation } from '../../../core/observe';
 import type { Run } from '../../../core/run';
 import { BALANCE } from '../../../data/balance';
@@ -230,12 +230,15 @@ function traitsOf(r: Run, s: Suspect): Facts[] {
     return { layer: l, head: LAYER_NAMES[l], name: traitDef(l, own).name, cls, unknown: false };
   });
 }
-function statusOf(r: Run, s: Suspect): { text: string; clear: boolean } | null {
-  if (isCleared(r.cs, s.index)) return { text: 'алиби подтверждено', clear: true };
+/** The stamp on a card (`text`) and the line in his file (`file`). */
+function statusOf(r: Run, s: Suspect): { text: string; file: string; clear: boolean } | null {
+  if (isCleared(r.cs, s.index)) return { text: 'алиби подтверждено', file: 'алиби подтверждено', clear: true };
+  // The archive caught his story out (core/day.ts askArchive): that outweighs anything he said.
+  if (archiveOn(r, s.index).some((f) => f.lie)) return { text: s.she ? 'солгала' : 'солгал', file: `архив: ${s.she ? 'солгала' : 'солгал'} о той ночи`, clear: false };
   const st = statementOf(r, s.index);
-  if (st === 'story') return { text: 'история', clear: false };
-  if (st === 'none') return { text: 'алиби нет', clear: false };
-  if (r.searched.includes(s.index)) return { text: 'обыскан', clear: false };
+  if (st === 'story') return { text: 'история', file: `допрошен${s.she ? 'а' : ''}: история`, clear: false };
+  if (st === 'none') return { text: 'алиби нет', file: `допрошен${s.she ? 'а' : ''}: алиби нет`, clear: false };
+  if (r.searched.includes(s.index)) return { text: 'обыскан', file: s.she ? 'обыскана' : 'обыскан', clear: false };
   return null;
 }
 
@@ -295,14 +298,14 @@ export function SuspectFile({ r, s, onClose, onStrike }: { r: Run; s: Suspect; o
         <div>
           <h3>{s.name}</h3>
           <p class="dim">{s.job}</p>
-          {st && <span class={`alibi ${st.clear ? 'alibi--clear' : 'alibi--none'}`}>{st.clear ? st.text : `допрошен: ${st.text}`}</span>}
+          {st && <span class={`alibi ${st.clear ? 'alibi--clear' : 'alibi--none'}`}>{st.file}</span>}
           {hints > 0 && <span class="suspect__hint">⚑ намёк{hints > 1 ? ` ×${hints}` : ''}</span>}
           {weaponAt(cs, s.index) && <span class="suspect__hint">⚑ орудие найдено</span>}
         </div>
         <button class="jd-file__x" type="button" aria-label="Закрыть" onClick={onClose}>✕</button>
       </div>
       <table class="jd-cmp">
-        <thead><tr><th /><th>НА ДОСКЕ</th><th>У НЕГО</th><th /></tr></thead>
+        <thead><tr><th /><th>НА ДОСКЕ</th><th>{s.she ? 'У НЕЁ' : 'У НЕГО'}</th><th /></tr></thead>
         <tbody>
           {rows.map((x) => (
             <tr key={x.head}>

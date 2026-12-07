@@ -32,7 +32,26 @@ export interface Suspect {
  *  - fact: the second find in a house (Part 47) — gives away the person's fear (a prescription, a note);
  *  - note: nothing either way ("no alibi", "the search found nothing").
  */
-export type Story = { claim: string; proof?: string };
+/** `night` — the murder the story is about, set when it is told (the n-th dive). */
+export type Story = { claim: string; proof?: string; refute?: string; night?: number };
+
+/**
+ * What Арчи dug out of the archive about a person (core/day.ts askArchive): an alibi record, a lie
+ * (the archive refutes his story), the years he lived by a victim's house, or nothing. `night` — the
+ * dive the request was made after; `told` — he had told his story by then (before that there's
+ * nothing to check it against).
+ */
+export interface ArchiveFind {
+  who: number;
+  night: number;
+  told: boolean;
+  /** A record of the time put him somewhere else: out of the case. */
+  alibi?: boolean;
+  /** The dive whose night his story is about, and the archive says it couldn't have been. */
+  lie?: number;
+  /** The dive whose victim he lived or worked next to in those years. */
+  near?: number;
+}
 
 export type EvidenceKind = 'alibi' | 'hint' | 'proof' | 'fact' | 'note';
 
@@ -116,6 +135,8 @@ export interface CaseState {
   rh?: Rh[];
   /** The interrogation room (core/interrogation.ts), by person: asked for consent, papers shown, what slipped out. */
   room?: Record<number, Room>;
+  /** Requests to the archive (Арчи), in order. Old saves lack it. */
+  archive?: ArchiveFind[];
 }
 
 /**
@@ -242,12 +263,12 @@ function dayStatements(rng: Rng, suspects: readonly Suspect[], killerIndex: numb
   for (const s of suspects) {
     const story: StoryDef = stories[s.index % stories.length];
     if (s.index === killerIndex) {
-      if (rng.chance(d.killerStoryChance)) told[s.index] = { claim: story.claim };
+      if (rng.chance(d.killerStoryChance)) told[s.index] = { claim: story.claim, refute: story.refute };
       continue;
     }
     const roll = rng.next();
     if (roll < d.provenChance) alibis[s.index] = lines[s.index % lines.length];
-    else if (roll < d.provenChance + d.storyChance) told[s.index] = rng.chance(d.storyProofChance) ? { ...story } : { claim: story.claim };
+    else if (roll < d.provenChance + d.storyChance) told[s.index] = rng.chance(d.storyProofChance) ? { claim: story.claim, proof: story.proof } : { claim: story.claim, refute: story.refute };
   }
   return { alibis, stories: told };
 }
@@ -265,7 +286,7 @@ export function fitTexts(cs: CaseState): void {
   const who = (i: number) => cs.suspects[i] ?? {};
   for (const [i, t] of Object.entries(cs.alibis)) cs.alibis[+i] = forPerson(t, who(+i));
   for (const [i, st] of Object.entries(cs.stories ?? {})) {
-    cs.stories![+i] = { ...st, claim: forPerson(st.claim, who(+i)), ...(st.proof ? { proof: forPerson(st.proof, who(+i)) } : {}) };
+    cs.stories![+i] = { ...st, claim: forPerson(st.claim, who(+i)), ...(st.proof ? { proof: forPerson(st.proof, who(+i)) } : {}), ...(st.refute ? { refute: forPerson(st.refute, who(+i)) } : {}) };
   }
   const fit = (e: Evidence): Evidence => ({ ...e, text: forPerson(e.text, who(e.about)) });
   cs.deck = cs.deck.map(fit);

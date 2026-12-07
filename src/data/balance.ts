@@ -40,6 +40,13 @@ export const BALANCE = {
    */
   day: { provenChance: 0.4, storyChance: 0.35, killerStoryChance: 0.65, storyProofChance: 0.6, weaponChance: 0.8, searchAlibiChance: 0.3 },
   /**
+   * Арчи and the archive (core/day.ts askArchive): quiet — paperwork never reaches him — but slow,
+   * `perDive` requests between dives. How often a person turns out to have lived by a victim's house, and how
+   * often an innocent's story the archive can't confirm turns out a lie too (people lie to the police for
+   * their own reasons: an affair, debts, a night they're ashamed of).
+   */
+  archive: { perDive: 1, nearKiller: 0.6, nearOther: 0.25, innocentLie: 0.5 },
+  /**
    * How much each day action alarms him, %: whoever it's about, it reaches him. Watching is the quietest
    * (only a fear to see), asking louder (a statement too), searching the loudest (the weapon).
    * With a perk each drops to its floor: 15 → 5, 25 → 15, 60 → 35.
@@ -90,6 +97,10 @@ export const BALANCE = {
      */
     weights: {
       alibi: 1,
+      /** The archive refutes his story: he lied about where he was. */
+      lie: 2,
+      /** He lived or worked by a victim's house in those years. */
+      near: 1,
       key: 3,
       pick: 2,
       force: 2,
@@ -112,10 +123,10 @@ export const BALANCE = {
     /**
      * A warrant (core/warrant.ts) weighs its grounds, never counts them: a sample that matched a trace or a
      * slip of what only the man who was there knows signs alone; a paper needs something more; no alibi and
-     * a trace from a scene only add. `need` — the weight he signs at (`friendly` — a judge you know).
+     * a trace from a scene only add; so do a lie the archive caught and the years he lived by a victim. `need` — the weight he signs at (`friendly` — a judge you know).
      * Without something that ties the person to the case he never signs. A refusal costs nothing.
      */
-    warrant: { sample: 3, slip: 3, paper: 2, alibi: 1, trace: 1, need: 3, friendly: 2 },
+    warrant: { sample: 3, slip: 3, paper: 2, alibi: 1, lie: 2, near: 1, trace: 1, need: 3, friendly: 2 },
     /**
      * The interrogation room: an innocent lets you in without a warrant this often (he never does);
      * each paper shown costs `press`% (now he knows what you have), at most `shows` a visit; he lets

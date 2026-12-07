@@ -4,6 +4,7 @@
  * A search without a warrant finds the same things, but the court won't take them.
  */
 import { BALANCE } from '../data/balance';
+import { nthMurder } from '../data/evidence';
 import { forPerson, isCleared, papers, type CaseState } from './caseGen';
 import { comparable, compareLines, traceMatch } from './court';
 import type { Run } from './run';
@@ -12,7 +13,7 @@ import type { Run } from './run';
 export type Weight = 'hard' | 'soft';
 
 /** What kind of ground it is for a judge (its weight: BALANCE.court.warrant). */
-export type Ground = 'sample' | 'slip' | 'paper' | 'alibi' | 'trace';
+export type Ground = 'sample' | 'slip' | 'paper' | 'alibi' | 'lie' | 'near' | 'trace';
 
 /** One paper on the board that could go into a petition. */
 export interface Basis {
@@ -49,8 +50,18 @@ export function bases(cs: CaseState, run: Pick<Run, 'interrogated'>): Basis[] {
   for (const [i, room] of Object.entries(cs.room ?? {})) {
     if (room.slip) out.push({ id: `slip-${i}`, source: 'допрос', text: `${name(+i)}: проговорил${cs.suspects[+i].she ? 'ась' : 'ся'} — ${room.slip.fact}`, about: +i, weight: 'hard', ground: 'slip' });
   }
+  // The archive: a lie it caught stands in for the bare «no alibi»; the street he lived on adds a little.
+  const lied = new Set<number>();
+  for (const f of cs.archive ?? []) {
+    const he = (t: string) => forPerson(t, cs.suspects[f.who]);
+    if (f.lie && !lied.has(f.who)) {
+      lied.add(f.who);
+      out.push({ id: `lie-${f.who}`, source: 'архив', text: he(`${name(f.who)}: солгал{|а} о ночи ${nthMurder(f.lie)}`), about: f.who, weight: 'hard', ground: 'lie' });
+    }
+    if (f.near && !out.some((b) => b.id === `near-${f.who}`)) out.push({ id: `near-${f.who}`, source: 'архив', text: he(`${name(f.who)}: жил{|а} рядом с жертвой (погружение ${f.near})`), about: f.who, weight: 'soft', ground: 'near' });
+  }
   for (const i of run.interrogated) {
-    if (isCleared(cs, i)) continue;
+    if (isCleared(cs, i) || lied.has(i)) continue;
     out.push({ id: `ask-${i}`, source: 'допрос', text: forPerson(`${name(i)}: алиби нет`, cs.suspects[i]), about: i, weight: 'soft', ground: 'alibi' });
   }
   const told = new Set((cs.samples ?? []).flatMap((i) => comparable(cs).filter((x) => traceMatch(cs, i, x)).map((x) => x.id)));
@@ -77,6 +88,8 @@ export function judge(cs: CaseState, all: readonly Basis[], target: number, need
   const say = (t: string) => forPerson(t, cs.suspects[target]);
   const put = grounds(all, target);
   if (!put.some(tie)) {
+    if (put.some((b) => b.ground === 'lie')) return { signed: false, text: say('Соврал{|а} о той ночи — уже кое-что. Но врут и от страха. Что связывает {его|её} с убийствами?') };
+    if (put.some((b) => b.ground === 'near')) return { signed: false, text: 'Жил рядом — там жила половина квартала. Принеси вещь, бумагу — хоть что-то.' };
     const alibi = put.some((b) => b.ground === 'alibi');
     const trace = put.some((b) => b.ground === 'trace');
     return { signed: false, text: say(alibi && trace

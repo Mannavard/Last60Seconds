@@ -33,7 +33,7 @@ export function CourtFile({ r, sel, onSel, act }: { r: Run; sel: number | null; 
   const outcome = judged?.outcome ?? 'acquitted';
   const eps = who === null ? [] : episodes(cs, r, who);
   // Only that he has been in the houses: no more than a deal, however much of it there is.
-  const onlyThere = pillars.some((p) => p.ok) && !judged?.proven;
+  const onlyThere = pillars.some((p) => p.needs.some((n) => n.proofs.some((x) => x.ok && x.there))) && !judged?.proven;
   return (
     <section class="jd-court">
       <div class="jd-court__side">
@@ -113,7 +113,7 @@ export function CourtFile({ r, sel, onSel, act }: { r: Run; sel: number | null; 
             )}
             <p class={`jd-court__stamp jd-court__stamp--${outcome}`}>
               {COURT_WORDS[outcome]}
-              {outcome === 'plea' && <small>{onlyThere ? (s.she ? 'доказано лишь, что бывала в домах' : 'доказано лишь, что бывал в домах') : 'признает один эпизод'}</small>}
+              {outcome === 'plea' && <small>{onlyThere ? (s.she ? 'доказано лишь, что бывала в домах' : 'доказано лишь, что бывал в домах') : 'улики косвенные'}</small>}
               {(outcome === 'convicted' || outcome === 'life') && judged && <small>доказано {episodeWord(judged.proven, judged.total)}</small>}
               {outcome === 'acquitted' && <small>{s.she ? 'она выйдет' : 'он выйдет'} на свободу</small>}
             </p>

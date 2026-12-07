@@ -3,12 +3,12 @@ import { coach, coachTry, journalTab } from '../../state/tutorial';
 import { contradicts, fitsJournal, foundNotes, hintsAt, inPlay, isCleared, isLocked, knownTrait, lookMark, LOOKS, markOf, pickedTrait, profileMatch, weaponAt, type LookId, type Suspect } from '../../core/caseGen';
 import { LOOK_HEADS, LOOK_NAMES, looksLine } from '../../data/suspects';
 import { isLastNight } from '../../core/run';
-import { actionsLeft, alertWord, canAct, fled, statementOf, type DayResult } from '../../core/day';
+import { actionsLeft, alertWord, archiveLeft, canAct, canArchive, fled, statementOf, type DayResult } from '../../core/day';
 import type { Evidence } from '../../core/caseGen';
 import { BALANCE } from '../../data/balance';
 import { LAYERS, LAYER_NAMES, SUSPECT_LAYERS, TRAITS, type LayerId, type TraitDef } from '../../data/traits';
 import { spriteUrl } from '../../render/sprites';
-import { closeCase, currentDayCosts, dayAsk, dayPetition, daySample, daySearch, dayWatch, nextNight, run, toggleLook, toggleMark, toggleSuspect } from '../../state/run';
+import { closeCase, currentDayCosts, dayArchive, dayAsk, dayPetition, daySample, daySearch, dayWatch, nextNight, run, toggleLook, toggleMark, toggleSuspect } from '../../state/run';
 import { caseVerdict, courtCase, courtOn, COURT_WORDS, episodeWord } from '../../core/court';
 import { CourtFile } from './journal/CourtFile';
 import { bases, grounds, hasWarrant } from '../../core/warrant';
@@ -38,7 +38,7 @@ const JTABS: { id: JTab; label: string }[] = [
 export function Dossier() {
   const r = run.value;
   /** What a tap on a suspect card does right now. */
-  const [mode, setMode] = useState<'arrest' | 'watch' | 'ask' | 'search' | 'sample' | null>(null);
+  const [mode, setMode] = useState<'arrest' | 'watch' | 'ask' | 'search' | 'sample' | 'archive' | null>(null);
   const arresting = mode === 'arrest';
   const setArresting = (on: boolean) => setMode(on ? 'arrest' : null);
   const [dayShown, setDayShown] = useState<{ title: string; note: Evidence | null; fled: boolean; error?: string } | null>(null);
@@ -150,6 +150,7 @@ export function Dossier() {
     else if (m === 'ask') toAsk(s.index);
     else if (m === 'search') toSearch(s);
     else if (m === 'sample') showDay(`ОБРАЗЕЦ: ${s.name}`, daySample(s.index));
+    else if (m === 'archive') showDay(`АРХИВ: ${s.name}`, dayArchive(s.index));
     else if (m === 'arrest') setConfirm(s);
     else if (desk) setSel(sel === s.index ? null : s.index);
     else toggleSuspect(s.index);
@@ -162,6 +163,7 @@ export function Dossier() {
     ask: `Кого допросить? +${costs.ask}% к его настороженности.`,
     search: `К кому с обыском? +${costs.search}% — это очень громко.`,
     sample: `Чей образец взять? +${costs.sample ?? BALANCE.noise.sample}% к его настороженности.`,
+    archive: 'Чьи бумаги тех лет поднять? Архив копает тихо — до него это не дойдёт.',
   } as const;
 
   const gone = fled(r);
@@ -193,9 +195,12 @@ export function Dossier() {
   // The tutorial opens the day once the house has had its say (after the second night).
   const dayOpen = !fromNight && (r.tutorial ? cs.night >= 2 : r.observations.length + r.deaths > 0);
   const lesson = Boolean(r.tutorial);
-  const act = (m: 'watch' | 'ask' | 'search' | 'sample') => { setMode(m); setTab('board'); };
+  const act = (m: 'watch' | 'ask' | 'search' | 'sample' | 'archive') => { setMode(m); setTab('board'); };
   const court = courtOn(r);
   const sampleCost = costs.sample ?? BALANCE.noise.sample;
+  // Арчи: quiet, one request between dives (core/day.ts askArchive); not in the lesson.
+  const archiveOpen = !lesson;
+  const archiveWord = archiveLeft(r) ? 'тихо' : 'занят';
   const cap = (t: string) => t[0].toUpperCase() + t.slice(1);
   /** What speaks against a person: his file against the journal, hints, the weapon. */
   const against = (s: Suspect) => {
@@ -226,7 +231,7 @@ export function Dossier() {
             </>
           ) : (
             <>
-              <p class="dim">Настороженность убийцы: {Math.min(r.alert, BALANCE.alert.flee)}%. Он {alertWord(r.alert)}.</p>
+              {!dayShown.title.startsWith('АРХИВ') && <p class="dim">Настороженность убийцы: {Math.min(r.alert, BALANCE.alert.flee)}%. Он {alertWord(r.alert)}.</p>}
               <div class="modal__actions">
                 <Button onClick={() => setDayShown(null)}>ЯСНО</Button>
               </div>
@@ -330,6 +335,7 @@ export function Dossier() {
     const ask = () => (picked ? toAsk(picked.index) : act('ask'));
     const search = () => (picked ? toSearch(picked) : act('search'));
     const sample = () => (picked ? showDay(`ОБРАЗЕЦ: ${picked.name}`, daySample(picked.index)) : act('sample'));
+    const archive = () => (picked ? showDay(`АРХИВ: ${picked.name}`, dayArchive(picked.index)) : act('archive'));
     const arrest = () => (picked ? setConfirm(picked) : (setArresting(true), setDeskTab('board')));
     const hover = (cost: number) => ({ onMouseEnter: () => setGhost(cost), onMouseLeave: () => setGhost(0), onFocus: () => setGhost(cost), onBlur: () => setGhost(0) });
     const deskFooter = fromNight || gone || mode ? footer : (
@@ -343,6 +349,7 @@ export function Dossier() {
                 <button type="button" class="btn" disabled={!canAct(r)} data-act="ask" onClick={ask} {...hover(costs.ask)}>ДОПРОС <small>+{costs.ask}%</small></button>
                 <button type="button" class="btn" disabled={!canAct(r)} data-act="search" onClick={search} {...hover(costs.search)}>ОБЫСК <small>+{costs.search}%</small></button>
                 {court && <button type="button" class="btn" disabled={!canAct(r)} data-act="sample" onClick={sample} {...hover(sampleCost)}>ОБРАЗЕЦ <small>+{sampleCost}%</small></button>}
+                {archiveOpen && <button type="button" class="btn" disabled={!canAct(r)} data-act="archive" onClick={archive}>АРХИВ <small>{archiveWord}</small></button>}
               </div>
             )}
             <Button variant="danger" onClick={arrest}>АРЕСТОВАТЬ</Button>
@@ -391,11 +398,12 @@ export function Dossier() {
           r={r}
           sel={sel}
           onSel={setSel}
-          act={(i) => dayOpen && (!r.interrogated.includes(i) || inRoom(r, i) || !(cs.samples ?? []).includes(i)) && (
+          act={(i) => dayOpen && (!r.interrogated.includes(i) || inRoom(r, i) || !(cs.samples ?? []).includes(i) || (archiveOpen && canArchive(r, i))) && (
             <div class="day__actions jd-court__acts">
               {!r.interrogated.includes(i) && <button type="button" class="btn btn--small" disabled={!canAct(r)} onClick={() => toAsk(i)}>ДОПРОС +{costs.ask}%</button>}
               {inRoom(r, i) && <button type="button" class="btn btn--small" disabled={!canAct(r)} onClick={() => toAsk(i)}>ДОПРОСНАЯ</button>}
               {!(cs.samples ?? []).includes(i) && <button type="button" class="btn btn--small" disabled={!canAct(r)} onClick={() => showDay(`ОБРАЗЕЦ: ${cs.suspects[i].name}`, daySample(i))}>ОБРАЗЕЦ +{sampleCost}%</button>}
+              {archiveOpen && canArchive(r, i) && <button type="button" class="btn btn--small" disabled={!canAct(r)} onClick={() => showDay(`АРХИВ: ${cs.suspects[i].name}`, dayArchive(i))}>АРХИВ · {archiveWord}</button>}
             </div>
           )}
         />
@@ -517,10 +525,11 @@ export function Dossier() {
                 <button type="button" class="btn btn--small" data-act="ask" disabled={!canAct(r)} onClick={() => act('ask')}>ДОПРОС +{costs.ask}%</button>
                 <button type="button" class="btn btn--small" data-act="search" disabled={!canAct(r)} onClick={() => act('search')}>ОБЫСК +{costs.search}%</button>
                 {court && <button type="button" class="btn btn--small" data-act="sample" disabled={!canAct(r)} onClick={() => act('sample')}>ОБРАЗЕЦ +{sampleCost}%</button>}
+                {archiveOpen && <button type="button" class="btn btn--small" data-act="archive" disabled={!canAct(r)} onClick={() => act('archive')}>АРХИВ · {archiveWord}</button>}
               </div>
               <p class="dim day__help">
-                Наблюдение тихо покажет только слабость человека. Допрос — и слабость, и ответ о той ночи, и вычеркнет того, у кого есть бумага: «история» и «алиби нет» бывают и у невиновных, и у него.
-                Обыск у него найдёт орудие, у невиновного — иногда подтверждение его истории.
+                Наблюдение тихо покажет только слабость человека. Допрос — и слабость, и ответ о ночах убийств, и вычеркнет того, у кого есть бумага: «история» и «не помню» бывают и у невиновных, и у него.
+                Архив тихо поднимет бумаги тех лет и сверит историю — один запрос между погружениями. Обыск у него найдёт орудие, у невиновного — иногда подтверждение его истории.
               </p>
               <p class="dim day__help">
                 Каждый допрос и обыск доходит до него. Перевалит за 100% — уедет сразу, и дело провалено.

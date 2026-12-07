@@ -1,7 +1,7 @@
 import { BALANCE } from '../data/balance';
-import { clearSuspect, forPerson, isCleared, noAlibiLine, phobiaSeen, seePhobia, type Evidence } from './caseGen';
+import { clearSuspect, forPerson, isCleared, noAlibiLine, phobiaSeen, seePhobia, type ArchiveFind, type Evidence } from './caseGen';
 import { TRAITS } from '../data/traits';
-import { HOUSE_ALIBIS, HOUSE_HINTS, SEARCH_EMPTY } from '../data/evidence';
+import { ARCHIVE_EMPTY, claimOn, HOUSE_ALIBIS, HOUSE_HINTS, NEAR_LINES, nthMurder, SEARCH_EMPTY } from '../data/evidence';
 import { Rng } from './rng';
 import { FINAL_CASE } from '../data/cases';
 import type { Run } from './run';
@@ -98,7 +98,11 @@ export function interrogate(run: Run, index: number, costs: DayCosts = BASE_COST
   if (alibi) {
     clearSuspect(run.cs, index);
     note = addNote(run, title, { kind: 'alibi', about: index, text: seen(alibi) });
-  } else if (story) note = addNote(run, title, { kind: 'note', about: index, text: seen(story.claim) });
+  } else if (story) {
+    // Asked about every murder, he has a story for one of them: the night the archive can check.
+    story.night ??= new Rng(run.seed).fork(`story-${index}`).int(1, Math.max(1, run.cs.night));
+    note = addNote(run, title, { kind: 'note', about: index, text: seen(claimOn(story.claim, story.night)) });
+  }
   else note = addNote(run, title, { kind: 'note', about: index, text: seen(noAlibiLine(index)) });
   return { ok: true, note, fled: addNoise(run, costs.ask) };
 }
@@ -107,6 +111,83 @@ export function interrogate(run: Run, index: number, costs: DayCosts = BASE_COST
 export function statementOf(run: Run, index: number): 'alibi' | 'story' | 'none' | null {
   if (!run.interrogated.includes(index)) return null;
   return run.cs.alibis[index] ? 'alibi' : run.cs.stories?.[index] ? 'story' : 'none';
+}
+
+/** What the archive holds on a person so far: every request about him, in order. */
+export const archiveOn = (run: Run, index: number): ArchiveFind[] => (run.cs.archive ?? []).filter((f) => f.who === index);
+
+/** Requests to the archive still open before the next dive. Not in the lesson. */
+export function archiveLeft(run: Run): number {
+  if (run.tutorial) return 0;
+  return Math.max(0, BALANCE.archive.perDive - (run.cs.archive ?? []).filter((f) => f.night === run.cs.night).length);
+}
+
+/** He told a story at the interrogation: now the archive has something to check it against. */
+const toldStory = (run: Run, index: number) => Boolean(run.cs.stories?.[index]) && run.interrogated.includes(index);
+
+/** Can Арчи look into this person now (a second request only once he has told his story since). */
+export function canArchive(run: Run, index: number): boolean {
+  const asked = archiveOn(run, index);
+  return !isSelf(run, index) && !isCleared(run.cs, index) && (!asked.length || (toldStory(run, index) && !asked.some((f) => f.told)));
+}
+
+const cap = (t: string) => t[0].toUpperCase() + t.slice(1);
+
+/**
+ * Арчи and the archive: papers of those years about one person — quiet, it never reaches him, but slow
+ * (BALANCE.archive.perDive between dives). A record that puts him somewhere else clears him; a story
+ * he told is checked against what the archive holds (an innocent's holds if there's a paper for it, and
+ * often turns out a lie of his own if not; the killer's never holds); and the archive may show he lived
+ * or worked by one of the victims in those years.
+ */
+export function askArchive(run: Run, index: number): DayResult {
+  if (!canAct(run)) return { ok: false, reason: 'Поздно: он уже уехал.' };
+  const cs = run.cs;
+  const person = cs.suspects[index];
+  const say = (t: string) => forPerson(t, person);
+  if (isSelf(run, index)) return { ok: false, reason: 'Твоё дело Арчи знает наизусть.' };
+  if (isCleared(cs, index)) return { ok: false, reason: say('{Его|Её} алиби уже проверено. {Он|Она} ни при чём.') };
+  if (!canArchive(run, index)) return { ok: false, reason: say('Арчи уже поднял всё, что есть на {него|неё}.') };
+  if (archiveLeft(run) <= 0) return { ok: false, reason: 'Арчи ещё разбирает прошлый запрос. Следующий — после погружения.' };
+  const rng = new Rng(run.seed).fork(`archive-${index}`);
+  const killer = index === cs.killerIndex;
+  const story = cs.stories?.[index];
+  const told = toldStory(run, index);
+  const find: ArchiveFind = { who: index, night: cs.night, told };
+  const title = `Архив: ${person.name}`;
+  const alibi = cs.alibis[index];
+  let note: Evidence;
+  if (alibi) {
+    find.alibi = true;
+    clearSuspect(cs, index);
+    note = addNote(run, title, { kind: 'alibi', about: index, text: `по бумагам тех лет ${alibi}` });
+  } else if (told && story?.proof) {
+    find.alibi = true;
+    clearSuspect(cs, index);
+    note = addNote(run, title, { kind: 'alibi', about: index, text: say('история сходится с бумагами тех лет до минуты. {Он|Она} ни при чём.') });
+  } else {
+    // Which dive's night and street: rolled per person, so asking twice can't change his past.
+    const nights = Math.max(1, cs.night);
+    const lieAt = rng.int(1, nights);
+    const nearAt = rng.int(1, nights);
+    const near = rng.chance(killer ? BALANCE.archive.nearKiller : BALANCE.archive.nearOther);
+    // His story never holds; an innocent's that nothing confirms often doesn't either — for reasons of his own.
+    const liar = killer || rng.chance(BALANCE.archive.innocentLie);
+    const parts: string[] = [];
+    if (told && story?.refute && liar) {
+      find.lie = story.night ?? lieAt;
+      parts.push(say(`солгал{|а} о ночи ${nthMurder(find.lie)}. ${cap(story.refute)}`));
+    } else if (told) parts.push('историю проверить не по чему: бумаг той ночи не сохранилось.');
+    if (near) find.near = nearAt;
+    // Told once already: the second request is about the story only.
+    if (near && !archiveOn(run, index).some((f) => f.near)) {
+      parts.push(say(rng.pick(NEAR_LINES).replace('{n}', String(nearAt))));
+    }
+    if (!parts.length) parts.push(say(ARCHIVE_EMPTY));
+    note = addNote(run, title, { kind: 'note', about: index, text: parts.map((p, i) => (i ? cap(p) : p)).join(' ') });
+  }
+  cs.archive = [...(cs.archive ?? []), find];
+  return { ok: true, note, fled: false };
 }
 
 /**

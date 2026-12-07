@@ -4,7 +4,7 @@ import type { Rumor } from '../core/night';
 import type { Observation } from '../core/observe';
 import { difficultyOf, markTraitSeen, talents } from '../core/progress';
 import { advanceNight, createRun, nightRng, type Run, type RunContext } from '../core/run';
-import { interrogate, observe, searchHome, takeSample, type DayCosts, type DayResult } from '../core/day';
+import { askArchive, interrogate, observe, searchHome, takeSample, type DayCosts, type DayResult } from '../core/day';
 import { recordScene, sendToLab, type LabResult, type Scene } from '../core/court';
 import { askConsent, present, type Shown } from '../core/interrogation';
 import { petition } from '../core/warrant';
@@ -214,6 +214,11 @@ export function dayPresent(index: number, id: string): Shown {
 /** Day: a sample for the lab (quiet): blood group and prints. */
 export function daySample(index: number): DayResult {
   return dayAct((r) => takeSample(r, index, currentDayCosts()));
+}
+
+/** Day: ask Арчи to dig out the papers of those years on someone (quiet, one between dives). */
+export function dayArchive(index: number): DayResult {
+  return dayAct((r) => askArchive(r, index));
 }
 
 /** Tonight he did his thing in the house: the case keeps it. */
