@@ -228,6 +228,9 @@ export function observe(
 
 const hasTag = (s: NightSpot, ...tags: TagId[]) => tags.some((t) => s.tags.has(t));
 
+/** Tiles from a spot's front at which his walk counts as "passing it" (for his fear to show). */
+const PASS_BY = 2;
+
 /**
  * What the player sees him DO while he walks the house — each only when tonight's house
  * gives him a reason to show it (a dark corner for night vision, a bathroom for fear of water…).
@@ -254,8 +257,9 @@ export function witness(rng: Rng, house: House, spots: readonly NightSpot[], kil
       break;
     }
     case 'night': {
+      // The mains go off the moment he's in — said then, not at some later blow.
       const sp = firstStrike((x) => hasTag(x, 'dark'));
-      if (sp) add('behavior', def('sense').seen, strikeAt(sp.index), sp);
+      if (sp) add('behavior', def('sense').seen, firstWalk);
       break;
     }
     case 'sharp': {
@@ -265,7 +269,7 @@ export function witness(rng: Rng, house: House, spots: readonly NightSpot[], kil
     }
     case 'smell': {
       const sp = firstStrike((x) => Boolean(x.touched) || hasTag(x, 'cloth'));
-      if (sp) add('behavior', `${def('sense').seen} Первым делом — ${label(sp)}.`, strikeAt(sp.index), sp);
+      if (sp) add('behavior', `${def('sense').seen} ${sp.index === plan.targets[0] ? 'Первым делом' : 'Учуял'} — ${label(sp)}.`, strikeAt(sp.index), sp);
       break;
     }
   }
@@ -275,9 +279,17 @@ export function witness(rng: Rng, house: House, spots: readonly NightSpot[], kil
   if (killer.phobia === 'lame') add('behavior', ph.seen, firstWalk);
   else if (killer.phobia === 'nycto') add('behavior', ph.seen, firstWalk);
   else {
+    // Only a spot his walk really brought him up to, said when he gets there — never across the house.
     const tag: TagId = killer.phobia === 'claustro' ? 'tight' : 'water';
-    const sp = spots.filter((x) => hasTag(x, tag) && !plan.targets.includes(x.index)).sort((a, b) => a.index - b.index)[0];
-    if (sp) add('behavior', killer.phobia === 'hydro' ? `${ph.seen} Мимо ${label(sp)} — ни шагу.` : `${ph.seen} ${label(sp)} обошёл.`, firstWalk, sp);
+    const feared = spots.filter((x) => hasTag(x, tag) && !plan.targets.includes(x.index));
+    const near = (p: { x: number; y: number }, s: NightSpot) => s.adj.some((a) => Math.abs(a.x - p.x) + Math.abs(a.y - p.y) <= PASS_BY);
+    for (const [k, st] of script.entries()) {
+      if (st.kind !== 'walk') continue;
+      const sp = feared.find((s) => st.path.some((p) => near(p, s)));
+      if (!sp) continue;
+      add('behavior', killer.phobia === 'hydro' ? `${ph.seen} Мимо ${label(sp)} — ни шагу.` : `${ph.seen} ${label(sp)} обошёл.`, k, sp);
+      break;
+    }
   }
 
   // The weapon: only close to you, and only in light where he stands to strike (core/sight.ts) — a shocker sparks in the dark too.

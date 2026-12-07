@@ -233,6 +233,30 @@ describe("he's inside: what you see him do (part 37)", () => {
     expect(seenOnce).toBeGreaterThan(20);
   });
 
+  it('his fear of a spot is told only when his walk takes him right past it, and at that walk', async () => {
+    const { witness } = await import('../src/core/observe');
+    const { buildPurgeScript } = await import('../src/core/night');
+    let told = 0;
+    for (let i = 0; i < 300; i++) {
+      const rng = new Rng(7300 + i);
+      const killer = randomKiller(rng, FULL_POOL);
+      if (killer.phobia !== 'hydro' && killer.phobia !== 'claustro') continue;
+      const night = createNight(rng.fork('n'), killer, { night: 3 });
+      const plan = planPurge(night.spots, killer, { clearCount: night.clearCount, house: night.house });
+      const script = buildPurgeScript(rng.fork('s'), night, plan);
+      for (const o of witness(rng, night.house, night.spots, killer, plan, script, null)) {
+        if (o.kind !== 'behavior' || !o.spot || !/ни шагу|обошёл\.$/.test(o.text)) continue;
+        told++;
+        const st = script[o.moment!];
+        expect(st.kind).toBe('walk');
+        const sp = night.spots[o.spot.num - 1];
+        const path = st.kind === 'walk' ? st.path : [];
+        expect(path.some((p) => sp.adj.some((a) => Math.abs(a.x - p.x) + Math.abs(a.y - p.y) <= 2))).toBe(true);
+      }
+    }
+    expect(told).toBeGreaterThan(5);
+  });
+
   it('a nose goes for what you touched', async () => {
     const { spotWeight } = await import('../src/core/killer');
     const { search } = await import('../src/core/night');
