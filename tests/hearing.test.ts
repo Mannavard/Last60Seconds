@@ -64,6 +64,43 @@ describe('the hearing', () => {
     }
   });
 
+  it('one who owned the murders is never defended as innocent, nor denies them from the dock', () => {
+    const denial = /Что связывает|даже не спросили|ничего не докажете|Это ложь|подбросили|не моё|Знакомство — не убийство|Отпечаток мог остаться|продаются|Алиби нет у половины|Почерк — не улика|не сходятся/;
+    let owned = 0;
+    let partial = 0;
+    for (let i = 0; i < 120; i++) {
+      const r = createRun(CASES[1 + (i % 3)], `own-${i}`);
+      const k = r.cs.killerIndex;
+      if (i % 2) r.interrogated = [k];
+      // Some cases with traces and a weapon: episodes proven (a partial plea is possible), a question or two not.
+      if (i % 3 === 0) {
+        r.cs.night = 2;
+        r.cs.samples = [k];
+        r.searched = [k];
+        r.cs.lab = { scenes: [], results: [{ id: 1, night: 1, object: 'Стакан', room: 'Кухня', kind: 'saliva', blood: r.cs.bloods![k], text: '' }, { id: 2, night: 2, object: 'Окно', room: 'Спальня', kind: 'saliva', blood: r.cs.bloods![k], text: '' }] };
+        r.cs.seized = { gloves: [], trophies: [], tools: [k] };
+        r.cs.room = { [k]: { shown: [], slip: { night: 1, said: '', fact: 'в доме жертвы 1 унесли: гребень' } } };
+        r.cs.warrant = { signed: {}, used: { [k]: ['образец', 'допрос'] }, illegal: [] };
+        r.interrogated = [k];
+      }
+      for (const outcome of ['life', 'convicted'] as const) {
+        const d = defenceIn(r.cs, r, k, outcome, episodes);
+        // After the plea: what the defence and the dock say once he has answered the charge.
+        const lines = hearing(r.cs, r, k, outcome, episodes).slice(4);
+        if (d.owned) {
+          owned++;
+          for (const l of lines) if (l.who === 'defence' || l.who === 'accused') expect(l.text).not.toMatch(denial);
+        }
+        if (d.tactic === 'partial') {
+          partial++;
+          for (const l of lines) if (l.who === 'defence') expect(l.text).not.toMatch(/Что связывает .* с убитыми\?|Отпечаток мог остаться/);
+        }
+      }
+    }
+    expect(owned).toBeGreaterThan(5);
+    expect(partial).toBeGreaterThan(0);
+  });
+
   it('a search without a warrant: the defence asks to strike it, the judge agrees', () => {
     const r = createRun(CASES[1], 'hear-ill');
     const k = r.cs.killerIndex;

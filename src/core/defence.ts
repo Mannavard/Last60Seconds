@@ -106,7 +106,9 @@ export function defenceOf(cs: CaseState, index: number, outcome: CourtOutcome, p
   let threat = false;
   const burst = OUTBURST[habit];
   // One who owned the crime doesn't deny it from the dock: his outburst is impatience, or nothing.
-  const pool = owned ? burst?.owned ?? burst?.say ?? [] : burst?.say ?? [];
+  // Owned only some: «you'll prove nothing» no longer fits either, impatience does.
+  const pool = owned ? burst?.owned ?? burst?.say ?? []
+    : tactic === 'partial' && burst?.owned?.length ? burst.owned : burst?.say ?? [];
   if (burst && pool.length > 0 && claims > 0 && tactic !== 'silent' && !remorse && rng.chance(burst.odds)) {
     const line = say(rng.pick(pool));
     outbursts.push({ say: line, judge: say(burst.judge) });

@@ -75,11 +75,36 @@ const NOT_FOUND: Record<Entry, string> = {
 /** The «where was he» answer is a lie the archive caught (core/court.ts), not a bare «no alibi». */
 const lied = (where: { ok: boolean; proofs: { ok: boolean; text: string }[] }) => where.ok && where.proofs.some((x) => x.ok && x.text.startsWith('солгал'));
 
+/**
+ * How the accused answered the charge, as the defence must respect it: one who owned the murders isn't
+ * defended as innocent — the defence only says the confession stands alone; one who owned some of them
+ * is defended on the rest.
+ */
+type Stance = 'owns' | 'partial' | 'denies';
+
+/** The gap, when he has confessed: not «he didn't», but «nothing but his word says he did». */
+const OWNED_GAP: Record<PillarId, string> = {
+  opportunity: 'Где {он|она} был{|а} в ту ночь и как вош{ёл|ла} в дом, обвинение так и не установило. Есть только {его|её} слова.',
+  link: 'Как {мой подзащитный выбирал|моя подзащитная выбирала} жертв, обвинение не показало: ни одной бумаги, ни одной их вещи. Только признание.',
+  physical: 'Ни одного {его|её} следа на местах. Признание следами не подкреплено.',
+  weapon: 'Орудия в деле нет. Признание его не заменит.',
+};
+
+/** He owned some episodes: the defence fights only for the rest. */
+const PARTIAL_GAP: Record<PillarId, string> = {
+  opportunity: 'По остальным эпизодам: где {он|она} был{|а} в те ночи, обвинение не установило.',
+  link: 'По остальным эпизодам: что связывает {моего подзащитного|мою подзащитную} с теми убитыми? Ни одной бумаги, ни одной их вещи.',
+  physical: 'По остальным эпизодам — ни одного {его|её} следа.',
+  weapon: 'Орудия нет. По остальным эпизодам обвинение строит дело на догадках.',
+};
+
 /** What the defence says of a question the case doesn't answer. */
-function rebuttal(cs: CaseState, p: Pillar, index: number, sampled: boolean): string {
+function rebuttal(cs: CaseState, p: Pillar, index: number, sampled: boolean, stance: Stance): string {
   const s = cs.suspects[index];
   const say = (t: string) => forPerson(t, s);
   const id = p.id as PillarId;
+  if (stance === 'owns') return say(OWNED_GAP[id]);
+  if (stance === 'partial') return say(PARTIAL_GAP[id]);
   if (id === 'opportunity') {
     const where = p.needs[0];
     if (!where.ok) return say('Где {мой подзащитный был|моя подзащитная была} в ночь убийства? {Его|Её} даже не спросили.');
@@ -261,6 +286,7 @@ export function hearing(cs: CaseState, run: { interrogated: number[]; searched: 
   ];
   const d = defenceIn(cs, run, index, outcome, episodes);
   const owns = d.tactic === 'confess' || d.tactic === 'justify';
+  const stance: Stance = owns ? 'owns' : d.tactic === 'partial' ? 'partial' : 'denies';
 
   const out: Line[] = [
     { who: 'clerk', text: 'Встать, суд идёт.' },
@@ -283,7 +309,9 @@ export function hearing(cs: CaseState, run: { interrogated: number[]; searched: 
   out.push({ who: 'judge', text: 'Обвинение, прошу.' });
   if (!pillars.some((p) => p.ok)) out.push({ who: 'prosecutor', text: 'Обвинение… просит приобщить материалы дела.' });
   // One who owns it: the defence doesn't pick at what he admitted, it asks for leniency once.
-  if (owns) out.push({ who: 'defence', text: 'Признание защита не оспаривает. Но приговор выносят по доказательствам — пусть обвинение их предъявит.' });
+  if (owns) out.push({ who: 'defence', text: 'Признание защита не оспаривает. Пусть обвинение покажет, чем оно подтверждено.' });
+  // One who owned some: the defence leaves those alone and fights for the rest.
+  if (stance === 'partial') out.push({ who: 'defence', text: 'Признанные эпизоды защита не оспаривает. Остальные пусть обвинение докажет.' });
   // Question by question, in the court's order: what holds is argued; what doesn't, the defence says.
   // He may break in after the prosecutor speaks.
   let quiet = 0;
@@ -298,12 +326,13 @@ export function hearing(cs: CaseState, run: { interrogated: number[]; searched: 
         if (d.removed && burst === d.outbursts[1]) out.push({ who: 'accused', name: 'Конвой', text: say('(Конвой выводит {подсудимого|подсудимую} из зала.)') });
         else if (d.threat && d.hall.threat) out.push(...hall(d.hall.threat));
       }
-      const ex = owns ? null : exchange(cs, p, index);
+      // The defence picks at evidence only for what he denies.
+      const ex = stance === 'denies' ? exchange(cs, p, index) : null;
       if (ex) out.push({ who: 'defence', text: ex[0] }, { who: 'prosecutor', text: ex[1] });
     } else {
-      out.push({ who: 'defence', text: rebuttal(cs, p, index, sampled) });
-      // The prosecutor has no answer; once, she says so.
-      if (quiet++ === 0 && pillars.some((x) => x.ok)) out.push({ who: 'prosecutor', text: 'Обвинению нечего возразить.' });
+      out.push({ who: 'defence', text: rebuttal(cs, p, index, sampled, stance) });
+      // The prosecutor has no answer; once, she says so (to a confession, she leans on it).
+      if (quiet++ === 0 && pillars.some((x) => x.ok)) out.push({ who: 'prosecutor', text: owns ? 'Признание — тоже доказательство. Его подтверждает остальное.' : 'Обвинению нечего возразить.' });
     }
   }
 
