@@ -175,14 +175,51 @@ const LOST: Record<Keep, readonly string[]> = {
 };
 
 /**
+ * After the arsonist's fire (a convention, not a lab manual): anything living — saliva, blood, hair, the
+ * wool off a glove — is gone with the room. A print lasts only on metal, glass and china: under the soot,
+ * on what the fire investigators took away that night.
+ */
+const FIREPROOF_LURES: readonly string[] = ['tap', 'alarm', 'gap', 'photo', 'perfume', 'flowers'];
+/** Furniture that stands the fire: blackened, not burnt. */
+const FIREPROOF_PIECES: ReadonlySet<string> = new Set([
+  'sink', 'basin', 'bathtub', 'shower', 'toilet', 'stove', 'fridge', 'washer', 'boiler', 'pipes', 'radiator', 'fireplace', 'mirror', 'aquarium', 'bucket', 'bike',
+]);
+const BURNT_TEXT = 'выгорело дотла. Следов не осталось.';
+const SOOTED_TEXT = 'всё в копоти. Пригодных следов нет.';
+
+/** The fire reached this piece: one of its tiles, or the floor beside it, caught before the firemen came. */
+export function pieceBurnt(house: House, fire: readonly (readonly number[])[], p: ScenePiece): boolean {
+  const caught = (x: number, y: number) => (fire[y]?.[x] ?? -1) >= 0;
+  for (let y = p.y; y < p.y + p.h; y++) for (let x = p.x; x < p.x + p.w; x++) if (caught(x, y)) return true;
+  return beside(house, p).some((t) => caught(t.x, t.y));
+}
+
+/** What the lab says about a piece the fire reached (no habit scene on a fire night: he was out at once). */
+function examineBurnt(cs: CaseState, piece: ScenePiece, base: Omit<LabResult, 'kind' | 'text'>, rng: Rng | undefined, handled: readonly Handled[]): LabResult {
+  const hand = handled.find((x) => samePiece(x.piece, piece));
+  const sooted = FIREPROOF_PIECES.has(piece.kind) ? SOOTED_TEXT : BURNT_TEXT;
+  if (!hand || !cs.mo || hand.after === 'gone' || (hand.act === 'brush' && hand.kind !== 'chair') || !FIREPROOF_LURES.includes(hand.kind)) {
+    return { ...base, kind: 'none', text: hand && FIREPROOF_LURES.includes(hand.kind) ? SOOTED_TEXT : sooted };
+  }
+  const where = LURE_WHERE[hand.kind];
+  // The glove's wool burnt with everything else; a smudge in soot says nothing.
+  if (cs.mo.gloves) return { ...base, kind: 'none', text: `${where} — под копотью ничего, кроме смазанных пятен. Пригодных отпечатков нет.` };
+  // Taken that night by the fire investigators: it lies in the evidence store.
+  if (rng && !rng.chance(BALANCE.court.keepTrace.stored)) return { ...base, kind: 'none', lost: true, text: LOST.stored[0] };
+  return { ...base, kind: 'print', text: `${where} — под копотью пригодный отпечаток пальца: вещь изъяли с пожарища в ту же ночь. Жертве не принадлежит, в картотеке совпадений нет. Пригоден для сравнения.` };
+}
+
+/**
  * The lab's answer about one marked piece of that house, re-checked today. With `rng` a trace may not
  * have lasted (BALANCE.court.keepTrace); without it (tests, old saves) everything is still there.
+ * `burnt`: the arsonist's fire reached it (examineBurnt).
  */
 export function examine(
-  cs: CaseState, night: number, piece: ScenePiece, room: string, scene: Scene | null, victim: Blood, id: number, rng?: Rng, handled: readonly Handled[] = [],
+  cs: CaseState, night: number, piece: ScenePiece, room: string, scene: Scene | null, victim: Blood, id: number, rng?: Rng, handled: readonly Handled[] = [], burnt = false,
 ): LabResult {
   const object = pieceName(piece);
   const base = { id, night, object, room };
+  if (burnt) return examineBurnt(cs, piece, base, rng, handled);
   const hand = scene && samePiece(scene.piece, piece) ? undefined : handled.find((x) => samePiece(x.piece, piece));
   // A trophy is the family's word in the old file: it lasts. Anything else may not have.
   if (rng && !(scene?.kind === 'trophy' && samePiece(scene.piece, piece))) {
@@ -257,12 +294,14 @@ export function recordScene(cs: CaseState, night: number, house: House, scene: S
   lab.scenes.push({ night, kind: scene.kind, object: pieceName(scene.piece), room: roomName(house, scene.piece), victim, ...(scene.item ? { item: scene.item } : {}) });
 }
 
-/** The dive's marks go to the lab: one answer per piece, re-checked today, kept by the case. */
+/** The dive's marks go to the lab: one answer per piece, re-checked today, kept by the case. `fire`: the arsonist's (fire.ts times). */
 export function sendToLab(
   cs: CaseState, night: number, house: House, scene: Scene | null, victim: Blood, pieces: readonly ScenePiece[], rng?: Rng, handled: readonly Handled[] = [],
+  fire: readonly (readonly number[])[] | null = null,
 ): LabResult[] {
   const lab = (cs.lab ??= { scenes: [], results: [] });
-  const out = pieces.map((p, i) => examine(cs, night, p, roomName(house, p), scene, victim, lab.results.length + i, rng?.fork(`keep-${night}-${i}`), handled));
+  const out = pieces.map((p, i) =>
+    examine(cs, night, p, roomName(house, p), scene, victim, lab.results.length + i, rng?.fork(`keep-${night}-${i}`), handled, Boolean(fire && pieceBurnt(house, fire, p))));
   lab.results.push(...out);
   return out;
 }

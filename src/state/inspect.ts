@@ -31,5 +31,5 @@ export function sendEnvelopes(): void {
   const victim = n.victim ?? r.cs.bloods?.[(r.cs.killerIndex + 1) % r.cs.suspects.length] ?? 'I';
   // A fire night has no scene: he was out of the house at once.
   const did = purge.value?.script.some((st) => st.kind === 'scene') ? n.scene ?? null : null;
-  labPaper.value = labSend(n.house, did, victim, envelopes.value, handledIn(n.lures, purge.value?.script ?? []));
+  labPaper.value = labSend(n.house, did, victim, envelopes.value, handledIn(n.lures, purge.value?.script ?? []), purge.value?.fire?.times ?? null);
 }

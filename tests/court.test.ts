@@ -337,6 +337,37 @@ describe('the dive is the past: marks are re-checked years later', () => {
   });
 });
 
+describe('after the arsonist’s fire', () => {
+  const dresser = { kind: 'dresser', x: 3, y: 3, w: 2, h: 1, side: 'N' as const, roomId: 0 };
+  const basin = { ...dresser, kind: 'basin' };
+  const touched = (kind: 'photo' | 'radio', piece = dresser) => [{ kind, act: 'touch' as const, piece, after: 'turned' as const }];
+  const withMo = (gloves: boolean) => {
+    const r = runFor('fire-lab');
+    r.cs.mo = { gloves, entry: 'key', habits: ['switch'] };
+    return r.cs;
+  };
+
+  it('a print on glass lasts under the soot; wood, paper and a glove’s wool burn', () => {
+    const glass = examine(withMo(false), 1, dresser, '', null, 'I', 0, undefined, touched('photo'), true);
+    expect(glass.kind).toBe('print');
+    expect(glass.text).toContain('копот');
+    expect(examine(withMo(false), 1, dresser, '', null, 'I', 0, undefined, touched('radio'), true).kind).toBe('none');
+    expect(examine(withMo(true), 1, dresser, '', null, 'I', 0, undefined, touched('photo'), true).kind).toBe('none');
+  });
+
+  it('the same glass without the fire still keeps the print; an untouched burnt piece is ash or soot', () => {
+    expect(examine(withMo(false), 1, dresser, '', null, 'I', 0, undefined, touched('photo')).kind).toBe('print');
+    expect(examine(withMo(false), 1, dresser, '', null, 'I', 0, undefined, [], true).text).toContain('выгорело');
+    expect(examine(withMo(false), 1, basin, '', null, 'I', 0, undefined, [], true).text).toContain('копот');
+  });
+
+  it('what lasted was taken that night: it keeps like the evidence store', () => {
+    let kept = 0;
+    for (let i = 0; i < 400; i++) if (!examine(withMo(false), 1, dresser, '', null, 'I', i, new Rng(`burnt-${i}`), touched('photo'), true).lost) kept++;
+    expect(kept / 400).toBeCloseTo(BALANCE.court.keepTrace.stored, 1);
+  });
+});
+
 describe('the lab on the seized weapon', () => {
   it('a victim’s blood in its seams proves that murder; a pedant washes it; a shocker never keeps blood', () => {
     let bloody = 0, pedantBloody = 0;
