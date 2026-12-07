@@ -10,6 +10,7 @@ import type { KillerLooks } from './observe';
 import type { Rng } from './rng';
 import type { Blood, Rh } from '../data/court';
 import { randomBlood, randomModus, type LabResult, type Modus, type Taken } from './court';
+import type { Lineup } from './witness';
 
 export interface Suspect {
   index: number;
@@ -137,6 +138,8 @@ export interface CaseState {
   room?: Record<number, Room>;
   /** Requests to the archive (Арчи), in order. Old saves lack it. */
   archive?: ArchiveFind[];
+  /** Photo line-ups shown to the old files' witnesses (core/witness.ts). */
+  lineups?: Lineup[];
 }
 
 /**

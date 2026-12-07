@@ -47,11 +47,22 @@ export const BALANCE = {
    */
   archive: { perDive: 1, nearKiller: 0.6, nearOther: 0.25, innocentLie: 0.5 },
   /**
+   * The old files' witness protocols (core/witness.ts): a murder has none (`none`), two (`two`) or one.
+   * A sure witness is right `sure` of the time, an unsure one `unsure`. Under a hooded cloak a sure one
+   * says he couldn't tell `cloakSure` of the time (else «a man»); an unsure one says «a man» `cloakMan`.
+   * A limp: seen by a sure / unsure witness when he limps; made up by an unsure one `limpFalse`.
+   */
+  witness: {
+    none: 0.3, two: 0.25, sure: 0.85, unsure: 0.45, cloakSure: 0.7, cloakMan: 0.7, limpSure: 0.6, limpUnsure: 0.35, limpFalse: 0.15,
+    /** The photo line-up: [yes, like] for him / anyone else, by a sure / unsure witness; the rest is «no». */
+    lineup: { killerSure: [0.6, 0.3], killerUnsure: [0.4, 0.35], otherSure: [0.05, 0.25], otherUnsure: [0.3, 0.4] } as Record<'killerSure' | 'killerUnsure' | 'otherSure' | 'otherUnsure', readonly [number, number]>,
+  },
+  /**
    * How much each day action alarms him, %: whoever it's about, it reaches him. Watching is the quietest
    * (only a fear to see), asking louder (a statement too), searching the loudest (the weapon).
    * With a perk each drops to its floor: 15 → 5, 25 → 15, 60 → 35.
    */
-  noise: { watch: 15, ask: 25, search: 45, sample: 10, quietWatch: 5, quietAsk: 15 },
+  noise: { watch: 15, ask: 25, search: 45, sample: 10, lineup: 5, quietWatch: 5, quietAsk: 15 },
   /** Alertness, %: words change at the thresholds; past `flee` he's gone at once. Panic and a returning killer start him higher. */
   alert: { thresholds: [40, 70] as const, flee: 100, perPanic: 10, revenge: 20 },
   /** Trust = stars = authority (Part 33): nights the bureau gives you for a case. Index = stars. */
@@ -101,6 +112,8 @@ export const BALANCE = {
       lie: 2,
       /** He lived or worked by a victim's house in those years. */
       near: 1,
+      /** A witness of the old file picked him out of six photos, years later. */
+      ident: 1,
       key: 3,
       pick: 2,
       force: 2,
@@ -126,7 +139,7 @@ export const BALANCE = {
      * a trace from a scene only add; so do a lie the archive caught and the years he lived by a victim. `need` — the weight he signs at (`friendly` — a judge you know).
      * Without something that ties the person to the case he never signs. A refusal costs nothing.
      */
-    warrant: { sample: 3, slip: 3, paper: 2, alibi: 1, lie: 2, near: 1, trace: 1, need: 3, friendly: 2 },
+    warrant: { sample: 3, slip: 3, paper: 2, alibi: 1, lie: 2, near: 1, ident: 1, trace: 1, need: 3, friendly: 2 },
     /**
      * The interrogation room: an innocent lets you in without a warrant this often (he never does);
      * each paper shown costs `press`% (now he knows what you have), at most `shows` a visit; he lets

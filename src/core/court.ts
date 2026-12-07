@@ -14,6 +14,7 @@ import { FINAL_CASE, TRAINING_CASE } from '../data/cases';
 import { ROOM_NAMES } from '../data/rooms';
 import { TRAITS } from '../data/traits';
 import { nthMurder } from '../data/evidence';
+import { pickedBy, witnessOf } from './witness';
 
 /** How he works: the same every night of the case. */
 export interface Modus {
@@ -408,6 +409,12 @@ export function courtCase(cs: CaseState, run: { interrogated: number[]; searched
     : asked
       ? { text: story ? say('алиби нет: история, которую никто не подтвердил') : say('алиби нет'), ok: true, weight: W.alibi, credit: 'алиби нет', soft: true }
       : { text: say('{его|её} не допрашивали'), ok: false };
+  // A witness of the old file picked him out of six photos: by the house that night — as he remembers it now.
+  const seenBy: Proof[] = pickedBy(cs, index).map((l) => {
+    const w = witnessOf(l.who);
+    const text = forPerson(`${w?.short ?? l.who.toLowerCase()} опознал{|а} по фото: видел{|а} у дома в ночь убийства (погружение ${l.night})${l.blind ? ', хотя тогда лица не разглядел{|а}' : ''}`, w ?? {});
+    return { text, ok: true, weight: W.ident, credit: 'опознание по фото', group: 'ident', soft: true };
+  });
   const way: Proof[] = [];
   if (mo) {
     const tools = (cs.seized?.tools ?? []).includes(index);
@@ -457,14 +464,14 @@ export function courtCase(cs: CaseState, run: { interrogated: number[]; searched
     : [];
 
   const needs: Record<PillarId, Need[]> = {
-    opportunity: [need([where], 'Где был' + say('{|а}') + ' в ночь убийства'), need(way, 'Как попал' + say('{|а}') + ' в дом')],
+    opportunity: [need([where, ...seenBy], 'Где был' + say('{|а}') + ' в ночь убийства'), need(way, 'Как попал' + say('{|а}') + ' в дом')],
     link: [need(link)],
     physical: [need(trace)],
     weapon: [need([weapon, ...blood])],
   };
   // What each proven thing weighs: a second one of a kind only confirms the first.
   const seen = new Set<string>();
-  for (const pf of [where, ...way, ...link, ...trace, weapon, ...blood]) {
+  for (const pf of [where, ...seenBy, ...way, ...link, ...trace, weapon, ...blood]) {
     if (!pf.ok || !pf.weight) continue;
     if (pf.group && seen.has(pf.group)) pf.weight = W.more;
     if (pf.group) seen.add(pf.group);

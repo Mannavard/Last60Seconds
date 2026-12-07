@@ -164,3 +164,8 @@
 
 /* What the case's weight paid for (court verdict): one proven thing a line. */
 .verdict__reward .verdict__credit { color: var(--ok); font-size: 13px; }
+
+/* The old files' witness protocols on the phone: the photo button under each. */
+.proto { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
+.proto .evidence__text { margin: 0; }
+.proto > .btn, .proto > small { align-self: flex-end; }

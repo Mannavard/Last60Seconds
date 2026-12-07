@@ -10,6 +10,7 @@ import { useEffect } from 'preact/hooks';
 import { contradicts, fitsJournal, hintsAt, isCleared, isLocked, knownTrait, lookContradicts, lookMark, lookOf, LOOKS, markOf, papers, pickedLook, pickedTrait, weaponAt, type Evidence, type LookId, type Mark, type Suspect } from '../../../core/caseGen';
 import { archiveOn, statementOf } from '../../../core/day';
 import type { Observation } from '../../../core/observe';
+import { protocols, shown, witnessOf, type Protocol } from '../../../core/witness';
 import type { Run } from '../../../core/run';
 import { BALANCE } from '../../../data/balance';
 import { LOOK_HEADS, LOOK_NAMES, looksLine } from '../../../data/suspects';
@@ -61,7 +62,7 @@ const marked = (r: Run) =>
 
 const markWord = (m: Mark | null) => (m === 'yes' ? 'видел' : m === 'no' ? 'исключено' : 'не отмечено');
 
-const noteCount = (r: Run) => papers(r.cs).length + r.observations.length + r.rumors.length;
+const noteCount = (r: Run) => papers(r.cs).length + r.observations.length + r.rumors.length + protocols(r).length;
 
 // ---------- Header ----------
 export function DeskTabs({ r, tab, onTab, fits }: { r: Run; tab: DeskTab; onTab: (t: DeskTab) => void; fits: number }) {
@@ -391,12 +392,26 @@ function PaperPile({ list, suspects }: { list: Evidence[]; suspects: readonly Su
   return <>{list.map((e) => <div key={e.id} class="jd-paper"><span class="jd-pin" /><EvidenceCard evidence={e} suspects={suspects} /></div>)}</>;
 }
 
-export function DeskNotes({ r }: { r: Run }) {
+/** Under a protocol: the photos shown to that witness and the answer, or the button to show them. */
+export function Lineup({ r, p, onShow }: { r: Run; p: Protocol; onShow?: (p: Protocol) => void }) {
+  const done = shown(r.cs, p);
+  if (done) {
+    const name = r.cs.suspects[done.person].name;
+    const a = witnessOf(p.who)?.she ? 'а' : '';
+    const word = done.answer === 'yes' ? `опознал${a}` : done.answer === 'like' ? '«похож», но не поручится' : `не опознал${a}`;
+    return <small class={`jd-proto__lineup jd-proto__lineup--${done.answer}`}>Фото: {name} — {word}</small>;
+  }
+  return onShow ? <button type="button" class="btn btn--small jd-proto__btn" onClick={() => onShow(p)}>ФОТО</button> : null;
+}
+
+export function DeskNotes({ r, onShow }: { r: Run; onShow?: (p: Protocol) => void }) {
   const all = itemsOf(r);
   const found = papers(r.cs);
   // The lab's paper: beside the papers — it came from outside, like them.
   const lab = r.cs.lab?.results ?? [];
-  if (!all.length && !found.length) return <section class="jd-notes jd-notes--empty"><div class="jd-sheet"><span class="jd-pin" />Пока пусто.</div></section>;
+  // The old files' witnesses (core/witness.ts): what they said back then, to be weighed, never marked for him.
+  const said = protocols(r);
+  if (!all.length && !found.length && !said.length) return <section class="jd-notes jd-notes--empty"><div class="jd-sheet"><span class="jd-pin" />Пока пусто.</div></section>;
   return (
     <section class="jd-notes">
       <div class="jd-notes__groups">
@@ -427,6 +442,25 @@ export function DeskNotes({ r }: { r: Run }) {
         })}
       </div>
       <div class="jd-notes__papers">
+        {said.length > 0 && (
+          <>
+            <b class="jd-lbl">ПРОТОКОЛЫ ТЕХ ЛЕТ · {said.length}</b>
+            <div class="jd-sheet jd-g jd-g--violet" style={{ '--tilt': '-0.4deg' }}>
+              <span class="jd-pin" />
+              <ul>
+                {said.map((x, j) => (
+                  <Fragment key={`${x.night}-${x.who}`}>
+                    {(j === 0 || said[j - 1].night !== x.night) && <li class="jd-night">Погружение {x.night}</li>}
+                    <li class="jd-e jd-e--text jd-proto">
+                      <span><b>{x.who}</b>, {x.when}:<br />«{x.said}»</span>
+                      <Lineup r={r} p={x} onShow={onShow} />
+                    </li>
+                  </Fragment>
+                ))}
+              </ul>
+            </div>
+          </>
+        )}
         {lab.length > 0 && (
           <>
             <b class="jd-lbl">ЛАБОРАТОРИЯ · {lab.length}</b>

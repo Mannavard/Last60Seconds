@@ -5,6 +5,7 @@
  */
 import { BALANCE } from '../data/balance';
 import { nthMurder } from '../data/evidence';
+import { pickedBy, witnessOf } from './witness';
 import { forPerson, isCleared, papers, type CaseState } from './caseGen';
 import { comparable, compareLines, traceMatch } from './court';
 import type { Run } from './run';
@@ -13,7 +14,7 @@ import type { Run } from './run';
 export type Weight = 'hard' | 'soft';
 
 /** What kind of ground it is for a judge (its weight: BALANCE.court.warrant). */
-export type Ground = 'sample' | 'slip' | 'paper' | 'alibi' | 'lie' | 'near' | 'trace';
+export type Ground = 'sample' | 'slip' | 'paper' | 'alibi' | 'lie' | 'near' | 'ident' | 'trace';
 
 /** One paper on the board that could go into a petition. */
 export interface Basis {
@@ -60,6 +61,13 @@ export function bases(cs: CaseState, run: Pick<Run, 'interrogated'>): Basis[] {
     }
     if (f.near && !out.some((b) => b.id === `near-${f.who}`)) out.push({ id: `near-${f.who}`, source: 'архив', text: he(`${name(f.who)}: жил{|а} рядом с жертвой (погружение ${f.near})`), about: f.who, weight: 'soft', ground: 'near' });
   }
+  // A witness picked the person out of six photos.
+  for (const s of cs.suspects) {
+    for (const l of pickedBy(cs, s.index)) {
+      const w = witnessOf(l.who);
+      out.push({ id: `ident-${l.night}-${s.index}`, source: 'свидетель', text: forPerson(`${name(s.index)}: ${w?.short ?? 'свидетель'} опознал{|а} по фото (погружение ${l.night})`, w ?? {}), about: s.index, weight: 'soft', ground: 'ident' });
+    }
+  }
   for (const i of run.interrogated) {
     if (isCleared(cs, i) || lied.has(i)) continue;
     out.push({ id: `ask-${i}`, source: 'допрос', text: forPerson(`${name(i)}: алиби нет`, cs.suspects[i]), about: i, weight: 'soft', ground: 'alibi' });
@@ -89,6 +97,7 @@ export function judge(cs: CaseState, all: readonly Basis[], target: number, need
   const put = grounds(all, target);
   if (!put.some(tie)) {
     if (put.some((b) => b.ground === 'lie')) return { signed: false, text: say('Соврал{|а} о той ночи — уже кое-что. Но врут и от страха. Что связывает {его|её} с убийствами?') };
+    if (put.some((b) => b.ground === 'ident')) return { signed: false, text: 'Опознание по фото через столько лет — с этим в дом не входят. Принеси вещь, бумагу, след.' };
     if (put.some((b) => b.ground === 'near')) return { signed: false, text: 'Жил рядом — там жила половина квартала. Принеси вещь, бумагу — хоть что-то.' };
     const alibi = put.some((b) => b.ground === 'alibi');
     const trace = put.some((b) => b.ground === 'trace');

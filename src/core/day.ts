@@ -7,6 +7,8 @@ import { FINAL_CASE } from '../data/cases';
 import type { Run } from './run';
 import { courtOn, keepChance, missingItems, sampleText, trophiesTaken } from './court';
 import { hasWarrant, warrantsOf } from './warrant';
+import { lineupAnswer, shown, witnessOf, type Protocol } from './witness';
+import { LINEUP } from '../data/witness';
 import { trophyName, type Entry } from '../data/court';
 
 /*
@@ -111,6 +113,30 @@ export function interrogate(run: Run, index: number, costs: DayCosts = BASE_COST
 export function statementOf(run: Run, index: number): 'alibi' | 'story' | 'none' | null {
   if (!run.interrogated.includes(index)) return null;
   return run.cs.alibis[index] ? 'alibi' : run.cs.stories?.[index] ? 'story' : 'none';
+}
+
+/**
+ * A photo line-up for an old file's witness: six photos, one of them this person. Once per witness —
+ * a second one would only show him the face he saw at the first. The old case being stirred up in his
+ * street reaches him a little (BALANCE.noise.lineup).
+ */
+export function showPhotos(run: Run, p: Protocol, index: number): DayResult {
+  if (!canAct(run)) return { ok: false, reason: 'Поздно: он уже уехал.' };
+  const cs = run.cs;
+  const person = cs.suspects[index];
+  if (isSelf(run, index)) return { ok: false, reason: 'Твоё фото свидетелю показывать незачем.' };
+  if (shown(cs, p)) return { ok: false, reason: 'Этому свидетелю фото уже показывали. Второй раз — он узнает лицо с первого.' };
+  const w = witnessOf(p.who);
+  const { answer, why } = lineupAnswer(run, p, index);
+  const blind = p.sex === null;
+  cs.lineups = [...(cs.lineups ?? []), { night: p.night, who: p.who, person: index, answer, blind }];
+  // The witness's words are in the witness's gender ({…|…}), the person's in the person's ([…|…]).
+  const theirs = (t: string) => forPerson(t, w ?? {}).replace(/\[([^\]|]*)\|([^\]]*)\]/g, (_, he: string, she: string) => (person.she ? she : he));
+  const tail = why === 'taller' ? LINEUP.taller : why === 'shorter' ? LINEUP.shorter : why === 'sex' ? (person.she ? LINEUP.sex : LINEUP.sexShe) : '';
+  const line = answer === 'yes' ? (blind ? LINEUP.yesBlind : LINEUP.yes) : answer === 'like' ? LINEUP.like : LINEUP.no;
+  const text = `${theirs(line).replace('{w}', `${w?.short ?? p.who} (погружение ${p.night})`)}${answer === 'no' ? tail : ''}».`;
+  const note = addNote(run, `Опознание: ${person.name}`, { kind: 'note', about: index, text });
+  return { ok: true, note, fled: addNoise(run, BALANCE.noise.lineup) };
 }
 
 /** What the archive holds on a person so far: every request about him, in order. */

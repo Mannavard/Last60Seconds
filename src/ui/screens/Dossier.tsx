@@ -8,7 +8,7 @@ import type { Evidence } from '../../core/caseGen';
 import { BALANCE } from '../../data/balance';
 import { LAYERS, LAYER_NAMES, SUSPECT_LAYERS, TRAITS, type LayerId, type TraitDef } from '../../data/traits';
 import { spriteUrl } from '../../render/sprites';
-import { closeCase, currentDayCosts, dayArchive, dayAsk, dayPetition, daySample, daySearch, dayWatch, nextNight, run, toggleLook, toggleMark, toggleSuspect } from '../../state/run';
+import { closeCase, currentDayCosts, dayArchive, dayAsk, dayLineup, dayPetition, daySample, daySearch, dayWatch, nextNight, run, toggleLook, toggleMark, toggleSuspect } from '../../state/run';
 import { caseVerdict, courtCase, courtOn, COURT_WORDS, episodeWord } from '../../core/court';
 import { CourtFile } from './journal/CourtFile';
 import { bases, grounds, hasWarrant } from '../../core/warrant';
@@ -20,8 +20,9 @@ import { Observations } from '../components/Observations';
 import { Screen } from '../components/Screen';
 import { back, go, reset, route } from '../router';
 import { inRoom } from '../../core/interrogation';
+import { protocols, type Protocol } from '../../core/witness';
 import { useDesktop } from '../useDesktop';
-import { DeskAlert, DeskBoard, DeskNotes, DeskSigns, DeskSignSheets, DeskTabs, looksCls, SuspectFile, useDeskZoom, type DeskTab } from './journal/DeskJournal';
+import { DeskAlert, DeskBoard, DeskNotes, Lineup, DeskSigns, DeskSignSheets, DeskTabs, looksCls, SuspectFile, useDeskZoom, type DeskTab } from './journal/DeskJournal';
 
 const LOOK_IDS: readonly LookId[] = ['height', 'sex'];
 
@@ -38,7 +39,9 @@ const JTABS: { id: JTab; label: string }[] = [
 export function Dossier() {
   const r = run.value;
   /** What a tap on a suspect card does right now. */
-  const [mode, setMode] = useState<'arrest' | 'watch' | 'ask' | 'search' | 'sample' | 'archive' | null>(null);
+  const [mode, setMode] = useState<'arrest' | 'watch' | 'ask' | 'search' | 'sample' | 'archive' | 'lineup' | null>(null);
+  /** The old file's witness the next card goes to as a photo (mode 'lineup'). */
+  const [witness, setWitness] = useState<Protocol | null>(null);
   const arresting = mode === 'arrest';
   const setArresting = (on: boolean) => setMode(on ? 'arrest' : null);
   const [dayShown, setDayShown] = useState<{ title: string; note: Evidence | null; fled: boolean; error?: string } | null>(null);
@@ -151,6 +154,7 @@ export function Dossier() {
     else if (m === 'search') toSearch(s);
     else if (m === 'sample') showDay(`ОБРАЗЕЦ: ${s.name}`, daySample(s.index));
     else if (m === 'archive') showDay(`АРХИВ: ${s.name}`, dayArchive(s.index));
+    else if (m === 'lineup' && witness) showDay(`ОПОЗНАНИЕ: ${s.name}`, dayLineup(witness, s.index));
     else if (m === 'arrest') setConfirm(s);
     else if (desk) setSel(sel === s.index ? null : s.index);
     else toggleSuspect(s.index);
@@ -164,6 +168,7 @@ export function Dossier() {
     search: `К кому с обыском? +${costs.search}% — это очень громко.`,
     sample: `Чей образец взять? +${costs.sample ?? BALANCE.noise.sample}% к его настороженности.`,
     archive: 'Чьи бумаги тех лет поднять? Архив копает тихо — до него это не дойдёт.',
+    lineup: `Чьё фото положить среди шести? Свидетель — ${witness?.who.toLowerCase() ?? ''}. +${BALANCE.noise.lineup}% к его настороженности.`,
   } as const;
 
   const gone = fled(r);
@@ -201,6 +206,8 @@ export function Dossier() {
   // Арчи: quiet, one request between dives (core/day.ts askArchive); not in the lesson.
   const archiveOpen = !lesson;
   const archiveWord = archiveLeft(r) ? 'тихо' : 'занят';
+  /** A protocol's «ФОТО»: pick whose photo goes among the six. */
+  const photos = (p: Protocol) => { setWitness(p); setMode('lineup'); setTab('board'); setDeskTab('board'); };
   const cap = (t: string) => t[0].toUpperCase() + t.slice(1);
   /** What speaks against a person: his file against the journal, hints, the weapon. */
   const against = (s: Suspect) => {
@@ -374,7 +381,7 @@ export function Dossier() {
         }
       >
         {deskTab !== 'signs' && deskTab !== 'court' && <DeskSigns r={r} />}
-        {deskTab === 'court' ? <CourtFile r={r} sel={sel} onSel={setSel} /> : deskTab === 'signs' ? <DeskSignSheets r={r} /> : deskTab === 'notes' ? <DeskNotes r={r} /> : (
+        {deskTab === 'court' ? <CourtFile r={r} sel={sel} onSel={setSel} /> : deskTab === 'signs' ? <DeskSignSheets r={r} /> : deskTab === 'notes' ? <DeskNotes r={r} onShow={dayOpen && !gone ? photos : undefined} /> : (
           <div class={`jd-row${picked ? ' jd-row--file' : ''}`}>
             <DeskBoard r={r} sel={sel} picking={Boolean(mode)} onCard={onSuspect} onStrike={(s) => toggleSuspect(s.index)} />
             {picked && <SuspectFile r={r} s={picked} onClose={() => setSel(null)} onStrike={() => toggleSuspect(picked.index)} />}
@@ -418,6 +425,17 @@ export function Dossier() {
             </details>
           )}
           {nightsSeen.length === 0 && r.rumors.length === 0 && cs.found.length === 0 && cs.notes.length === 0 && <p class="dim">Пока пусто. Переживи погружение — и запиши, что видел.</p>}
+          {protocols(r).length > 0 && (
+            <details>
+              <summary>Протоколы тех лет ({protocols(r).length})</summary>
+              {protocols(r).map((x) => (
+                <div key={`${x.night}-${x.who}`} class="proto">
+                  <p class="evidence__text"><b>{x.who}</b> (погружение {x.night}), {x.when}: «{x.said}»</p>
+                  <Lineup r={r} p={x} onShow={dayOpen && !gone ? photos : undefined} />
+                </div>
+              ))}
+            </details>
+          )}
           {cs.found.length > 0 && (
             <details open>
               <summary>Улики ({cs.found.length} из {cs.deck.length})</summary>

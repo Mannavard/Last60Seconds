@@ -186,3 +186,11 @@
 @media (max-width: 760px) {
   .jd-court { grid-template-columns: minmax(0, 1fr); padding: 12px; }
 }
+
+/* Old files' witness protocols (core/witness.ts) and the photo line-up under each. */
+.jd-proto { flex-direction: column; align-items: flex-start; gap: 3px; }
+.jd-proto + .jd-proto { border-top: 1px dashed #c9c2b3; padding-top: 4px; }
+.jd-proto__btn { align-self: flex-end; padding: 2px 8px; font-size: 10px; }
+.jd-proto__lineup { align-self: flex-end; font-size: 11px; color: #6a3ab0; }
+.jd-proto__lineup--yes { color: #b0182c; font-weight: 600; }
+.jd-proto__lineup--no { color: #6a6478; }

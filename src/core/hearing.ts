@@ -179,6 +179,13 @@ function exchange(cs: CaseState, p: Pillar, index: number): [string, string] | n
       };
       const [where, way] = p.needs.map((n) => n.ok);
       // The archive caught his story out: the defence calls it a slip of memory.
+      // A witness picked him out of six photos years later: the defence goes for memory.
+      const ident = p.needs[0].proofs.filter((x) => x.ok && x.group === 'ident');
+      if (ident.length && !lied(p.needs[0])) {
+        return ident.some((x) => x.text.includes('лица не разглядел'))
+          ? ['Свидетель тогда сам сказал, что лица не разглядел. А через столько лет — «вспомнил»?', 'Лицо — нет. Рост, плащ, походку — да. И из шести фото выбрал это.']
+          : ['Опознание по фото через столько лет? Память дорисовывает лицо, которое ей показали.', 'Свидетелю показали шесть фото, а не одно. Выбор он сделал сам.'];
+      }
       if (lied(p.needs[0])) return ['Через столько лет люди путают ночи. Ошибиться — не преступление.', say('Ошибиться можно. Но ту ночь {он|она} назвал{|а} сам{|а} — и рассказал{|а} то, чего не было.')];
       // Only no alibi: light, and the prosecutor knows it.
       if (!way || !cs.mo) return ['Алиби нет у половины города: люди спят по ночам одни.', 'Согласна. Поэтому обвинение на этом не останавливается.'];
