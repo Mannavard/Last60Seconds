@@ -250,16 +250,18 @@ export const LAST: Record<'deny' | 'free' | 'silent' | 'partial' | 'insane' | 'd
  * Outbursts from the dock while the prosecutor speaks, and the judge's answer. `then` — the second
  * one, after which he is taken out (only the impatient go that far).
  */
-export const OUTBURST: Partial<Record<string, { odds: number; say: readonly string[]; judge: string; then?: { odds: number; say: readonly string[] } }>> = {
+export const OUTBURST: Partial<Record<string, { odds: number; say: readonly string[]; owned?: readonly string[]; judge: string; then?: { odds: number; say: readonly string[] } }>> = {
   pedant: { odds: 0.5, say: ['Позвольте уточнить: не в одиннадцать. Без двадцати двенадцать.', 'Протестую против формулировки. Я бы так не выразил{ся|ась}.'], judge: '{Подсудимый|Подсудимая}, вам дадут слово.' },
   brawler: {
     odds: 1,
     say: ['Да вы ничего не докажете!', 'Это ложь! Она врёт!'],
+    // Already confessed: no denying now, he is just sick of listening.
+    owned: ['Я же признал{|а}! Сколько можно перечислять?', 'Хватит! Я всё сказал{|а} — кончайте этот цирк!'],
     judge: 'Ещё раз — и вас выведут из зала.',
     then: { odds: 0.5, say: ['Да пошли вы все!', 'Я не буду это слушать!'] },
   },
   sadist: { odds: 0.7, say: ['Госпожа прокурор, я запомнил{|а} ваше лицо.', '(оборачивается к родным жертв) А я помню, где вы живёте.'], judge: 'Угрозы занесены в протокол. Ещё одна — и вас выведут.' },
-  returner: { odds: 0.7, say: ['Это подбросили! Проверьте, кто был в квартире до обыска!', 'Они сговорились. Все.'], judge: '{Подсудимый|Подсудимая}, сядьте.' },
+  returner: { odds: 0.7, say: ['Это подбросили! Проверьте, кто был в квартире до обыска!', 'Они сговорились. Все.'], owned: [], judge: '{Подсудимый|Подсудимая}, сядьте.' },
   arson: { odds: 0.3, say: ['(рассматривает потолок)'], judge: '' },
 };
 

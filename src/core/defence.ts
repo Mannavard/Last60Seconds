@@ -105,8 +105,10 @@ export function defenceOf(cs: CaseState, index: number, outcome: CourtOutcome, p
   let removed = false;
   let threat = false;
   const burst = OUTBURST[habit];
-  if (burst && claims > 0 && tactic !== 'silent' && !remorse && rng.chance(burst.odds)) {
-    const line = say(rng.pick(burst.say));
+  // One who owned the crime doesn't deny it from the dock: his outburst is impatience, or nothing.
+  const pool = owned ? burst?.owned ?? burst?.say ?? [] : burst?.say ?? [];
+  if (burst && pool.length > 0 && claims > 0 && tactic !== 'silent' && !remorse && rng.chance(burst.odds)) {
+    const line = say(rng.pick(pool));
     outbursts.push({ say: line, judge: say(burst.judge) });
     threat = habit === 'sadist';
     if (burst.then && claims > 1 && rng.chance(burst.then.odds)) {
