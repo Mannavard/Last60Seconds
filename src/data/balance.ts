@@ -86,9 +86,10 @@ export const BALANCE = {
     envelopes: 2,
     /**
      * A mark re-checked years later still holds a trace (core/court.ts examine): taken by the police then
-     * and kept in the store; on paper; under a lid; on a surface touched and wiped every day.
+     * and kept in the store; on paper; under a lid; on a surface touched and wiped every day; on her small
+     * things the family took and kept (core/lures.ts).
      */
-    keepTrace: { stored: 0.85, paper: 0.8, inside: 0.6, surface: 0.35 },
+    keepTrace: { stored: 0.85, paper: 0.8, inside: 0.6, surface: 0.35, family: 0.7 },
     /** The seized weapon keeps a victim's blood in its seams, per murder (a pedant washes it: `pedant`). */
     weaponBlood: { chance: 0.4, pedant: 0.1 },
     /**
@@ -171,6 +172,12 @@ export const BALANCE = {
   sightRange: 5,
   /** Traces found on the morning inspection (survivors only). */
   morningTraces: 2,
+  /**
+   * Things about the house that may catch his eye on his way (core/lures.ts): how many a house has, the chance
+   * a picture hangs crooked / a chair stands pulled out, the chance he handles one of his own that lies on his
+   * way (at most `touches` a night) and that he stops and only looks at any one (at most `looks`).
+   */
+  lures: { count: [6, 7] as const, askew: 0.5, touch: 0.75, touches: 2, look: 0.15, looks: 1 },
   /** Seconds to search one spot for evidence (the clock keeps running). */
   searchSeconds: 2.5,
 

@@ -13,11 +13,12 @@ import { lightAt } from '../../core/sight';
 import { run } from '../../state/run';
 import { bubble, canSearch, choose, chosen, startSearch, hovered, limitedViewRooms, night, phase, purge, searchTick, searching, timeLeft, uvRoom } from '../../state/night';
 import {
-  blackout, envelopes, facing, finished, revealed, fireTick, ghost, hunter, hunterPose, lairOpen, limp, litRooms, petrol, runner, scenePlayed, sniffing, speed, stepMs, struck, sway, targeting, trail,
+  blackout, envelopes, facing, lureAnim, lureStates, finished, revealed, fireTick, ghost, hunter, hunterPose, lairOpen, limp, litRooms, petrol, runner, scenePlayed, sniffing, speed, stepMs, struck, sway, targeting, trail,
 } from '../../state/purgePlayer';
 import { inspecting, toggleEnvelope } from '../../state/inspect';
 import { envelopesOf, pieceName, piecesOf, samePiece } from '../../core/court';
 import { paintScene } from '../../render/scene';
+import { paintLures } from '../../render/lures';
 
 const pct = (v: number, of: number) => `${(v / of) * 100}%`;
 
@@ -33,6 +34,16 @@ export function HouseMap() {
     const c = sceneCanvas.current;
     if (c) paintScene(c, house.w, house.h, played?.what ?? null, played?.piece ?? null);
   }, [house, played]);
+  // The small things about the house, as they are now; what gives off light, over the dark too.
+  const lureCanvas = useRef<HTMLCanvasElement>(null);
+  const lureGlow = useRef<HTMLCanvasElement>(null);
+  const lures = n.lures ?? [];
+  const states = lureStates.value;
+  const anim = lureAnim.value;
+  useEffect(() => {
+    if (lureCanvas.current) paintLures(lureCanvas.current, house.w, house.h, lures, states, anim);
+    if (lureGlow.current) paintLures(lureGlow.current, house.w, house.h, lures, states, anim, true);
+  }, [house, lures, states, anim]);
   // The morning: every piece of furniture can go into an envelope.
   const morning = inspecting.value;
   const pieces = useMemo(() => piecesOf(house), [house]);
@@ -41,7 +52,8 @@ export function HouseMap() {
   useEffect(() => {
     const c = canvas.current;
     if (!c) return;
-    const img = renderHouse(house);
+    // A chair that is one of tonight's things is drawn by the things' layer: it may get moved.
+    const img = renderHouse(house, (n.lures ?? []).filter((l) => l.kind === 'chair').map((l) => l.piece));
     c.width = img.width;
     c.height = img.height;
     c.getContext('2d')!.drawImage(img, 0, 0);
@@ -127,6 +139,7 @@ export function HouseMap() {
     >
       <canvas ref={canvas} class="map__canvas px" aria-hidden="true" />
       <canvas ref={sceneCanvas} class="map__scene px" aria-hidden="true" data-overlap-ok />
+      <canvas ref={lureCanvas} class="map__scene px" aria-hidden="true" data-overlap-ok />
       <div class="map__trail" aria-hidden="true">
         {inPurge && petrol.value.map((p, i) => (
           <span key={`p${i}`} class="petrol" style={{ left: pct(p.x + 0.25 + ((i * 5) % 3) * 0.12, house.w), top: pct(p.y + 0.3 + ((i * 7) % 3) * 0.12, house.h) }} />
@@ -137,6 +150,7 @@ export function HouseMap() {
       </div>
       {/* The house goes dark when he is inside: only what gives off light is seen. */}
       <HuntLight house={house} killer={killer} on={Boolean(inPurge && h && !done)} />
+      <canvas ref={lureGlow} class="map__scene px" aria-hidden="true" data-overlap-ok />
       <canvas ref={fireCanvas} class={`map__fire px${ft !== null ? ' map__fire--on' : ''}`} aria-hidden="true" />
       {blind && house.rooms.filter((rm) => !view!.has(rm.id)).map((rm) => (
         <span key={rm.id} class="fog" style={{ left: pct(rm.x - 0.5, house.w), top: pct(rm.y - 0.5, house.h), width: pct(rm.w + 1, house.w), height: pct(rm.h + 1, house.h) }} aria-hidden="true" />

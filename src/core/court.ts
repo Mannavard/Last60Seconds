@@ -15,6 +15,8 @@ import { ROOM_NAMES } from '../data/rooms';
 import { TRAITS } from '../data/traits';
 import { nthMurder } from '../data/evidence';
 import { pickedBy, witnessOf } from './witness';
+import { LURE_WHERE } from '../data/lures';
+import type { Handled } from './lures';
 
 /** How he works: the same every night of the case. */
 export interface Modus {
@@ -155,13 +157,17 @@ export function victimBlood(rng: Rng, his: Blood): Blood {
  * took it then and it lies in the evidence store; `paper` — paper keeps a print for decades; `inside` —
  * under a lid, out of the duster's way; `surface` — what is touched and wiped every day.
  */
-type Keep = 'stored' | 'paper' | 'inside' | 'surface';
-const keepOf = (piece: ScenePiece, scene: Scene | null): Keep => {
+type Keep = 'stored' | 'paper' | 'inside' | 'surface' | 'family';
+const keepOf = (piece: ScenePiece, scene: Scene | null, handled?: Handled): Keep => {
   const his = scene && samePiece(scene.piece, piece);
   if (his && (scene.kind === 'drink' || scene.kind === 'smoke' || scene.kind === 'fridge')) return 'stored';
+  // Her small things the family took and kept (a photo, letters, a radio); the rest stayed with the house.
+  if (handled) return FAMILY_KEEPS.includes(handled.kind) ? 'family' : 'surface';
   return piece.kind === 'bookshelf' ? 'paper' : piece.kind === 'piano' ? 'inside' : 'surface';
 };
+const FAMILY_KEEPS: readonly string[] = ['radio', 'alarm', 'photo', 'letters', 'perfume'];
 const LOST: Record<Keep, readonly string[]> = {
+  family: ['родные раздали её вещи после похорон; где они теперь — никто не знает.', 'вещи жертвы родные хранили в сыром подвале: пригодных следов не осталось.'],
   stored: ['в описи вещдоков значится, но коробки в хранилище нет: списали при переезде архива.'],
   paper: ['книг на полке давно нет: новые хозяева их раздали.', 'прошли годы: полку перебрали, книги протирали. Пригодных следов не осталось.'],
   inside: ['инструмент продали вместе с домом; где он теперь — неизвестно.', 'прошли годы: инструмент настраивали, клавиши чистили. Пригодных следов не осталось.'],
@@ -172,12 +178,15 @@ const LOST: Record<Keep, readonly string[]> = {
  * The lab's answer about one marked piece of that house, re-checked today. With `rng` a trace may not
  * have lasted (BALANCE.court.keepTrace); without it (tests, old saves) everything is still there.
  */
-export function examine(cs: CaseState, night: number, piece: ScenePiece, room: string, scene: Scene | null, victim: Blood, id: number, rng?: Rng): LabResult {
+export function examine(
+  cs: CaseState, night: number, piece: ScenePiece, room: string, scene: Scene | null, victim: Blood, id: number, rng?: Rng, handled: readonly Handled[] = [],
+): LabResult {
   const object = pieceName(piece);
   const base = { id, night, object, room };
+  const hand = scene && samePiece(scene.piece, piece) ? undefined : handled.find((x) => samePiece(x.piece, piece));
   // A trophy is the family's word in the old file: it lasts. Anything else may not have.
   if (rng && !(scene?.kind === 'trophy' && samePiece(scene.piece, piece))) {
-    const keep = keepOf(piece, scene);
+    const keep = keepOf(piece, scene, hand);
     if (!rng.chance(BALANCE.court.keepTrace[keep])) return { ...base, kind: 'none', lost: true, text: rng.pick(LOST[keep]) };
   }
   const mo = cs.mo;
@@ -185,6 +194,21 @@ export function examine(cs: CaseState, night: number, piece: ScenePiece, room: s
   const kit = cs.kit ?? [];
   const rh = kit.includes('rhesus') ? rhOf(cs, cs.killerIndex) : undefined;
   const group = `группа крови ${his}${rh ? `, резус ${rhWord(rh)}` : ''}`;
+  if (hand && mo) {
+    // Something about the house he handled on his way (core/lures.ts).
+    if (hand.after === 'gone') return { ...base, kind: 'none', text: 'в пыли на столе — чистый прямоугольник: лежавшие тут бумаги унесли. Отпечатков нет.' };
+    // Knocked with a shoulder in passing: no hand ever touched it.
+    if (hand.act === 'brush' && hand.kind !== 'chair') {
+      return { ...base, kind: 'none', text: 'вещь сбита с места, но отпечатков на ней нет — задели плечом или локтем.' };
+    }
+    const where = LURE_WHERE[hand.kind];
+    // The radio: the neighbours heard it play late — it was pulled out after.
+    const after = hand.kind === 'radio' ? ' Приёмник выдернут из розетки, а соседи слышали его до поздней ночи: выключали уже после.' : '';
+    const timed = after ? { timed: true } : {};
+    return mo.gloves
+      ? { ...base, kind: 'fiber', text: `${where} — отпечатков нет; смазанный след ткани и ворсинка серой шерсти. Брались в перчатке.${after}${kit.includes('wool') ? ' Ворсинки оставлены для сравнения с одеждой.' : ''}`, ...(kit.includes('wool') ? { wool: true } : {}), ...timed }
+      : { ...base, kind: 'print', text: `${where} — пригодный отпечаток пальца. Жертве не принадлежит, в картотеке совпадений нет.${after} Пригоден для сравнения.`, ...timed };
+  }
   if (scene && mo && samePiece(scene.piece, piece)) {
     // What he touched with his hand: a print, or wool from the glove.
     const touched: Partial<Record<SceneKind, [where: string, gloved: string]>> = {
@@ -234,9 +258,11 @@ export function recordScene(cs: CaseState, night: number, house: House, scene: S
 }
 
 /** The dive's marks go to the lab: one answer per piece, re-checked today, kept by the case. */
-export function sendToLab(cs: CaseState, night: number, house: House, scene: Scene | null, victim: Blood, pieces: readonly ScenePiece[], rng?: Rng): LabResult[] {
+export function sendToLab(
+  cs: CaseState, night: number, house: House, scene: Scene | null, victim: Blood, pieces: readonly ScenePiece[], rng?: Rng, handled: readonly Handled[] = [],
+): LabResult[] {
   const lab = (cs.lab ??= { scenes: [], results: [] });
-  const out = pieces.map((p, i) => examine(cs, night, p, roomName(house, p), scene, victim, lab.results.length + i, rng?.fork(`keep-${night}-${i}`)));
+  const out = pieces.map((p, i) => examine(cs, night, p, roomName(house, p), scene, victim, lab.results.length + i, rng?.fork(`keep-${night}-${i}`), handled));
   lab.results.push(...out);
   return out;
 }

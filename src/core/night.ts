@@ -13,6 +13,8 @@ import { shapeSeenClose } from './sight';
 import type { Rng } from './rng';
 import type { Scene } from './court';
 import type { Blood, SceneKind, ScenePiece } from '../data/court';
+import { reaction, type Lure } from './lures';
+import type { LureAct, LureState } from '../data/lures';
 import type { House, NightSpot, Orientation, Point } from './types';
 
 /** A sign heard behind the door while he comes up (Part 36). */
@@ -59,6 +61,8 @@ export interface NightState {
   scene?: Scene | null;
   /** The victim's blood group tonight (what the lab tells a trace of his from). */
   victim?: Blood;
+  /** Things about the house that may catch his eye on his way (core/lures.ts); none in the lesson and on old saves. */
+  lures?: Lure[];
 }
 
 export interface NightOptions {
@@ -244,6 +248,11 @@ export type PurgeStep =
    * `doubt`: he leaned in and thought first; `sure`: back from a double take, he doesn't think again.
    */
   | { kind: 'strike'; spot: number; order: number; rage?: boolean; doubt?: number; sure?: boolean }
+  /**
+   * On his way something about the house caught him (core/lures.ts): `touch` — he stops and handles it;
+   * `brush` — knocks it in passing; `look` — stops and only looks it over. `after`: how it is now.
+   */
+  | { kind: 'lure'; lure: number; act: LureAct; after?: LureState }
   /** Before leaving he does his thing at a piece of furniture (core/court.ts): the hunt is over. */
   | { kind: 'scene'; what: SceneKind; piece: ScenePiece }
   /** `tick`: on the fire clock, when there is a fire. */
@@ -348,7 +357,73 @@ export function buildPurgeScript(rng: Rng, night: NightState, plan: PurgePlan, o
     return beats.sort((a, b) => a.at - b.at);
   };
 
+  /* Things about the house (core/lures.ts): its own stream too — he still goes where he was going. */
+  const lr = rng.fork('lures');
+  const lures = killer ? night.lures ?? [] : [];
+  const tried = new Set<number>();
+  let touches = 0;
+  let looks = 0;
+  const near = (a: Point, b: Point) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+  /**
+   * The first thing on this path that he reacts to: where on it (he stands on path[at], or steps aside to
+   * `aside` first), what and how. Each thing is weighed once a night, the first time he passes it.
+   */
+  const lureOn = (path: Point[], rush: boolean): { at: number; lure: number; aside: Point[] | null; act: LureAct; after?: LureState } | null => {
+    const L = BALANCE.lures;
+    for (let i = 1; i < path.length - 1; i++) {
+      for (const [li, lure] of lures.entries()) {
+        if (tried.has(li)) continue;
+        const touchAt = lure.adj.find((a) => near(a, path[i]) === 0);
+        // A step or two aside to reach it — never more: he doesn't cross the room for it.
+        const close = touchAt ? null : lure.adj.find((a) => near(a, path[i]) <= 2);
+        const aside = close ? findPath(house, path[i], [close]) : null;
+        if (!touchAt && !(aside && aside.length && aside.length <= 2)) continue;
+        const re = reaction(killer!, lure);
+        if (re?.act === 'brush') {
+          // Knocked in passing: what's at his shoulder, or a step off his line — he swerves into it, never stops.
+          if (!touchAt && !(aside && aside.length === 1)) continue;
+          tried.add(li);
+          if (touches < L.touches && lr.chance(L.touch)) {
+            touches++;
+            return { at: i, lure: li, aside: touchAt ? null : aside, act: 'brush', after: re.after };
+          }
+          continue;
+        }
+        // Running, he doesn't stop for anything.
+        if (rush) continue;
+        tried.add(li);
+        if (re) {
+          if (touches < L.touches && lr.chance(L.touch)) {
+            touches++;
+            return { at: i, lure: li, aside: touchAt ? null : aside, act: 'touch', after: re.after };
+          }
+        } else if (looks < L.looks && lr.chance(L.look)) {
+          // Not his: a look now and then — and nothing changes.
+          looks++;
+          return { at: i, lure: li, aside: null, act: 'look' };
+        }
+      }
+    }
+    return null;
+  };
+
   const go = (path: Point[], toward: number | 'exit', how: { creep?: boolean; rush?: boolean } = {}) => {
+    if (!path.length) return;
+    if (lures.length && !how.creep && toward !== 'exit') {
+      const hit = lureOn(path, Boolean(how.rush));
+      if (hit) {
+        const end = path[path.length - 1];
+        walk(path.slice(0, hit.at + 1), toward, how);
+        if (hit.aside) walk(hit.aside, toward, {});
+        steps.push({ kind: 'lure', lure: hit.lure, act: hit.act, ...(hit.after ? { after: hit.after } : {}) });
+        const rest = findPath(house, pos, [end]);
+        if (rest && rest.length) go(rest, toward, how);
+        return;
+      }
+    }
+    walk(path, toward, how);
+  };
+  const walk = (path: Point[], toward: number | 'exit', how: { creep?: boolean; rush?: boolean }) => {
     if (!path.length) return;
     const beats = how.creep || how.rush ? [] : beatsOn(path, toward === 'exit');
     const rush = how.rush || (!how.creep && pattern === 'brawler' && toward !== 'exit' && path.length > 2 && g.chance(0.65));

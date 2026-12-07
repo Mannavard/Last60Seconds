@@ -16,6 +16,7 @@ import { progress, updateProgress } from './progress';
 import { difficultyOf, gadgetsAtHand, spendGadget, talents } from '../core/progress';
 import { markUvUsed, recordRumor, run } from './run';
 import { courtOn, pickScene, victimBlood } from '../core/court';
+import { placeLures } from '../core/lures';
 import { tvOff, tvOn } from '../audio/tv';
 
 /**
@@ -129,7 +130,10 @@ export function beginNight(): void {
     const his = r.cs.bloods![r.cs.killerIndex];
     const taken = (r.cs.lab?.scenes ?? []).flatMap((t) => (t.item ? [t.item] : []));
     const power = r.cs.killer.sense !== 'night';
-    n = { ...n, scene: pickScene(nightRng(r).fork('scene'), n.house, r.cs.mo!, taken, power), victim: victimBlood(nightRng(r).fork('victim'), his) };
+    const scene = pickScene(nightRng(r).fork('scene'), n.house, r.cs.mo!, taken, power);
+    // Things about the house that may catch his eye on his way (never on his ritual's piece).
+    const lures = placeLures(nightRng(r).fork('lures'), n.house, r.cs.killer, scene?.piece ?? null);
+    n = { ...n, scene, victim: victimBlood(nightRng(r).fork('victim'), his), lures };
   }
   night.value = n;
   nightOf.value = nightKey(r);

@@ -6,6 +6,7 @@ import { difficultyOf, markTraitSeen, talents } from '../core/progress';
 import { advanceNight, createRun, nightRng, type Run, type RunContext } from '../core/run';
 import { askArchive, showPhotos, interrogate, observe, searchHome, takeSample, type DayCosts, type DayResult } from '../core/day';
 import { recordScene, sendToLab, type LabResult, type Scene } from '../core/court';
+import type { Handled } from '../core/lures';
 import { askConsent, present, type Shown } from '../core/interrogation';
 import { petition } from '../core/warrant';
 import type { Protocol } from '../core/witness';
@@ -237,12 +238,12 @@ export function keepScene(house: House, scene: Scene, victim: Blood): void {
 }
 
 /** The dive's marks: re-checked by the lab today, kept by the case. */
-export function labSend(house: House, scene: Scene | null, victim: Blood, pieces: readonly ScenePiece[]): LabResult[] {
+export function labSend(house: House, scene: Scene | null, victim: Blood, pieces: readonly ScenePiece[], handled: readonly Handled[] = []): LabResult[] {
   const cur = run.value;
   if (!cur) return [];
   const cs = structuredClone(cur.cs);
   // Re-checked today, years later: what didn't last is gone (the seed decides, so a replay of the dive can't reroll it).
-  const out = sendToLab(cs, cs.night, house, scene, victim, pieces, new Rng(cur.seed).fork(`lab-${cs.night}`));
+  const out = sendToLab(cs, cs.night, house, scene, victim, pieces, new Rng(cur.seed).fork(`lab-${cs.night}`), handled);
   run.value = { ...cur, cs };
   return out;
 }

@@ -5,6 +5,7 @@ import type { ScenePiece } from '../data/court';
 import { night, phase, purge } from './night';
 import { envelopes, finished, labPaper } from './purgePlayer';
 import { labSend, run } from './run';
+import { handledIn } from '../core/lures';
 
 /**
  * The morning after (core/court.ts): the house in daylight, two envelopes for the lab. Only in cases
@@ -30,5 +31,5 @@ export function sendEnvelopes(): void {
   const victim = n.victim ?? r.cs.bloods?.[(r.cs.killerIndex + 1) % r.cs.suspects.length] ?? 'I';
   // A fire night has no scene: he was out of the house at once.
   const did = purge.value?.script.some((st) => st.kind === 'scene') ? n.scene ?? null : null;
-  labPaper.value = labSend(n.house, did, victim, envelopes.value);
+  labPaper.value = labSend(n.house, did, victim, envelopes.value, handledIn(n.lures, purge.value?.script ?? []));
 }

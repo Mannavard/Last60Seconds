@@ -8,6 +8,8 @@ import { BALANCE } from '../data/balance';
 import { BALK_PAUSE, BLOCK_PAUSE, EAR_HALT, EAR_LISTEN, GAIT, LIGHT_PAUSE, LOOKBACK, OUT_PAUSE, OVER_SHOULDER, SURVEY, SURVEY_MARKS, SUSPICION } from '../data/gait';
 import type { BeatKind } from '../core/night';
 import { ENTRY_LOG, type SceneKind, type ScenePiece } from '../data/court';
+import { HOST_AT, LURE_BRUSH, LURE_SOUND, type LureState } from '../data/lures';
+import type { LureAnim } from '../render/lures';
 import { tvOff } from '../audio/tv';
 import type { LabResult } from '../core/court';
 import { limitedViewRooms, night, purge } from './night';
@@ -72,6 +74,10 @@ export const lairOpen = signal<number | null>(null);
 
 /** What he did before leaving (core/court.ts), once he did it: the map shows it, the morning looks at it. */
 export const scenePlayed = signal<{ what: SceneKind; piece: ScenePiece } | null>(null);
+/** How the things about the house (core/lures.ts) are now (index as in the night's lures; empty — as they were). */
+export const lureStates = signal<LureState[]>([]);
+/** The thing he is handling right now, part-way from how it was. */
+export const lureAnim = signal<LureAnim | null>(null);
 /** The morning inspection: the pieces picked for the lab's envelopes, and the lab's paper once it came back. */
 export const envelopes = signal<ScenePiece[]>([]);
 export const labPaper = signal<LabResult[] | null>(null);
@@ -129,6 +135,8 @@ export function resetPurge(): void {
   runner.value = null;
   lairOpen.value = null;
   scenePlayed.value = null;
+  lureStates.value = [];
+  lureAnim.value = null;
   envelopes.value = [];
   labPaper.value = null;
 }
@@ -482,6 +490,69 @@ export async function playPurge(): Promise<void> {
         say(line);
         if (!(await wait(1300, my))) return;
         hunterPose.value = '';
+        break;
+      }
+      case 'lure': {
+        // Something about the house caught him on his way (core/lures.ts). Seen, the log only says where he
+        // stopped — a look and a hand read the same; what changed, the map shows. A sound that stops is told.
+        const l = n.lures?.[step.lure];
+        if (!l) break;
+        const pc = l.piece;
+        const inView = !view || ghost.value || view.has(pc.roomId);
+        const was = lureStates.value[step.lure] ?? l.start;
+        const change = async (ms: number): Promise<boolean> => {
+          if (!step.after) return true;
+          const frames = Math.max(1, Math.round(ms / 40));
+          for (let i = 1; i <= frames; i++) {
+            lureAnim.value = { index: step.lure, from: was, k: i / frames };
+            if (i === 1) {
+              const next = [...lureStates.value];
+              for (let j = next.length; j < (n.lures?.length ?? 0); j++) next[j] = n.lures![j].start;
+              next[step.lure] = step.after;
+              lureStates.value = next;
+            }
+            if (!(await wait(ms / frames, my))) return false;
+          }
+          lureAnim.value = null;
+          return true;
+        };
+        const at = `Он задержался у ${HOST_AT[pc.kind] ?? 'мебели'}.`;
+        if (step.act === 'brush') {
+          // He doesn't stop: a jolt, and it goes over.
+          hunterPose.value = 'twitch';
+          if (l.kind === 'chair') sfx.knock();
+          else sfx.tidy();
+          if (!(await change(220))) return;
+          hunterPose.value = '';
+          const [seen, heard] = LURE_BRUSH[l.kind] ?? ['', ''];
+          const line = inView ? seen : heard;
+          if (line) say(line);
+          break;
+        }
+        face({ x: Math.round(pc.x + pc.w / 2 - 0.5), y: Math.round(pc.y + pc.h / 2 - 0.5) });
+        hunterPose.value = 'stop';
+        focus.value = 0.6;
+        if (!(await wait(between([450, 700]), my))) return;
+        if (step.act === 'look') {
+          hunterPose.value = 'look';
+          if (!(await wait(between([700, 1100]), my))) return;
+          if (inView) say(at);
+        } else {
+          // He reaches for it: a lean, the sound of it, and it changes under his hand.
+          hunterPose.value = 'lean';
+          if (l.kind === 'radio' || l.kind === 'gap') sfx.click();
+          else if (l.kind === 'letters') sfx.pages();
+          else if (l.kind === 'tap') sfx.tick();
+          else if (l.kind === 'chair') sfx.board();
+          else sfx.tidy();
+          if (!(await change(l.kind === 'picture' || l.kind === 'chair' ? 520 : 320))) return;
+          if (!(await wait(between([350, 600]), my))) return;
+          const [tail, heard] = LURE_SOUND[`${l.kind}:${step.after}`] ?? ['', ''];
+          const line = inView ? at + tail : heard;
+          if (line) say(line);
+        }
+        hunterPose.value = '';
+        focus.value = 0;
         break;
       }
       case 'emerge':

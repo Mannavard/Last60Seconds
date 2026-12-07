@@ -27,7 +27,7 @@ const hash = (x: number, y: number) => ((x * 73856093) ^ (y * 19349663)) >>> 0;
 const cache = new WeakMap<House, HTMLCanvasElement>();
 
 /** Static image of the house: floors, walls, doors, entry, furniture. Cached per house. */
-export function renderHouse(house: House): HTMLCanvasElement {
+export function renderHouse(house: House, skip: readonly { x: number; y: number }[] = []): HTMLCanvasElement {
   const hit = cache.get(house);
   if (hit) return hit;
 
@@ -135,7 +135,7 @@ export function renderHouse(house: House): HTMLCanvasElement {
 
   // Everything standing in the house. Furniture one could hide in but can't tonight is drawn as its solid twin.
   const pieces = [
-    ...house.decor.map((d) => ({ kind: d.id, x: d.x, y: d.y, w: d.w, h: d.h, side: d.side, blocks: d.blocks, solid: !!d.solid })),
+    ...house.decor.filter((d) => !skip.some((p) => p.x === d.x && p.y === d.y)).map((d) => ({ kind: d.id, x: d.x, y: d.y, w: d.w, h: d.h, side: d.side, blocks: d.blocks, solid: !!d.solid })),
     ...house.spots.map((s) => ({ kind: s.furniture, x: s.x, y: s.y, w: s.w, h: s.h, side: s.side, blocks: true, solid: false })),
   ];
 
