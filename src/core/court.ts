@@ -299,8 +299,8 @@ export interface Proof {
   /** Proofs of one kind: the first weighs in full, every next one adds `more`. */
   group?: string;
   /**
-   * It proves the deed, not just that he was there: the weapon, her things or keys at his home, a slip,
-   * a trace tied to the night. Without one of these the court goes no further than a deal.
+   * It proves the deed, not just that he was there: the weapon, her things at his home, a slip, a trace
+   * tied to the night (the tools that opened the doors only show how he got in). Without one of these the court goes no further than a deal.
    */
   act?: boolean;
   /** The murder it belongs to (none: it bears on every one — the weapon, the tools). */
@@ -372,7 +372,7 @@ export function courtCase(cs: CaseState, run: { interrogated: number[]; searched
   if (mo) {
     const tools = (cs.seized?.tools ?? []).includes(index);
     const t = ENTRY_TOOL[mo.entry];
-    way.push({ text: tools ? say(`${t.door}; у {него|неё} дома — ${t.tool}: ${t.match}${lawless ? NO : ''}`) : say(`${t.door}; ${t.tool} у {него|неё} ${searched ? 'обыск не нашёл' : 'не искали'}`), ok: tools && !lawless, weight: W[mo.entry], credit: say(`${t.tool} у {него|неё} дома`), act: true, why: say(`${t.tool} у {него|неё} дома`) });
+    way.push({ text: tools ? say(`${t.door}; у {него|неё} дома — ${t.tool}: ${t.match}${lawless ? NO : ''}`) : say(`${t.door}; ${t.tool} у {него|неё} ${searched ? 'обыск не нашёл' : 'не искали'}`), ok: tools && !lawless, weight: W[mo.entry], credit: say(`${t.tool} у {него|неё} дома`) });
   }
 
   // Link: the victims' own papers name this person, or their things are at this person's home.
@@ -472,7 +472,9 @@ export interface Episode {
 /**
  * The episodes against this person, one per murder. The deed is proven by what ties it to that night (the
  * victim's thing at his home, his slip about that house, a trace left that night) or to every one of them
- * (the weapon, the tools that opened the doors). A house where only his print was found is proven by the
+ * (the weapon: it fits the wounds of any of them — a kind of tool, not this one — so only with his trace
+ * in that house; alone, with nothing of the victims on it, it proves no episode). The tools that opened the doors show how he got in, not that
+ * he killed. A house where only his print was found is proven by the
  * signature: the same ritual as in an episode proven outright.
  */
 export function episodes(cs: CaseState, run: { interrogated: number[]; searched: number[] }, index: number): Episode[] {
@@ -484,8 +486,10 @@ export function episodes(cs: CaseState, run: { interrogated: number[]; searched:
   for (let night = 1; night <= cs.night; night++) {
     const mine = proofs.filter((x) => x.night === night);
     const act = mine.filter((x) => x.act).map((x) => x.why ?? '');
-    const why = [...act, ...all].filter(Boolean);
-    out.push({ night, proof: act.length || all.length ? 'act' : null, there: mine.some((x) => x.there), why: why[0] ?? '' });
+    const there = mine.some((x) => x.there);
+    // The weapon fits the wounds of any of them (a kind of blade, not one blade): with his trace in the house, that episode.
+    const why = [...act, ...(there ? all.map((w) => forPerson(`${w} и {его|её} след в доме`, cs.suspects[index])) : [])].filter(Boolean);
+    out.push({ night, proof: why.length ? 'act' : null, there, why: why[0] ?? '' });
   }
   // The signature: his trace in the house, and the same thing done as in a house where the deed is proven.
   const kindOf = (n: number) => scenes.find((t) => t.night === n)?.kind;

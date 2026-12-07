@@ -281,3 +281,21 @@ describe('the warrant', () => {
     expect(gone).toBeGreaterThan(0);
   });
 });
+
+describe('the weapon', () => {
+  it('fits the wounds, but nothing of the victims on it: alone it proves no episode; with his print in a house — that one', () => {
+    const r = runFor('hammer');
+    const k = r.cs.killerIndex;
+    r.cs.night = 3;
+    r.interrogated = [k];
+    r.searched = [k];
+    r.cs.notes.push({ id: 950, title: 'Обыск', kind: 'proof', about: k, text: '' } as never);
+    r.cs.warrant = { signed: {}, used: { [k]: ['находка'] }, illegal: [] };
+    r.cs.lab = { scenes: [], results: [] };
+    expect(courtCase(r.cs, r, k).find((p) => p.id === 'weapon')!.ok).toBe(true);
+    expect(caseVerdict(r.cs, r, k)).toMatchObject({ outcome: 'plea', proven: 0 });
+    r.cs.samples = [k];
+    r.cs.lab.results = [{ id: 1, night: 2, object: 'Зеркало', room: 'Прихожая', kind: 'print', text: '' }];
+    expect(episodes(r.cs, r, k).map((e) => e.proof)).toEqual([null, 'act', null]);
+  });
+});
