@@ -209,6 +209,8 @@ export async function playPurge(): Promise<void> {
   const beam = killer.sense !== 'night';
   // Experiment: what you can't see from your spot, you only hear.
   const view = limitedViewRooms();
+  /** How the log names a spot: by what it is, never by its number (the map has the numbers). */
+  const as = (spot: number) => n.spots[spot].template.say;
   const seen = (spot: number) => !view || ghost.value || view.has(n.spots[spot].roomId);
   const me = n.playerSpot !== null ? n.spots[n.playerSpot] : null;
   const dark = !difficultyOf(progress.value, r.tutorial).seeAfterDeath;
@@ -353,7 +355,7 @@ export async function playPurge(): Promise<void> {
     sniffing.value = null;
     hunterPose.value = '';
     focus.value = 0;
-    say(spot === n.playerSpot ? `Он стоял прямо у твоего укрытия… и ушёл.` : seen(spot) ? `Он постоял у ${spot + 1}… и пошёл дальше.` : 'Шаги стихли где-то в доме… и снова пошли.');
+    say(spot === n.playerSpot ? `Он стоял прямо у твоего укрытия… и ушёл.` : seen(spot) ? `Он постоял ${as(spot).at}… и пошёл дальше.` : 'Шаги стихли где-то в доме… и снова пошли.');
   };
   const tidy = async (): Promise<boolean> => {
     if (!gait.tidy) return true;
@@ -486,14 +488,14 @@ export async function playPurge(): Promise<void> {
         hunter.value = step.at;
         lairOpen.value = step.spot;
         sfx.creak();
-        say(step.spot === n.playerSpot ? 'Там кто-то есть…' : `Дверца №${step.spot + 1} открывается изнутри…`);
+        say(step.spot === n.playerSpot ? 'Там кто-то есть…' : `${as(step.spot).from} кто-то выходит…`);
         if (!(await wait(1300, my))) return;
         break;
       case 'ignite': {
         clock = step.tick;
         fireTick.value = clock;
         sfx.whoosh();
-        say(seen(step.spot) ? `Он плеснул из канистры на №${step.spot + 1} и чиркнул спичкой.` : 'Запахло бензином. Потом — треск огня.');
+        say(seen(step.spot) ? `Он плеснул из канистры на ${as(step.spot).acc} и чиркнул спичкой.` : 'Запахло бензином. Потом — треск огня.');
         for (let i = 0; i < BALANCE.fire.ignite; i++) {
           if (!(await wait(110, my))) return;
           tickFire();
@@ -583,11 +585,11 @@ export async function playPurge(): Promise<void> {
           hunterPose.value = 'look';
           if (!(await turnTo(to, 520))) return;
         }
-        const num = step.spot + 1;
+        const it = as(step.spot);
         say(!seen(step.spot) ? 'Шаги оборвались.'
-          : !step.startle ? (mine ? 'Он медленно повернулся к твоему укрытию.' : `Он медленно повернулся к №${num}.`)
-          : beam ? (mine ? 'Он замер. Луч — на твоём укрытии.' : `Он замер. Луч — на №${num}.`)
-          : (mine ? 'Он замер — лицом к твоему укрытию.' : `Он замер — лицом к №${num}.`));
+          : !step.startle ? (mine ? 'Он медленно повернулся к твоему укрытию.' : `Он медленно повернулся ${it.to}.`)
+          : beam ? (mine ? 'Он замер. Луч — на твоём укрытии.' : `Он замер и посветил ${it.into}.`)
+          : (mine ? 'Он замер — лицом к твоему укрытию.' : `Он замер — лицом ${it.to}.`));
         const ms = between(killer.sense === 'ear' ? EAR_HALT : sus.halt);
         if (killer.sense === 'ear') {
           // He heard something: the head tilts, listening.
@@ -622,7 +624,7 @@ export async function playPurge(): Promise<void> {
         if (!(await turnTo(angleTo(step.spot), 110))) return;
         say(!seen(step.spot) ? 'Шаги снова стихли.'
           : mine ? (beam ? 'Он обернулся. Луч — снова на тебе.' : 'Он обернулся — снова к тебе.')
-          : `Он обернулся к №${step.spot + 1}.`);
+          : `Он обернулся ${as(step.spot).to}.`);
         if (!(await wait(between(LOOKBACK), my))) return;
         hunterPose.value = '';
         sniffing.value = null;
@@ -649,7 +651,7 @@ export async function playPurge(): Promise<void> {
         focus.value = 0;
         bloody = true;
         if (!seen(step.spot)) say('Удар где-то в доме.');
-        else if (step.rage) say(rageLine ? `…и №${step.spot + 1}!` : `Он в ярости — крушит всё подряд: и №${step.spot + 1}!`);
+        else if (step.rage) say(rageLine ? `…и ${as(step.spot).acc}!` : `Он в ярости — крушит всё подряд: и ${as(step.spot).acc}!`);
         if (step.rage) rageLine = true;
         if (step.spot === n.playerSpot && !ghost.value) {
           ghost.value = true;

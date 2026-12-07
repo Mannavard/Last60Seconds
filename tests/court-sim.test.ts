@@ -9,10 +9,10 @@ import { createRun } from '../src/core/run';
 import { CASES } from '../src/data/cases';
 import { Rng } from '../src/core/rng';
 import { createNight, runPurge } from '../src/core/night';
-import { courtCase, courtOutcome, type Pillar, pickScene, piecesOf, recordScene, samePiece, sendToLab, victimBlood, envelopesOf } from '../src/core/court';
+import { caseVerdict, courtCase, type Pillar, pickScene, piecesOf, recordScene, samePiece, sendToLab, victimBlood, envelopesOf } from '../src/core/court';
 import { SCENE_PIECES, type ScenePiece } from '../src/data/court';
 import { interrogate, searchHome, takeSample } from '../src/core/day';
-import { bases, petition } from '../src/core/warrant';
+import { petition } from '../src/core/warrant';
 import { present, showable } from '../src/core/interrogation';
 import { takeEvidence } from '../src/core/caseGen';
 import { planPurge } from '../src/core/killer';
@@ -65,17 +65,17 @@ function play(seed: string, dives: number, skill: number, identCost: number) {
   interrogate(r, k);
   takeSample(r, k);
   const quiet = courtCase(cs, r, k);
+  const quietV = caseVerdict(cs, r, k);
   // The full way: ask and sample first — they're what a warrant is signed for — then the search.
   interrogate(full, k);
   takeSample(full, k);
   // The interrogation room: the papers on the table, the one about him first (core/interrogation.ts).
   if (ROOM) for (const b of showable(full.cs, full, k).sort((x, y) => Number(y.about === k) - Number(x.about === k)).slice(0, 2)) present(full, k, b.id);
   const slip = Boolean(full.cs.room?.[k]?.slip);
-  const mine = bases(full.cs, full).filter((b) => b.about === k && b.weight !== 'own').map((b) => b.id);
-  const signed = petition(full, k, mine).answer.signed;
+  const signed = petition(full, k).answer.signed;
   searchHome(full, k);
   const fled = full.alert > BALANCE.alert.flee;
-  return { survived, quiet, full: courtCase(full.cs, full, k), fled, signed, slip, entry: cs.mo!.entry };
+  return { survived, quiet, full: courtCase(full.cs, full, k), quietV, fullV: caseVerdict(full.cs, full, k), fled, signed, slip, entry: cs.mo!.entry };
 }
 
 describe.skipIf(!SIM)('court balance sweep', () => {
@@ -102,7 +102,7 @@ describe.skipIf(!SIM)('court balance sweep', () => {
             old.forEach((ok, j) => (hit[way][j] += ok ? 1 : 0));
             tiers[way][old.filter(Boolean).length]++;
             const w = ps.reduce((a, p) => a + p.weight, 0);
-            weighed[way][OUT.indexOf(courtOutcome(w))]++;
+            weighed[way][OUT.indexOf(g[`${way}V`].outcome)]++;
             pay[way][0] += OLD[old.filter(Boolean).length];
             pay[way][1] += (P.base / 1000) * (1 + P.perWeight * w);
           }
@@ -115,7 +115,7 @@ describe.skipIf(!SIM)('court balance sweep', () => {
           const t = tiers[way];
           console.log(`dives ${dives} ident ${ident} ${way.padEnd(5)}: surv ${(surv / N).toFixed(1)} · opp ${pct(hit[way][0], N)} link ${pct(hit[way][1], N)} phys ${pct(hit[way][2], N)} weap ${pct(hit[way][3], N)} · life ${pct(t[4], N)} 15y ${pct(t[3], N)} deal ${pct(t[1] + t[2], N)} free ${pct(t[0], N)}${way === 'full' ? ` · signed ${pct(signed, N)} · slip ${pct(slips, N)} · fled ${pct(fled, N)}` : ''}`);
           const nw = weighed[way];
-          console.log(`   weighed ${way.padEnd(5)}: life ${pct(nw[0], N)} 15y ${pct(nw[1], N)} deal ${pct(nw[2], N)} free ${pct(nw[3], N)} · pay old ×${(pay[way][0] / N).toFixed(2)} new ×${(pay[way][1] / N).toFixed(2)}`);
+          console.log(`   weighed ${way.padEnd(5)}: life ${pct(nw[0], N)} 20y ${pct(nw[1], N)} deal ${pct(nw[2], N)} free ${pct(nw[3], N)} · pay old ×${(pay[way][0] / N).toFixed(2)} new ×${(pay[way][1] / N).toFixed(2)}`);
         }
       }
     }

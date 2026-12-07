@@ -1,4 +1,4 @@
-import { compareLines, courtCase, courtOutcome, COURT_WORDS, rhOf, rhWord } from '../../../core/court';
+import { caseVerdict, compareLines, courtCase, COURT_WORDS, episodes, episodeWord, rhOf, rhWord } from '../../../core/court';
 import { labShort } from '../../components/LabPaper';
 import { inPlay, isCleared } from '../../../core/caseGen';
 import type { Run } from '../../../core/run';
@@ -29,8 +29,11 @@ export function CourtFile({ r, sel, onSel, act }: { r: Run; sel: number | null; 
   const s = who === null ? null : cs.suspects[who];
   const pillars = who === null ? [] : courtCase(cs, r, who);
   // What the case weighs (BALANCE.court.weights), and what the court makes of it.
-  const score = pillars.reduce((a, p) => a + p.weight, 0);
-  const outcome = courtOutcome(score);
+  const judged = who === null ? null : caseVerdict(cs, r, who);
+  const outcome = judged?.outcome ?? 'acquitted';
+  const eps = who === null ? [] : episodes(cs, r, who);
+  // Only that he has been in the houses: no more than a deal, however much of it there is.
+  const onlyThere = pillars.some((p) => p.ok) && !judged?.proven;
   return (
     <section class="jd-court">
       <div class="jd-court__side">
@@ -98,10 +101,20 @@ export function CourtFile({ r, sel, onSel, act }: { r: Run; sel: number | null; 
                 </li>
               ))}
             </ol>
+            {eps.length > 0 && (
+              <div class="jd-court__eps">
+                <b>Эпизоды</b>
+                {eps.map((e) => (
+                  <span key={e.night} class={`jd-court__ep${e.proof ? ' jd-court__ep--ok' : ''}`}>
+                    {e.proof ? '✓' : '·'} погружение {e.night}: {e.proof ? e.why : e.there ? (s.she ? 'бывала в доме — не доказано' : 'бывал в доме — не доказано') : 'не доказано'}
+                  </span>
+                ))}
+              </div>
+            )}
             <p class={`jd-court__stamp jd-court__stamp--${outcome}`}>
               {COURT_WORDS[outcome]}
-              {outcome === 'plea' && <small>{s.she ? 'признает' : 'признает'} один эпизод</small>}
-              {outcome === 'convicted' && <small>часть эпизодов не доказана</small>}
+              {outcome === 'plea' && <small>{onlyThere ? (s.she ? 'доказано лишь, что бывала в домах' : 'доказано лишь, что бывал в домах') : 'признает один эпизод'}</small>}
+              {(outcome === 'convicted' || outcome === 'life') && judged && <small>доказано {episodeWord(judged.proven, judged.total)}</small>}
               {outcome === 'acquitted' && <small>{s.she ? 'она выйдет' : 'он выйдет'} на свободу</small>}
             </p>
             {act && who !== null && act(who)}

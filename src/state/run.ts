@@ -186,11 +186,11 @@ export function daySearch(index: number): DayResult {
 }
 
 /** Day: a petition to the prosecutor for a warrant on this person's home (a refusal costs nothing). */
-export function dayPetition(index: number, ids: readonly string[]): { text: string; signed: boolean; fled: boolean } {
+export function dayPetition(index: number): { text: string; signed: boolean; fled: boolean } {
   const cur = run.value;
   if (!cur) return { text: '', signed: false, fled: false };
   const next: Run = structuredClone(cur);
-  const { answer, fled } = petition(next, index, ids, progress.value.perks.includes('friendlyWarrant'));
+  const { answer, fled } = petition(next, index, progress.value.perks.includes('friendlyWarrant'));
   run.value = next;
   return { ...answer, fled };
 }

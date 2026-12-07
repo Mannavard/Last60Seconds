@@ -9,9 +9,9 @@ import { BALANCE } from '../../data/balance';
 import { LAYERS, LAYER_NAMES, SUSPECT_LAYERS, TRAITS, type LayerId, type TraitDef } from '../../data/traits';
 import { spriteUrl } from '../../render/sprites';
 import { closeCase, currentDayCosts, dayAsk, dayPetition, daySample, daySearch, dayWatch, nextNight, run, toggleLook, toggleMark, toggleSuspect } from '../../state/run';
-import { courtCase, courtOn, courtOutcome, COURT_WORDS } from '../../core/court';
+import { caseVerdict, courtCase, courtOn, COURT_WORDS, episodeWord } from '../../core/court';
 import { CourtFile } from './journal/CourtFile';
-import { bases, hasWarrant } from '../../core/warrant';
+import { bases, grounds, hasWarrant } from '../../core/warrant';
 import { Button } from '../components/Button';
 import { EvidenceCard } from '../components/EvidenceCard';
 import { LabPaper } from '../components/LabPaper';
@@ -45,7 +45,6 @@ export function Dossier() {
   const [confirm, setConfirm] = useState<Suspect | null>(null);
   /** The search under the court: a petition first (core/warrant.ts). */
   const [warrantFor, setWarrantFor] = useState<Suspect | null>(null);
-  const [attached, setAttached] = useState<string[]>([]);
   const [garrett, setGarrett] = useState<string | null>(null);
   const [confirmEscape, setConfirmEscape] = useState(false);
   const [tab, setTab] = useState<JTab>('signs');
@@ -136,7 +135,6 @@ export function Dossier() {
   /** A search: under the court, the warrant's paper comes first; elsewhere, straight away. */
   const toSearch = (s: Suspect) => {
     if (!r || !courtOn(r)) return showDay(`ОБЫСК: ${s.name}`, daySearch(s.index));
-    setAttached([]);
     setGarrett(null);
     setWarrantFor(s);
   };
@@ -240,9 +238,9 @@ export function Dossier() {
       {warrantFor && (() => {
         const s = warrantFor;
         const signed = hasWarrant(cs, s.index);
-        const all = bases(cs, r);
+        const put = grounds(bases(cs, r), s.index);
         const send = () => {
-          const res = dayPetition(s.index, attached);
+          const res = dayPetition(s.index);
           if (res.fled) {
             setWarrantFor(null);
             setDayShown({ title: `ОРДЕР: ${s.name}`, note: null, fled: true });
@@ -255,15 +253,12 @@ export function Dossier() {
             ) : (
               <>
                 <h4 class="warrant__head">ХОДАТАЙСТВО ПРОКУРОРУ</h4>
-                {all.length ? (
+                {put.length ? (
                   <ul class="warrant__list">
-                    {all.map((b) => (
+                    {put.map((b) => (
                       <li key={b.id}>
-                        <label class={attached.includes(b.id) ? 'warrant__on' : ''}>
-                          <input type="checkbox" checked={attached.includes(b.id)} onChange={() => { setGarrett(null); setAttached((a) => (a.includes(b.id) ? a.filter((x) => x !== b.id) : [...a, b.id])); }} />
-                          <span class="warrant__src">{b.source}</span>
-                          <span>{b.text}</span>
-                        </label>
+                        <span class="warrant__src">{b.source}</span>
+                        <span>{b.text}</span>
                       </li>
                     ))}
                   </ul>
@@ -277,7 +272,7 @@ export function Dossier() {
             <div class="modal__actions">
               {signed
                 ? <Button variant="go" onClick={() => search(s)}>ОБЫСКАТЬ +{costs.search}%</Button>
-                : <Button disabled={!attached.length} onClick={send}>К ПРОКУРОРУ</Button>}
+                : <Button disabled={!put.length || Boolean(garrett)} onClick={send}>К ПРОКУРОРУ</Button>}
               {!signed && <Button variant="danger" onClick={() => search(s)}>БЕЗ ОРДЕРА +{costs.search}%</Button>}
               <Button variant="ghost" onClick={() => setWarrantFor(null)}>ОТМЕНА</Button>
             </div>
@@ -289,11 +284,11 @@ export function Dossier() {
         <Modal title={`АРЕСТ: ${confirm.name}`} onClose={() => setConfirm(null)}>
           {court ? (() => {
             const pillars = courtCase(cs, r, confirm.index);
-            const score = pillars.reduce((a, p) => a + p.weight, 0);
+            const { outcome, proven, total } = caseVerdict(cs, r, confirm.index);
             return (
               <>
                 <p>{confirm.job}. Для суда: {pillars.map((p) => `${p.ok ? '✓' : '✗'} ${p.name.toLowerCase()}`).join(' · ')}.</p>
-                <p class={`court-forecast court-forecast--${courtOutcome(score)}`}>Если это он — {COURT_WORDS[courtOutcome(score)]}.</p>
+                <p class={`court-forecast court-forecast--${outcome}`}>Если это он — {COURT_WORDS[outcome]}{proven ? `: доказано ${episodeWord(proven, total)}` : ''}.</p>
               </>
             );
           })() : (

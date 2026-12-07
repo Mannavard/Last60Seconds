@@ -3,9 +3,9 @@ import { createRun } from '../src/core/run';
 import { CASES } from '../src/data/cases';
 import { Rng } from '../src/core/rng';
 import { createNight, runPurge } from '../src/core/night';
-import { compareLines, courtCase, courtOn, courtOutcome, courtScore, credits, examine, pickScene, piecesOf, recordScene, samePiece, sendToLab, victimBlood } from '../src/core/court';
+import { caseVerdict, compareLines, courtCase, courtOn, courtScore, episodes, sentence, wholeLife, credits, examine, pickScene, piecesOf, recordScene, samePiece, sendToLab, victimBlood } from '../src/core/court';
 import { interrogate, searchHome, takeSample, fled } from '../src/core/day';
-import { bases, judge, petition } from '../src/core/warrant';
+import { bases, grounds, judge, petition, type Basis } from '../src/core/warrant';
 import { isWalkable } from '../src/core/path';
 import { BALANCE } from '../src/data/balance';
 import { SCENE_KINDS } from '../src/data/court';
@@ -107,8 +107,7 @@ describe('the court (знать ≠ доказать)', () => {
     expect(courtScore(r.cs, r, k)).toBe(1);
     expect(interrogate(r, k).ok).toBe(true);
     expect(takeSample(r, k).ok).toBe(true);
-    const mine = bases(r.cs, r).filter((b) => b.about === k && b.weight !== 'own').map((b) => b.id);
-    expect(petition(r, k, mine).answer.signed).toBe(true);
+    expect(petition(r, k).answer.signed).toBe(true);
     expect(searchHome(r, k).ok).toBe(true);
     expect(fled(r)).toBe(false);
     const pillars = courtCase(r.cs, r, k);
@@ -147,14 +146,11 @@ describe('the court (знать ≠ доказать)', () => {
     expect(opp()).toBe(1 + BALANCE.court.weights[r.cs.mo!.entry]);
   });
 
-  it('weight sets the sentence: a pile of light things is no life; a print and her things are', () => {
-    expect(courtOutcome(0)).toBe('acquitted');
-    expect(courtOutcome(BALANCE.court.weigh.plea)).toBe('plea');
-    expect(courtOutcome(BALANCE.court.weigh.convicted)).toBe('convicted');
-    expect(courtOutcome(BALANCE.court.weigh.life)).toBe('life');
-    // No keys, no weapon — but her thing at his home, his slip, his saliva: a term, not a deal.
+  it('every murder is an episode: one proven — 20 years, two — life, three — no parole', () => {
+    // No keys, no weapon — but her thing from house 2 at his home and his slip about house 1.
     const r = runFor('heavy');
     const k = r.cs.killerIndex;
+    r.cs.night = 3;
     r.interrogated = [k];
     r.searched = [k];
     r.cs.samples = [k];
@@ -162,9 +158,47 @@ describe('the court (знать ≠ доказать)', () => {
     r.cs.seized = { gloves: [], trophies: [], tools: [], items: { [k]: ['гребень с перламутровой ручкой'] } } as never;
     r.cs.room = { [k]: { shown: [], slip: { night: 1, said: '', fact: 'гребень' } } } as never;
     r.cs.warrant = { signed: {}, used: { [k]: ['образец'] }, illegal: [] };
-    const w = courtScore(r.cs, r, k);
-    expect(w).toBeGreaterThanOrEqual(BALANCE.court.weigh.convicted);
+    expect(episodes(r.cs, r, k).map((e) => e.proof)).toEqual(['act', 'act', null]);
+    expect(caseVerdict(r.cs, r, k)).toEqual({ outcome: 'life', proven: 2, total: 3 });
+    expect(wholeLife(2)).toBe(false);
+    expect(sentence('life', 2, 3)).toBe('пожизненное заключение — доказано 2 эпизода из 3');
+    expect(sentence('life', 3, 3)).toBe('пожизненное без права на освобождение — доказано 3 эпизода из 3');
+    // Only her thing: one episode.
+    r.cs.room = {} as never;
+    expect(caseVerdict(r.cs, r, k)).toMatchObject({ outcome: 'convicted', proven: 1 });
     expect(credits(r.cs, r, k)[0].weight).toBeGreaterThanOrEqual(credits(r.cs, r, k).at(-1)!.weight);
+  });
+
+  it('prints on a mirror and a piano and no alibi: he has been in the houses — a deal at most', () => {
+    const r = runFor('only-there');
+    const k = r.cs.killerIndex;
+    r.cs.night = 3;
+    r.interrogated = [k];
+    r.cs.samples = [k];
+    const print = (id: number, object: string, timed?: boolean) => ({ id, night: id, object, room: 'Гостиная', kind: 'print' as const, text: '', ...(timed ? { timed } : {}) });
+    r.cs.lab = { scenes: [], results: [print(1, 'Зеркало'), print(2, 'Пианино'), print(3, 'Пианино')] };
+    expect(caseVerdict(r.cs, r, k)).toEqual({ outcome: 'plea', proven: 0, total: 3 });
+    expect(courtCase(r.cs, r, k).find((p) => p.id === 'physical')!.needs[0].proofs[0].text).toContain('бывал');
+    // One print is on the lamp that was put out after: that episode is proven, the others are not.
+    r.cs.lab.results[0] = print(1, 'Торшер', true);
+    expect(caseVerdict(r.cs, r, k)).toEqual({ outcome: 'convicted', proven: 1, total: 3 });
+    // Nothing of his but no alibi: he walks.
+    r.cs.samples = [];
+    expect(caseVerdict(r.cs, r, k).outcome).toBe('acquitted');
+  });
+
+  it('the signature: his print in a house where he did the same as in a proven episode', () => {
+    const r = runFor('signature');
+    const k = r.cs.killerIndex;
+    r.cs.night = 3;
+    r.cs.samples = [k];
+    const print = (id: number, object: string) => ({ id, night: id, object, room: 'Гостиная', kind: 'print' as const, text: '' });
+    const scene = (night: number, kind: 'mirror' | 'piano') => ({ night, kind, object: kind, room: 'Гостиная', victim: 'I' as const });
+    r.cs.lab = { scenes: [scene(1, 'mirror'), scene(2, 'piano'), scene(3, 'piano')], results: [print(1, 'Зеркало'), print(3, 'Пианино')] };
+    // He let slip what he did in house 2: proven; house 3 — his print and the same piano: the signature.
+    r.cs.room = { [k]: { shown: [], slip: { night: 2, said: '', fact: 'играли на пианино' } } } as never;
+    expect(episodes(r.cs, r, k).map((e) => e.proof)).toEqual([null, 'act', 'sign']);
+    expect(caseVerdict(r.cs, r, k)).toMatchObject({ outcome: 'life', proven: 2 });
   });
 });
 
@@ -179,29 +213,43 @@ describe('the warrant', () => {
     return { r, k, other, all: bases(r.cs, r) };
   };
 
-  it('Garrett signs for papers about the person: a thing and a word', () => {
-    const { r, k, all } = setUp('w-ok');
-    expect(judge(r.cs, all, k, ['paper-900', `ask-${k}`], 2).signed).toBe(true);
-    // A friendly judge takes one paper.
-    expect(judge(r.cs, all, k, ['paper-900'], 1).signed).toBe(true);
+  const W = BALANCE.court.warrant;
+  const g = (ground: Basis['ground'], about: number | null): Basis =>
+    ({ id: `${ground}-${about}`, source: ground, text: '', about, weight: ground === 'alibi' ? 'soft' : 'hard', ground });
+
+  it('Garrett weighs the grounds: a matched sample or a slip signs alone, a paper needs something more', () => {
+    const { r, k } = setUp('w-weigh');
+    expect(judge(r.cs, [g('sample', k)], k, W.need).signed).toBe(true);
+    expect(judge(r.cs, [g('slip', k)], k, W.need).signed).toBe(true);
+    expect(judge(r.cs, [g('paper', k)], k, W.need)).toMatchObject({ signed: false, text: expect.stringContaining('с одной бумагой') });
+    expect(judge(r.cs, [g('paper', k), g('alibi', k)], k, W.need).signed).toBe(true);
+    expect(judge(r.cs, [g('paper', k), g('trace', null)], k, W.need).signed).toBe(true);
+    // A judge you know takes one paper.
+    expect(judge(r.cs, [g('paper', k)], k, W.friendly).signed).toBe(true);
   });
 
-  it('a paper about someone else, or a trace about nobody: «не вижу, почему вещи там»', () => {
-    const { r, k, all } = setUp('w-stray');
-    expect(judge(r.cs, all, k, ['paper-900', `ask-${k}`, 'paper-901'], 2)).toMatchObject({ signed: false, text: expect.stringContaining('Не вижу') });
+  it('nothing that ties the person to the case: never signed, however much else there is', () => {
+    const { r, k, other } = setUp('w-floor');
+    const loose = [g('alibi', k), g('trace', null), { ...g('trace', null), id: 'trace-2' }];
+    for (const need of [W.need, W.friendly]) expect(judge(r.cs, loose, k, need).signed).toBe(false);
+    expect(judge(r.cs, [g('alibi', k)], k, W.need).text).toContain('полгорода');
+    expect(judge(r.cs, [g('trace', null)], k, W.need).text).toContain('При чём');
+    // Grounds about someone else are not his.
+    expect(judge(r.cs, [g('sample', other), g('alibi', k)], k, W.need).signed).toBe(false);
   });
 
-  it('words alone, or the agent’s own board, are too little', () => {
-    const { r, k, all } = setUp('w-few');
-    expect(judge(r.cs, all, k, [`ask-${k}`], 2)).toMatchObject({ signed: false, text: expect.stringContaining('Мало') });
-    expect(judge(r.cs, all, k, ['paper-900'], 2)).toMatchObject({ signed: false, text: 'Мало. Одной бумаги мало.' });
+  it('the petition carries everything on the person, nothing on others', () => {
+    const { k, all } = setUp('w-list');
+    expect(grounds(all, k).map((b) => b.id).sort()).toEqual([`ask-${k}`, 'paper-900']);
   });
 
   it('a refusal costs nothing; a signed warrant is used by one search', () => {
     const { r, k } = setUp('w-use');
-    expect(petition(r, k, [`ask-${k}`]).answer.signed).toBe(false);
+    r.cs.notes = r.cs.notes.filter((n) => n.id !== 900);
+    expect(petition(r, k).answer.signed).toBe(false);
     expect(r.alert).toBe(0);
-    expect(petition(r, k, ['paper-900', `ask-${k}`]).answer.signed).toBe(true);
+    r.cs.notes.push({ id: 900, title: 'Ежедневник жертвы', kind: 'hint', about: k, text: '' });
+    expect(petition(r, k).answer.signed).toBe(true);
     searchHome(r, k);
     expect(r.cs.warrant).toMatchObject({ signed: {}, used: { [k]: ['находка', 'допрос'] }, illegal: [] });
   });

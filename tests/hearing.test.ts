@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createRun } from '../src/core/run';
 import { CASES } from '../src/data/cases';
-import { courtCase, courtOutcome, courtScore } from '../src/core/court';
+import { caseVerdict, courtCase, courtScore } from '../src/core/court';
 import { hearing, indictment } from '../src/core/hearing';
 
 const episodes = [
@@ -22,7 +22,7 @@ describe('the hearing', () => {
     for (const step of cases) {
       step();
       const score = courtScore(r.cs, r, k);
-      const outcome = courtOutcome(score);
+      const { outcome } = caseVerdict(r.cs, r, k);
       const lines = hearing(r.cs, r, k, outcome, episodes);
       if (SHOW) console.log(`\n— ${outcome} (${score}/4)\n` + lines.map((l) => `${l.who}: ${l.text}`).join('\n'));
       expect(lines[1].text).toContain('Анна Ли и Борис Кох');
@@ -41,6 +41,7 @@ describe('the hearing', () => {
       const r = createRun(CASES[1], seed);
       const k = r.cs.killerIndex;
       const cs = r.cs;
+      cs.night = 2;
       r.interrogated = [k];
       r.searched = [k];
       cs.samples = [k];

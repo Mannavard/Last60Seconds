@@ -67,12 +67,16 @@ export const BALANCE = {
     modus: { gloves: 0.5, entry: [0.3, 0.4, 0.3] as const },
     envelopes: 2,
     /**
-     * The weight of the case (core/court.ts courtWeight), as courts weigh evidence: what names one
-     * person (a print, the victim's keys, her things at his home, the weapon) weighs most; what fits
-     * many (no alibi, a blood group, knowing the victim) weighs little. From `life` — life, from
-     * `convicted` — 15 years, from `plea` — a deal on one episode; less — acquitted.
+     * The weight of the case (core/court.ts courtScore), as courts weigh evidence: what names one person
+     * weighs most, what fits many weighs little. It pays the reward; for the sentence it only decides,
+     * when no episode is proven, between a deal (from `plea`) and an acquittal.
      */
-    weigh: { life: 12, convicted: 7, plea: 2 },
+    weigh: { plea: 2 },
+    /**
+     * Every murder is an episode, proven on its own (core/court.ts episodes): one proven — 20 years; from
+     * `life` — life; from `noParole` — life with no parole.
+     */
+    episodes: { life: 2, noParole: 3 },
     /**
      * What each proven thing weighs. A second of the same kind (another scene, another thing of theirs)
      * adds `more`: it confirms, it doesn't name him anew.
@@ -85,7 +89,9 @@ export const BALANCE = {
       papers: 1,
       trophy: 3,
       slip: 2,
+      /** A print tied to the night (core/court.ts LabResult.timed); `printSeen` — anywhere else: he has been in the house. */
       print: 4,
+      printSeen: 2,
       saliva: 1,
       salivaRh: 2,
       fiber: 2,
@@ -94,8 +100,13 @@ export const BALANCE = {
     },
     /** The pay for the right arrest, and +`perWeight` of it for every point of weight. */
     pay: { base: 500, perSaved: 125, perWeight: 0.1 },
-    /** Papers about the person a warrant takes (a friendly judge: one); A refusal costs nothing. */
-    warrantNeed: 2,
+    /**
+     * A warrant (core/warrant.ts) weighs its grounds, never counts them: a sample that matched a trace or a
+     * slip of what only the man who was there knows signs alone; a paper needs something more; no alibi and
+     * a trace from a scene only add. `need` — the weight he signs at (`friendly` — a judge you know).
+     * Without something that ties the person to the case he never signs. A refusal costs nothing.
+     */
+    warrant: { sample: 3, slip: 3, paper: 2, alibi: 1, trace: 1, need: 3, friendly: 2 },
     /**
      * The interrogation room: an innocent lets you in without a warrant this often (he never does);
      * each paper shown costs `press`% (now he knows what you have), at most `shows` a visit; he lets

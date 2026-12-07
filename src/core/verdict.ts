@@ -9,7 +9,7 @@ import { Rng } from './rng';
 import { CASES, COPYCAT_BASE, DAILY_MIN } from '../data/cases';
 import { GOALS, PACT_REWARD, TROPHIES } from '../data/meta';
 import type { Run } from './run';
-import { convicted, courtOn, courtOutcome, courtScore, credits, haulOf, type CourtOutcome } from './court';
+import { caseVerdict, convicted, courtOn, courtScore, credits, haulOf, type CourtOutcome } from './court';
 
 /** The lesson counts as fully proven. */
 const LAYERS_PROVEN = 4;
@@ -18,7 +18,7 @@ export const REWARD = { base: 1000, perSavedNight: 250, wrongArrest: 600, escape
 
 /** Every verdict, good or bad, brings memories back (`memories` = the flashes it unlocked). */
 export type Verdict = (
-  | { kind: 'solved'; caseId: number; suspect: number; reward: number; savedNights: number; flawless: boolean; ending: boolean; proof: number; court?: CourtOutcome; haul?: string[]; credit?: { text: string; weight: number }[] }
+  | { kind: 'solved'; caseId: number; suspect: number; reward: number; savedNights: number; flawless: boolean; ending: boolean; proof: number; court?: CourtOutcome; episodes?: { proven: number; total: number }; haul?: string[]; credit?: { text: string; weight: number }[] }
   | { kind: 'wrong'; caseId: number; suspect: number; penalty: number; gameOver: boolean }
   | { kind: 'escaped'; caseId: number; penalty: number; gameOver: boolean }
 ) & {
@@ -139,7 +139,8 @@ function settle(p: Progress, run: Run, suspect: number | null): Verdict {
     const court = courtOn(run);
     // With the court the case goes as it stands: what wasn't searched for before the arrest isn't in it.
     const proof = court ? courtScore(cs, run, suspect) : proofAgainst(cs, suspect);
-    const outcome = court ? courtOutcome(proof) : undefined;
+    const judged = court ? caseVerdict(cs, run, suspect) : undefined;
+    const outcome = judged?.outcome;
     const revengeMul = run.revenge ? BALANCE.revenge.reward : 1;
     const pact = 1 + PACT_REWARD * run.pact.length;
     // With the court nothing is cut: the right arrest pays its base, and every proven thing adds to it by its weight.
@@ -185,7 +186,7 @@ function settle(p: Progress, run: Run, suspect: number | null): Verdict {
       }
     }
     const goals = checkGoals(p, run, true, ending, memories);
-    return { kind: 'solved', caseId, suspect, reward, savedNights, flawless, ending, proof, ...(outcome ? { court: outcome } : {}), ...(court ? { haul: haulOf(cs, suspect), credit } : {}), memories, trophies, goals };
+    return { kind: 'solved', caseId, suspect, reward, savedNights, flawless, ending, proof, ...(judged ? { court: judged.outcome, episodes: { proven: judged.proven, total: judged.total } } : {}), ...(court ? { haul: haulOf(cs, suspect), credit } : {}), memories, trophies, goals };
   }
   // A story case lost: its folder comes back stamped «ПОВТОРНО».
   if (caseId < COPYCAT_BASE && !isArchiveCase(caseId) && !p.solvedCases.includes(caseId)) addFlag(p, `failed:${caseId}`);

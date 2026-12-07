@@ -5,7 +5,7 @@ import { memoryMotif } from '../../audio/music';
 import { beginService, MAX_STARS } from '../../core/progress';
 import { BALANCE } from '../../data/balance';
 import type { Verdict as VerdictResult } from '../../core/verdict';
-import { convicted, COURT_STAMP, creditRows } from '../../core/court';
+import { convicted, COURT_STAMP, creditRows, episodeWord } from '../../core/court';
 import { CASES, caseById, isStoryCase, TRAINING_CASE } from '../../data/cases';
 import { Portrait } from '../office/panels';
 import { LAYERS, LAYER_NAMES, TRAITS, type TraitDef } from '../../data/traits';
@@ -91,11 +91,11 @@ export function Verdict() {
               {creditRows(v.credit ?? []).map((c) => <p key={c.text} class="verdict__credit">+{Math.round(c.weight * BALANCE.court.pay.perWeight * 100)}% · {c.text}</p>)}
               <p class="dim">
                 {v.court === 'life'
-                  ? 'Доказательств хватило с запасом. Пожизненное.'
+                  ? `Доказано ${v.episodes ? episodeWord(v.episodes.proven, v.episodes.total) : 'несколько эпизодов'}. Пожизненное.`
                   : v.court === 'convicted'
-                    ? 'Виновен, но доказано не всё. Пятнадцать лет.'
+                    ? `Доказан ${v.episodes ? episodeWord(1, v.episodes.total) : 'один эпизод'}. Двадцать лет.`
                     : v.court === 'plea'
-                      ? 'Доказательств мало: адвокат выторговал сделку, признан один эпизод.'
+                      ? 'Ни один эпизод не доказан: адвокат выторговал сделку, признан один эпизод. Десять лет.'
                       : 'Суду нечего было взвесить. Его оправдали. Он вышел из зала — и он вернётся.'}
               </p>
             </>

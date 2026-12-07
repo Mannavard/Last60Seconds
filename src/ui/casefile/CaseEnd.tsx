@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
-import { convicted, COURT_DONE, COURT_STAMP, creditRows, haulOf } from '../../core/court';
+import { convicted, COURT_DONE, COURT_STAMP, creditRows, episodeWord, haulOf, sentence } from '../../core/court';
 import { takenIllegally } from '../../core/warrant';
 import { weaponAt } from '../../core/caseGen';
 import { sfx } from '../../audio/sfx';
@@ -157,7 +157,7 @@ function CaseStep({ c, next }: { c: Ctx; next: () => void }) {
               {ok && court ? (
                 <>
                   <p>{weaponFound ? (takenIllegally(r.cs, v.suspect) ? `При обыске без ордера найден ${tool} — суд не принял` : `При обыске по ордеру${r.cs.warrant?.used[v.suspect]?.length ? ` (основания: ${r.cs.warrant.used[v.suspect].join(', ')})` : ''} найден ${tool}`) : 'Орудие так и не нашли'}{haul.length ? `${weaponFound ? '; изъяты' : '. Изъяты'} ${haul.join(', ')}${!weaponFound && v.kind === 'solved' && takenIllegally(r.cs, v.suspect) ? ' — без ордера, суд не принял' : ''}` : ''}.</p>
-                  <p class={convicted(court) ? '' : 'f-dim'}>Приговор: {COURT_DONE[court][killer.she ? 1 : 0]}.</p>
+                  <p class={convicted(court) ? '' : 'f-dim'}>Приговор: {v.kind === 'solved' && v.episodes ? sentence(court, v.episodes.proven, v.episodes.total, killer.she) : COURT_DONE[court][killer.she ? 1 : 0]}.</p>
                 </>
               ) : ok ? <p>При обыске найден {tool}.</p>
                 : arrested ? <p class="f-dim">Арестован{arrested.she ? 'а' : ''} ошибочно: {arrested.name}</p>
@@ -423,7 +423,7 @@ function LeftPaper({ c }: { c: Ctx }) {
         <article class="np-lead">
           <p class="np-kicker">{ok ? `${place.toUpperCase()} · ПРОИСШЕСТВИЯ` : `${place.toUpperCase()} · ${c.city.toUpperCase()}`}</p>
           <h2 class="np-head">{acquitted ? `СУД ОПРАВДАЛ «${info.title.toUpperCase()}»` : ok ? `«${info.title.toUpperCase()}» ЗА РЕШЁТКОЙ` : 'УБИЙЦА ПОКИНУЛ ГОРОД'}</h2>
-          <p class="np-deck">{acquitted ? `Улик не хватило: ${she ? 'обвиняемая вышла' : 'обвиняемый вышел'} из зала суда ${she ? 'свободной' : 'свободным'}` : plea ? `Сделка со следствием: ${she ? 'обвиняемая признала' : 'обвиняемый признал'} один эпизод из всей серии` : v.kind === 'solved' && v.court === 'convicted' ? 'Суд дал пятнадцать лет: часть эпизодов доказать не удалось' : v.kind === 'solved' && v.court === 'life' ? 'Приговор — пожизненное заключение: доказан каждый эпизод' : ok ? `Ночи страха закончились арестом` : arrested ? `Пока в камере сидел невиновный, «${info.title}» нашёл новый город` : `Следствие не успело: «${info.title}» нашёл новый город`}</p>
+          <p class="np-deck">{acquitted ? `Улик не хватило: ${she ? 'обвиняемая вышла' : 'обвиняемый вышел'} из зала суда ${she ? 'свободной' : 'свободным'}` : plea ? `Сделка со следствием: ${she ? 'обвиняемая признала' : 'обвиняемый признал'} один эпизод из всей серии` : v.kind === 'solved' && v.court === 'convicted' ? `Суд дал двадцать лет: доказан ${v.episodes ? episodeWord(1, v.episodes.total) : 'один эпизод'}, остальные — нет` : v.kind === 'solved' && v.court === 'life' ? (v.episodes && v.episodes.proven < v.episodes.total ? `Пожизненное: суд доказал ${episodeWord(v.episodes.proven, v.episodes.total)}` : 'Приговор — пожизненное заключение: доказан каждый эпизод') : ok ? `Ночи страха закончились арестом` : arrested ? `Пока в камере сидел невиновный, «${info.title}» нашёл новый город` : `Следствие не успело: «${info.title}» нашёл новый город`}</p>
           <div class="np-body">
             <figure class="np-photo">
               {ok ? <Mug k={5} she={she} height={killer.height} cls="np-photo__mug" /> : <div class="np-photo__art"><CasePhoto info={info} /></div>}

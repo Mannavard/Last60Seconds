@@ -4,7 +4,7 @@
  * a short hearing: the prosecutor says what is proven, the defence what isn't, the judge rules.
  */
 import { forPerson, type CaseState } from './caseGen';
-import { courtCase, rhOf, rhWord, traceMatch, type CourtOutcome, type LabResult, type Pillar } from './court';
+import { courtCase, episodes as courtEpisodes, episodeWord, rhOf, rhWord, traceMatch, wholeLife, type CourtOutcome, type LabResult, type Pillar } from './court';
 import { BLOOD_SHARE, BLOODS, type Entry, type PillarId } from '../data/court';
 import { TRAITS } from '../data/traits';
 
@@ -125,12 +125,16 @@ function claim(cs: CaseState, p: Pillar, index: number): string {
   return `${lead[p.id as PillarId]}. ${said.join('. ')}.`;
 }
 
-const VERDICT: Record<CourtOutcome, string> = {
-  life: 'Суд признаёт {его|её} виновн{ым|ой} по всем эпизодам. Пожизненное лишение свободы.',
-  convicted: 'Суд признаёт {его|её} виновн{ым|ой}. Часть эпизодов не доказана. Пятнадцать лет лишения свободы.',
-  plea: 'Суд утверждает сделку: признание одного эпизода. Шесть лет лишения свободы.',
-  acquitted: 'Обвинение не доказано. {Подсудимый оправдан и освобождается|Подсудимая оправдана и освобождается} в зале суда.',
-};
+/** The ruling, episode by episode: which murders are proven, and the sentence. */
+function ruling(outcome: CourtOutcome, proven: string[], total: number): string {
+  const all = proven.length === total;
+  const counts = all ? 'по всем эпизодам' : proven.length === 1 ? `по эпизоду: ${proven[0]}` : `по эпизодам: ${proven.join(', ')}`;
+  const rest = all ? '' : ' По остальным обвинение не доказано.';
+  if (outcome === 'life') return `Суд признаёт {его|её} виновн{ым|ой} ${counts}.${rest} Пожизненное лишение свободы${wholeLife(proven.length) ? ' без права на освобождение' : ''}.`;
+  if (outcome === 'convicted') return `Суд признаёт {его|её} виновн{ым|ой} ${counts}.${rest} Двадцать лет лишения свободы.`;
+  if (outcome === 'plea') return 'Суд утверждает сделку: признание одного эпизода. Десять лет лишения свободы.';
+  return 'Обвинение не доказано. {Подсудимый оправдан и освобождается|Подсудимая оправдана и освобождается} в зале суда.';
+}
 
 /** One in how many has this blood (and rhesus): «у одного из восьми». */
 function rarity(x: LabResult): number {
@@ -261,19 +265,29 @@ export function hearing(cs: CaseState, run: { interrogated: number[]; searched: 
     }
   }
 
+  // The episodes: which murders the case proves, by the victims' names.
+  const eps = courtEpisodes(cs, run, index);
+  const nameOf = (n: number) => episodes.find((e) => e.n === n)?.name ?? `жертва ${n}`;
+  const proven = eps.filter((e) => e.proof).map((e) => nameOf(e.night));
+  const signed = eps.find((e) => e.proof === 'sign');
+  if (signed) {
+    out.push({ who: 'prosecutor', text: say(`${nameOf(signed.night)}: в доме {его|её} след, и сделано там то же, что в доказанном эпизоде. Это почерк.`) });
+    out.push({ who: 'defence', text: 'Почерк — не улика. Обвинение подменяет доказательства сходством.' });
+  }
+
   if (outcome === 'plea') {
     out.push({ who: 'defence', text: say('{Мой подзащитный готов|Моя подзащитная готова} признать один эпизод — в обмен на снисхождение.') });
     out.push({ who: 'prosecutor', text: 'Обвинение не возражает.' });
   } else if (outcome === 'acquitted') {
     out.push({ who: 'defence', text: 'Обвинению нечего предъявить. Прошу оправдать.' });
   } else {
-    out.push({ who: 'prosecutor', text: outcome === 'life' ? 'Доказательств больше, чем нужно. Обвинение просит пожизненное.' : say('Обвинение просит признать {его|её} виновн{ым|ой}.') });
-    out.push({ who: 'defence', text: outcome === 'life' ? 'Защите нечего добавить.' : say('Защита просит учесть: не всё, что здесь сказали, доказано.') });
+    out.push({ who: 'prosecutor', text: outcome === 'life' ? `Обвинение доказало ${episodeWord(proven.length)}. Просим пожизненное.` : say('Обвинение просит признать {его|её} виновн{ым|ой}.') });
+    out.push({ who: 'defence', text: proven.length === eps.length ? 'Защите нечего добавить.' : `Защита просит учесть: из ${eps.length} эпизодов доказано ${proven.length === 1 ? 'один' : proven.length}.` });
   }
 
   out.push({ who: 'judge', text: say('{Подсудимый|Подсудимая}, последнее слово.') });
   out.push(accused(outcome === 'acquitted' ? 'Я же говорил{|а}.' : outcome === 'plea' ? 'Я сказал{|а} всё, что хотел{|а}.' : LAST[pattern] ?? 'Мне нечего сказать.'));
-  out.push({ who: 'judge', text: say(VERDICT[outcome]), gavel: true });
+  out.push({ who: 'judge', text: say(ruling(outcome, proven, eps.length)), gavel: true });
   out.push({ who: 'clerk', text: 'Заседание окончено.' });
   return out;
 }
