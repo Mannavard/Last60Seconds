@@ -160,7 +160,7 @@ export function Verdict() {
   const date = new Date(Date.now() + 86400000 * (1 + (v.caseId % 2))).toLocaleDateString('ru-RU');
   const arrested = v.kind === 'wrong' ? r.cs.suspects[v.suspect] : null;
   const headline = arrested
-    ? `ПОКА НЕВИНОВНЫЙ В СИЗО, МАНЬЯК УБИЛ ЕЩЁ ДВОИХ В ${city.toUpperCase()}`
+    ? `ПОКА НЕВИНОВНЫЙ В КАМЕРЕ, МАНЬЯК УБИЛ ЕЩЁ ДВОИХ В ${city.toUpperCase()}`
     : `УБИЙЦА ПОКИНУЛ ГОРОД. НОВЫЕ ЖЕРТВЫ — В ${city.toUpperCase()}`;
 
   return (
@@ -177,7 +177,7 @@ export function Verdict() {
     >
       <article class="paper">
         <div class="paper__mast">ВЕЧЕРНИЙ ВЕСТНИК</div>
-        <div class="paper__date">{date} · цена 3 коп.</div>
+        <div class="paper__date">{date}</div>
         <h2 class="paper__head">{headline}</h2>
         <p>
           {arrested

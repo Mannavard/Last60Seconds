@@ -38,6 +38,7 @@ const SEATS: Record<Speaker | 'door', readonly [number, number, number, number]>
   clerk: [63, 29, 15, 30],
   accused: [7.5, 42, 10.5, 31],
   door: [79.5, 12, 16, 37],
+  hall: [79, 50, 21, 46],
 };
 
 /** The victims the case was opened for, the way the case's end names them. */

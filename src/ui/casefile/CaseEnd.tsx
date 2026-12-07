@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
-import { convicted, COURT_DONE, COURT_STAMP, creditRows, episodeWord, haulOf, sentence } from '../../core/court';
+import { convicted, COURT_DONE, COURT_STAMP, creditRows, haulOf, sentence, wholeLife } from '../../core/court';
 import { takenIllegally } from '../../core/warrant';
 import { weaponAt } from '../../core/caseGen';
 import { sfx } from '../../audio/sfx';
@@ -15,7 +15,9 @@ import { PACT_REWARD } from '../../data/meta';
 import { PERKS, type PerkId } from '../../data/office';
 import { ARCHIVE_CASES } from '../../data/archive';
 import { victimsFor, type Victim } from '../../data/victims';
-import { paperIssue } from '../../data/newspaper';
+import { leadStory, paperIssue } from '../../data/newspaper';
+import { motiveOf } from '../../core/defence';
+import { defenceIn } from '../../core/hearing';
 import { progress, updateProgress } from '../../state/progress';
 import { endRun, run } from '../../state/run';
 import { clearNight } from '../../state/night';
@@ -408,10 +410,24 @@ function LeftPaper({ c }: { c: Ctx }) {
   const paper = paperIssue(String(r.seed), progress.value.closed, v.panic ?? progress.value.panic, ok);
   const arrested = v.kind === 'wrong' ? r.cs.suspects[v.suspect] : null;
   const place = info.district.split(',')[0];
-  const tool = traitName('tool', r.cs.killer.tool).toLowerCase();
   const she = killer.she;
-  const acquitted = v.kind === 'solved' && v.court === 'acquitted';
-  const plea = v.kind === 'solved' && v.court === 'plea';
+  const court = v.kind === 'solved' ? v.court : undefined;
+  // The court and the paper read the same defence: the paper quotes what was said in the room.
+  const played = c.victims.slice(0, Math.max(1, r.cs.night)).map((x, i) => ({ n: i + 1, name: x.name, age: x.age, address: x.address }));
+  const lead = leadStory({
+    seed: String(r.seed),
+    outcome: court ?? (ok ? 'arrested' : arrested ? 'wrong' : 'escaped'),
+    nick: info.title,
+    city: c.city,
+    killer,
+    proven: v.kind === 'solved' ? v.episodes?.proven ?? 1 : 0,
+    total: v.kind === 'solved' ? v.episodes?.total ?? Math.max(1, r.cs.night) : Math.max(1, r.cs.night),
+    noParole: v.kind === 'solved' && court === 'life' && wholeLife(v.episodes?.proven ?? 0),
+    motive: motiveOf(r.cs),
+    ...(court && v.kind === 'solved' ? { defence: defenceIn(r.cs, r, v.suspect, court, played) } : {}),
+    ...(arrested ? { arrested } : {}),
+    mood: paper.mood,
+  });
   return (
     <div class="np" style={rot(-1.5)}>
       <header class="np-mast">
@@ -421,36 +437,31 @@ function LeftPaper({ c }: { c: Ctx }) {
       </header>
       <div class="np-grid">
         <article class="np-lead">
-          <p class="np-kicker">{ok ? `${place.toUpperCase()} · ПРОИСШЕСТВИЯ` : `${place.toUpperCase()} · ${c.city.toUpperCase()}`}</p>
-          <h2 class="np-head">{acquitted ? `СУД ОПРАВДАЛ «${info.title.toUpperCase()}»` : ok ? `«${info.title.toUpperCase()}» ЗА РЕШЁТКОЙ` : 'УБИЙЦА ПОКИНУЛ ГОРОД'}</h2>
-          <p class="np-deck">{acquitted ? `Улик не хватило: ${she ? 'обвиняемая вышла' : 'обвиняемый вышел'} из зала суда ${she ? 'свободной' : 'свободным'}` : plea ? `Сделка со следствием: ${she ? 'обвиняемая признала' : 'обвиняемый признал'} один эпизод из всей серии` : v.kind === 'solved' && v.court === 'convicted' ? `Суд дал двадцать лет: доказан ${v.episodes ? episodeWord(1, v.episodes.total) : 'один эпизод'}, остальные — нет` : v.kind === 'solved' && v.court === 'life' ? (v.episodes && v.episodes.proven < v.episodes.total ? `Пожизненное: суд доказал ${episodeWord(v.episodes.proven, v.episodes.total)}` : 'Приговор — пожизненное заключение: доказан каждый эпизод') : ok ? `Ночи страха закончились арестом` : arrested ? `Пока в камере сидел невиновный, «${info.title}» нашёл новый город` : `Следствие не успело: «${info.title}» нашёл новый город`}</p>
+          <p class="np-kicker">{court ? `${place.toUpperCase()} · ИЗ ЗАЛА СУДА` : ok ? `${place.toUpperCase()} · ПРОИСШЕСТВИЯ` : `${place.toUpperCase()} · ${c.city.toUpperCase()}`}</p>
+          <h2 class={`np-head${lead.head.length > 34 ? ' np-head--long' : ''}`}>{lead.head}</h2>
+          <p class="np-deck">{lead.deck}</p>
           <div class="np-body">
-            <figure class="np-photo">
-              {ok ? <Mug k={5} she={she} height={killer.height} cls="np-photo__mug" /> : <div class="np-photo__art"><CasePhoto info={info} /></div>}
-              <figcaption>{ok ? `Задержанн${she ? 'ая' : 'ый'} при доставке в отдел.` : 'Здесь всё началось.'}</figcaption>
-            </figure>
-            <div class="np-cols">
-              {ok ? (
-                <>
-                  <p>{place}: задержан{she ? 'а' : ''} {killer.job}.{v.kind !== 'solved' || !v.court || (weaponAt(r.cs, v.suspect) && !takenIllegally(r.cs, v.suspect)) ? ` При обыске изъят ${tool}.` : weaponAt(r.cs, v.suspect) ? ' Орудие изъяли без ордера — суд его не принял.' : ' Орудие убийства так и не найдено.'}</p>
-                  <p>{paper.mood}</p>
-                  <p>В отделе от подробностей отказались: «Следствие продолжается».</p>
-                </>
-              ) : (
-                <>
-                  <p>{arrested ? `${arrested.name} (${arrested.job}) отпущен${arrested.she ? 'а' : ''}: обвинение снято.` : 'Следствие не успело.'} В городе {c.city} найдена новая жертва, почерк тот же.</p>
-                  <p>Ещё одна — двумя днями позже. Позже установлено, кто убийца: {killer.name}, {killer.job}.</p>
-                  <p>{paper.mood}</p>
-                  <p>Отдел от комментариев отказался.</p>
-                </>
+            <div class="np-left">
+              <figure class="np-photo">
+                {ok ? <Mug k={5} she={she} height={killer.height} cls="np-photo__mug" /> : <div class="np-photo__art"><CasePhoto info={info} /></div>}
+                <figcaption>{court ? `${she ? 'Подсудимая' : 'Подсудимый'} в зале суда.` : ok ? `Задержанн${she ? 'ая' : 'ый'} при доставке в отдел.` : 'Здесь всё началось.'}</figcaption>
+              </figure>
+              {lead.quote && (
+                <blockquote class="np-quote">
+                  <p>«{lead.quote.text}»</p>
+                  <cite>— {lead.quote.by}</cite>
+                </blockquote>
               )}
+            </div>
+            <div class="np-cols">
+              {lead.paras.map((t) => <p key={t}>{t}</p>)}
             </div>
           </div>
           <section class="np-second">
-            <h3>{paper.second.h}</h3>
+            <h3>{lead.second.h}</h3>
             <div class="np-cols np-cols--2">
-              <p>{paper.second.a}</p>
-              <p>{paper.second.b}</p>
+              <p>{lead.second.a}</p>
+              <p>{lead.second.b}</p>
             </div>
           </section>
         </article>

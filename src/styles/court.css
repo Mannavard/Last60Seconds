@@ -174,3 +174,5 @@
 /* The accused speaks from the dock: the eyes' colour. */
 .court-light--accused { --c: 125, 255, 176; }
 .court-say__who--accused { color: #7dffb0; }
+.court-light--hall { --c: 255, 214, 150; }
+.court-say__who--hall { color: #ffd696; }

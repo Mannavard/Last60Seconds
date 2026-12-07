@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { createRun } from '../src/core/run';
 import { CASES } from '../src/data/cases';
 import { caseVerdict, courtCase, courtScore } from '../src/core/court';
-import { hearing, indictment } from '../src/core/hearing';
+import { defenceIn, hearing, indictment } from '../src/core/hearing';
+import { defenceOf } from '../src/core/defence';
 
 const episodes = [
   { n: 1, name: 'Анна Ли', age: 34, address: 'ул. Садовая, 3' },
@@ -26,7 +27,9 @@ describe('the hearing', () => {
       const lines = hearing(r.cs, r, k, outcome, episodes);
       if (SHOW) console.log(`\n— ${outcome} (${score}/4)\n` + lines.map((l) => `${l.who}: ${l.text}`).join('\n'));
       expect(lines[1].text).toContain('Анна Ли и Борис Кох');
-      expect(lines.filter((l) => l.who === 'judge' && l.gavel)).toHaveLength(2);
+      // The charge and the ruling bring the gavel down; so may a hush or taking him out.
+      expect(lines[1].gavel).toBe(true);
+      expect(lines.filter((l) => l.who === 'judge' && l.gavel).at(-1)!.text).toMatch(/Суд|Обвинение не доказано/);
       const pillars = courtCase(r.cs, r, k);
       // One prosecutor line per proven question (after his opening), one defence line per unproven one.
       expect(lines.filter((l) => l.who === 'prosecutor').length).toBeGreaterThanOrEqual(pillars.filter((p) => p.ok).length);
@@ -53,8 +56,9 @@ describe('the hearing', () => {
       const lines = hearing(cs, r, k, 'life', episodes);
       if (SHOW) console.log(`\n— life (${seed})\n` + lines.map((l) => `${l.name ?? l.who}: ${l.text}`).join('\n'));
       expect(courtCase(cs, r, k).every((p) => p.ok)).toBe(true);
-      expect(lines.filter((l) => l.who === 'accused')).toHaveLength(2);
-      expect(lines.filter((l) => l.who === 'defence').length).toBeGreaterThanOrEqual(4);
+      // The plea, then either the last word and the reaction, or the escort taking him out.
+      expect(lines.filter((l) => l.who === 'accused').length).toBeGreaterThanOrEqual(2);
+      expect(lines.filter((l) => l.who === 'defence').length).toBeGreaterThanOrEqual(1);
       for (const l of lines) expect(l.text).not.toMatch(/[{}|]|undefined/);
       expect(lines.some((l) => l.text.includes('допрос, допрос'))).toBe(false);
     }
@@ -66,6 +70,37 @@ describe('the hearing', () => {
     r.cs.warrant = { signed: {}, used: {}, illegal: [k] };
     const lines = hearing(r.cs, r, k, 'acquitted', episodes);
     expect(lines.some((l) => l.who === 'defence' && l.text.includes('без ордера'))).toBe(true);
-    expect(lines.at(-2)!.text).toMatch(/оправдан/);
+    expect(lines.filter((l) => l.gavel).at(-1)!.text).toMatch(/оправдан/);
+  });
+
+  it('the accused is not always the same: lines, outbursts and motives vary across cases and habits', () => {
+    const pleas = new Set<string>();
+    const tactics = new Set<string>();
+    const motives = new Set<string>();
+    let removed = 0;
+    for (let i = 0; i < 60; i++) {
+      const r = createRun(CASES[1 + (i % 3)], `vary-${i}`);
+      const k = r.cs.killerIndex;
+      for (const outcome of ['life', 'convicted', 'plea', 'acquitted'] as const) {
+        const d = defenceIn(r.cs, r, k, outcome, episodes);
+        if (defenceOf(r.cs, k, outcome, ['Анна Ли'], 4).removed) removed++;
+        tactics.add(d.tactic);
+        motives.add(d.motive.id);
+        pleas.add(d.plea);
+        // A thin case is never owned; a crushing one never ends in a deal.
+        if (outcome === 'acquitted') expect(['deny', 'silent']).toContain(d.tactic);
+        if (outcome === 'plea') expect(d.tactic).toBe('deal');
+        expect(d.quote ?? '').not.toMatch(/[(){}|]/);
+        const lines = hearing(r.cs, r, k, outcome, episodes);
+        for (const l of lines) expect(l.text).not.toMatch(/[{}|]|undefined/);
+        if (SHOW && i < 6) console.log(`\n— ${outcome} · ${r.cs.killer.pattern} · ${d.tactic} · ${d.motive.id}\n` + lines.map((l) => `${l.name ?? l.who}: ${l.text}`).join('\n'));
+      }
+      // The motive is the killer's, not the outcome's.
+      expect(new Set((['life', 'acquitted'] as const).map((o) => defenceIn(r.cs, r, k, o, episodes).motive.id)).size).toBe(1);
+    }
+    expect(tactics.size).toBeGreaterThanOrEqual(6);
+    expect(motives.size).toBeGreaterThanOrEqual(5);
+    expect(pleas.size).toBeGreaterThanOrEqual(15);
+    expect(removed).toBeGreaterThan(0);
   });
 });

@@ -7,8 +7,9 @@ import { forPerson, type CaseState } from './caseGen';
 import { courtCase, episodes as courtEpisodes, episodeWord, rhOf, rhWord, traceMatch, wholeLife, type CourtOutcome, type LabResult, type Pillar } from './court';
 import { BLOOD_SHARE, BLOODS, type Entry, type PillarId } from '../data/court';
 import { TRAITS } from '../data/traits';
+import { defenceOf, type Defence } from './defence';
 
-export type Speaker = 'clerk' | 'judge' | 'prosecutor' | 'defence' | 'accused';
+export type Speaker = 'clerk' | 'judge' | 'prosecutor' | 'defence' | 'accused' | 'hall';
 
 /** Who sits where, as the papers name them. */
 export const SPEAKERS: Record<Speaker, string> = {
@@ -17,6 +18,7 @@ export const SPEAKERS: Record<Speaker, string> = {
   prosecutor: 'Прокурор Гаррет',
   defence: 'Адвокат Мэйвуд',
   accused: 'Подсудимый',
+  hall: 'Зал',
 };
 
 export interface Line {
@@ -146,24 +148,6 @@ function rarity(x: LabResult): number {
   return Math.max(2, Math.round(1 / share));
 }
 
-/** What the accused answers to the charge, by the way he is. */
-const PLEA: Record<string, string> = {
-  pedant: 'Не признаю. И прошу занести в протокол: не признаю.',
-  brawler: 'Враньё. Всё враньё!',
-  sadist: '(молча улыбается)',
-  returner: 'Не признаю. Я там никогда не был{|а}.',
-  arson: 'Не признаю.',
-};
-
-/** The last word, by the way he is — and by how it went. */
-const LAST: Record<string, string> = {
-  pedant: 'Вы ошиблись. Я бы не наследил{|а}.',
-  brawler: 'Вы все об этом пожалеете.',
-  sadist: 'Мне было интересно на вас посмотреть.',
-  returner: 'Я вернусь. Вы же знаете.',
-  arson: 'Жаль, что не всё сгорело.',
-};
-
 /** What the defence picks at, and what the prosecutor answers, for a question that holds. */
 function exchange(cs: CaseState, p: Pillar, index: number): [string, string] | null {
   const s = cs.suspects[index];
@@ -242,6 +226,25 @@ function exchange(cs: CaseState, p: Pillar, index: number): [string, string] | n
   return null;
 }
 
+/** The murders the court holds proven, by the victims' names. */
+export function provenNames(cs: CaseState, run: { interrogated: number[]; searched: number[] }, index: number, episodes: Episode[]): string[] {
+  const nameOf = (n: number) => episodes.find((e) => e.n === n)?.name ?? `жертва ${n}`;
+  return courtEpisodes(cs, run, index).filter((e) => e.proof).map((e) => nameOf(e.night));
+}
+
+/** The accused's line in this hearing (core/defence.ts): the court and the paper read the same one. */
+export function defenceIn(cs: CaseState, run: { interrogated: number[]; searched: number[] }, index: number, outcome: CourtOutcome, episodes: Episode[]): Defence {
+  return defenceOf(cs, index, outcome, provenNames(cs, run, index, episodes), courtCase(cs, run, index).filter((p) => p.ok).length);
+}
+
+/** What the judge says once the accused has answered the charge, by the line he took. */
+const AFTER_PLEA: Partial<Record<Defence['tactic'], string>> = {
+  confess: 'Признание суд учтёт. Но приговор выносят по доказательствам.',
+  justify: 'Суд выслушал. Объяснения не отменяют того, что сделано.',
+  partial: 'Частичное признание суд учтёт. Остальные эпизоды обвинению придётся доказать.',
+  silent: '{Подсудимый отказывается|Подсудимая отказывается} от показаний. Это {его|её} право.',
+};
+
 /** The hearing, line by line: the charge, the four questions argued, the last word, the ruling. */
 export function hearing(cs: CaseState, run: { interrogated: number[]; searched: number[] }, index: number, outcome: CourtOutcome, episodes: Episode[]): Line[] {
   const s = cs.suspects[index];
@@ -250,26 +253,52 @@ export function hearing(cs: CaseState, run: { interrogated: number[]; searched: 
   const sampled = (cs.samples ?? []).includes(index);
   const names = episodes.map((e) => e.name);
   const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} и ${names.at(-1)}` : names[0] ?? '';
-  const accused = (text: string): Line => ({ who: 'accused', name: s.she ? 'Подсудимая' : 'Подсудимый', text: say(text) });
-  const pattern = cs.killer.pattern;
+  const dock = s.she ? 'Подсудимая' : 'Подсудимый';
+  const accused = (text: string): Line => ({ who: 'accused', name: dock, text: say(text) });
+  const hall = (h: { name: string; text: string; hush?: boolean }): Line[] => [
+    { who: 'hall', name: h.name, text: h.text },
+    ...(h.hush ? [{ who: 'judge', text: 'Тишина в зале!', gavel: true } as Line] : []),
+  ];
+  const d = defenceIn(cs, run, index, outcome, episodes);
+  const owns = d.tactic === 'confess' || d.tactic === 'justify';
+
   const out: Line[] = [
     { who: 'clerk', text: 'Встать, суд идёт.' },
     { who: 'judge', text: say(`Слушается дело: ${s.name}, ${s.job}. Обвиняется в ${names.length > 1 ? 'убийствах' : 'убийстве'}: ${list}.`), gavel: true },
     { who: 'judge', text: say('{Подсудимый|Подсудимая}, вы признаёте вину?') },
-    accused(PLEA[pattern] ?? 'Не признаю.'),
+    accused(d.plea),
   ];
+  if (d.hall.confess) out.push(...hall(d.hall.confess));
+  if (d.tactic === 'insane') {
+    out.push({ who: 'defence', text: say('Ваша честь, защита заявляет: {мой подзащитный не отдавал|моя подзащитная не отдавала} себе отчёта в своих действиях.') });
+    out.push({ who: 'prosecutor', text: say('Судебные психиатры признали {его|её} вменяем{ым|ой}. Заключение в деле.') });
+    out.push({ who: 'judge', text: 'Суд принимает заключение экспертизы.' });
+  } else if (d.tactic === 'justify' && ['grudge', 'trifle', 'mission'].includes(d.motive.id)) {
+    out.push({ who: 'judge', text: 'Суд не решает, заслужили ли убитые. Суд решает, кто их убил.' });
+  } else if (AFTER_PLEA[d.tactic]) out.push({ who: 'judge', text: say(AFTER_PLEA[d.tactic]!) });
   if (lawless(cs, index)) {
     out.push({ who: 'defence', text: say('Ваша честь, у {моего подзащитного|моей подзащитной} провели обыск без ордера. Прошу исключить всё, что там изъято.') });
     out.push({ who: 'judge', text: 'Удовлетворено. Изъятое без ордера суд не рассматривает.' });
   }
   out.push({ who: 'judge', text: 'Обвинение, прошу.' });
   if (!pillars.some((p) => p.ok)) out.push({ who: 'prosecutor', text: 'Обвинение… просит приобщить материалы дела.' });
+  // One who owns it: the defence doesn't pick at what he admitted, it asks for leniency once.
+  if (owns) out.push({ who: 'defence', text: 'Признание защита не оспаривает. Но приговор выносят по доказательствам — пусть обвинение их предъявит.' });
   // Question by question, in the court's order: what holds is argued; what doesn't, the defence says.
+  // He may break in after the prosecutor speaks.
   let quiet = 0;
+  let claims = 0;
   for (const p of pillars) {
     if (p.ok) {
       out.push({ who: 'prosecutor', text: claim(cs, p, index) });
-      const ex = exchange(cs, p, index);
+      const burst = d.outbursts[claims++];
+      if (burst) {
+        out.push(accused(burst.say));
+        if (burst.judge) out.push({ who: 'judge', text: say(burst.judge), ...(d.removed && burst === d.outbursts[1] ? { gavel: true } : {}) });
+        if (d.removed && burst === d.outbursts[1]) out.push({ who: 'accused', name: 'Конвой', text: say('(Конвой выводит {подсудимого|подсудимую} из зала.)') });
+        else if (d.threat && d.hall.threat) out.push(...hall(d.hall.threat));
+      }
+      const ex = owns ? null : exchange(cs, p, index);
       if (ex) out.push({ who: 'defence', text: ex[0] }, { who: 'prosecutor', text: ex[1] });
     } else {
       out.push({ who: 'defence', text: rebuttal(cs, p, index, sampled) });
@@ -285,7 +314,7 @@ export function hearing(cs: CaseState, run: { interrogated: number[]; searched: 
   const signed = eps.find((e) => e.proof === 'sign');
   if (signed) {
     out.push({ who: 'prosecutor', text: say(`${nameOf(signed.night)}: в доме {его|её} след, и сделано там то же, что в доказанном эпизоде. Это почерк.`) });
-    out.push({ who: 'defence', text: 'Почерк — не улика. Обвинение подменяет доказательства сходством.' });
+    if (!owns) out.push({ who: 'defence', text: 'Почерк — не улика. Обвинение подменяет доказательства сходством.' });
   }
 
   if (outcome === 'plea') {
@@ -295,12 +324,17 @@ export function hearing(cs: CaseState, run: { interrogated: number[]; searched: 
     out.push({ who: 'defence', text: 'Обвинению нечего предъявить. Прошу оправдать.' });
   } else {
     out.push({ who: 'prosecutor', text: outcome === 'life' ? `Обвинение доказало ${episodeWord(proven.length)}. Просим пожизненное.` : say('Обвинение просит признать {его|её} виновн{ым|ой}.') });
-    out.push({ who: 'defence', text: proven.length === eps.length ? 'Защите нечего добавить.' : `Защита просит учесть: из ${eps.length} эпизодов доказано ${proven.length === 1 ? 'один' : proven.length}.` });
+    out.push({ who: 'defence', text: proven.length === eps.length ? (owns ? 'Защита просит о снисхождении.' : 'Защите нечего добавить.') : `Защита просит учесть: из ${eps.length} эпизодов доказано ${proven.length === 1 ? 'один' : proven.length}.` });
   }
 
-  out.push({ who: 'judge', text: say('{Подсудимый|Подсудимая}, последнее слово.') });
-  out.push(accused(outcome === 'acquitted' ? 'Я же говорил{|а}.' : outcome === 'plea' ? 'Я сказал{|а} всё, что хотел{|а}.' : LAST[pattern] ?? 'Мне нечего сказать.'));
+  if (d.removed) out.push({ who: 'judge', text: say('{Подсудимый удалён|Подсудимая удалена} из зала. Последнее слово — без {него|неё}.') });
+  else {
+    out.push({ who: 'judge', text: say('{Подсудимый|Подсудимая}, последнее слово.') });
+    out.push(accused(d.last));
+  }
   out.push({ who: 'judge', text: say(ruling(outcome, proven, eps.length)), gavel: true });
+  if (!d.removed) out.push(accused(d.reaction));
+  out.push(...hall(d.hall.verdict).filter((l) => !l.gavel));
   out.push({ who: 'clerk', text: 'Заседание окончено.' });
   return out;
 }
