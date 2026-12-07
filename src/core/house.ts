@@ -13,6 +13,10 @@ export const HOUSE_SIZE: Record<Orientation, { w: number; h: number }> = {
 };
 
 const MIN_ROOM = 5; // tiles, both sides
+/** A hall is a hall: no bigger than this, or it gets cut down. */
+const HALL_MAX_AREA = 36;
+const HALL_MAX_SIDE = 8;
+const HALL_MIN = 4;
 
 /**
  * Procedural house: BSP rooms, doors on every split, one entry on the outer wall
@@ -70,6 +74,55 @@ function tryHouse(rng: Rng, orientation: Orientation): House | null {
   split({ x: 1, y: 1, w: W - 2, h: H - 2 }, 0);
   if (rects.length < 5) return null;
 
+  // The hall is the smallest room by the front door, and a hall is small: if it came out
+  // as big as a living room, cut it down — the rest becomes another room behind it.
+  const landscape = orientation === 'landscape';
+  const byDoor = rects
+    .map((r, i) => ({ r, i }))
+    .filter(({ r }) => (landscape ? r.x === 1 : r.y + r.h === H - 1) && (landscape ? r.h : r.w) >= 3)
+    .sort((a, b) => a.r.w * a.r.h - b.r.w * b.r.h);
+  if (!byDoor.length) return null;
+  const entryRoom = byDoor[0].i;
+  for (let k = 0; k < 3; k++) {
+    const r = rects[entryRoom];
+    if (r.w * r.h <= HALL_MAX_AREA && Math.max(r.w, r.h) <= HALL_MAX_SIDE) break;
+    const along = landscape ? r.h : r.w; // along the outer wall with the door
+    const across = landscape ? r.w : r.h;
+    // Cut across the door wall (a strip of the room by the door) or off the outer wall (a shallow hall).
+    // What's left must still be a room: 5 wide, though a room may be 4 tall.
+    const restAlong = landscape ? HALL_MIN : MIN_ROOM;
+    const restAcross = landscape ? MIN_ROOM : HALL_MIN;
+    const canAlong = along >= HALL_MIN + 1 + restAlong;
+    const canAcross = across >= HALL_MIN + 1 + restAcross;
+    if (!canAlong && !canAcross) break;
+    const cutAlong = canAlong && (along >= across || !canAcross);
+    const total = cutAlong ? along : across;
+    const len = rng.int(HALL_MIN, Math.min(HALL_MIN + 3, total - 1 - (cutAlong ? restAlong : restAcross)));
+    // landscape: along = y, across = x; portrait: along = x, across = y (door at the bottom).
+    const vertical = landscape ? !cutAlong : cutAlong;
+    let hall: Rect;
+    let rest: Rect;
+    if (vertical) {
+      // Portrait cutting along, either end; landscape cutting off the left (door) wall.
+      const left = landscape ? true : rng.chance(0.5);
+      const at = left ? r.x + len : r.x + r.w - len - 1;
+      hall = left ? { x: r.x, y: r.y, w: len, h: r.h } : { x: at + 1, y: r.y, w: len, h: r.h };
+      rest = left ? { x: at + 1, y: r.y, w: r.w - len - 1, h: r.h } : { x: r.x, y: r.y, w: r.w - len - 1, h: r.h };
+      splits.push({ vertical: true, at, from: r.y, to: r.y + r.h - 1 });
+    } else {
+      // Landscape cutting along, either end; portrait cutting off the bottom (door) wall.
+      const top = landscape ? rng.chance(0.5) : false;
+      const at = top ? r.y + len : r.y + r.h - len - 1;
+      hall = top ? { x: r.x, y: r.y, w: r.w, h: len } : { x: r.x, y: at + 1, w: r.w, h: len };
+      rest = top ? { x: r.x, y: at + 1, w: r.w, h: r.h - len - 1 } : { x: r.x, y: r.y, w: r.w, h: r.h - len - 1 };
+      splits.push({ vertical: false, at, from: r.x, to: r.x + r.w - 1 });
+    }
+    rects[entryRoom] = hall;
+    rects.push(rest);
+  }
+  const hallRect = rects[entryRoom];
+  if (rects.length > 9 || hallRect.w * hallRect.h > HALL_MAX_AREA + 12) return null;
+
   rects.forEach((r, i) => {
     for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) {
       tiles[y][x] = TILE.FLOOR;
@@ -95,14 +148,10 @@ function tryHouse(rng: Rng, orientation: Orientation): House | null {
     }
   }
 
-  // Entry on the outer wall.
-  const touching = rects
-    .map((r, i) => ({ r, i }))
-    .filter(({ r }) => (orientation === 'landscape' ? r.x === 1 : r.y + r.h === H - 1) && (orientation === 'landscape' ? r.h : r.w) >= 3);
-  if (!touching.length) return null;
-  const { r: er, i: entryRoom } = rng.pick(touching);
+  // Entry on the outer wall of the hall.
+  const er = rects[entryRoom];
   const entry: Point =
-    orientation === 'landscape'
+    landscape
       ? { x: 0, y: rng.int(er.y + 1, er.y + er.h - 2) }
       : { x: rng.int(er.x + 1, er.x + er.w - 2), y: H - 1 };
   tiles[entry.y][entry.x] = TILE.ENTRY;
@@ -262,7 +311,19 @@ function furnish(rng: Rng, g: G, rooms: Room[], roomOf: number[][], entry: Point
     return null;
   };
 
-  const place = (def: FurnitureDef, room: Room): Piece | null => {
+  /** Take a piece back out (a set that didn't fit together). */
+  const uncommit = (p: Piece) => {
+    const list = p.def.blocks === false ? rugs : pieces;
+    const i = list.indexOf(p);
+    if (i >= 0) list.splice(i, 1);
+    if (p.def.blocks !== false) for (const t of tilesOf(p)) tiles[t.y][t.x] = TILE.FLOOR;
+  };
+
+  /**
+   * Put a piece somewhere in the room. `fit` gets the chance to set its companions round it
+   * (chairs, a chair at the desk) and says no if they don't fit — then the piece tries elsewhere.
+   */
+  const place = (def: FurnitureDef, room: Room, fit?: (p: Piece) => boolean): Piece | null => {
     if (def.place === 'outer') return placeInWall(def, room);
     const cands: { r: Rect; side: Side }[] = [];
     if (def.place === 'wall') {
@@ -288,16 +349,155 @@ function furnish(rng: Rng, g: G, rooms: Room[], roomOf: number[][], entry: Point
         }
       }
     }
-    for (const c of rng.shuffle(cands).slice(0, 40)) {
+    for (const c of rng.shuffle(cands).slice(0, fit ? 120 : 40)) {
       if (!free(c.r, room, def.place === 'door')) continue;
       const p = commit(def, c.r, c.side, room);
-      if (p) return p;
+      if (!p) continue;
+      if (!fit || fit(p)) return p;
+      uncommit(p);
     }
     return null;
   };
 
+  /** All of them go down, or none does. */
+  const commitAll = (list: { def: FurnitureDef; r: Rect; side: Side }[], room: Room): Piece[] | null => {
+    const done: Piece[] = [];
+    for (const c of list) {
+      const p = free(c.r, room) ? commit(c.def, c.r, c.side, room) : null;
+      if (!p) {
+        done.reverse().forEach(uncommit);
+        return null;
+      }
+      done.push(p);
+    }
+    return done;
+  };
+
+  type Seat = { r: Rect; side: Side };
+  /**
+   * Chairs round a table the way people sit: two face each other across it; three = that pair
+   * and one at the end or a second on the long side; four = both long sides full, or one per side.
+   * `side` = where the chair's back is: away from the table. Tries the most chairs first.
+   */
+  const seatTable = (t: Piece, room: Room, min: number, max: number): boolean => {
+    const { x, y, w, h } = t;
+    const N = (i: number): Seat => ({ r: { x: i, y: y - 1, w: 1, h: 1 }, side: 'N' });
+    const S = (i: number): Seat => ({ r: { x: i, y: y + h, w: 1, h: 1 }, side: 'S' });
+    const Wt = (j: number): Seat => ({ r: { x: x - 1, y: j, w: 1, h: 1 }, side: 'W' });
+    const E = (j: number): Seat => ({ r: { x: x + w, y: j, w: 1, h: 1 }, side: 'E' });
+    // Long sides first; a square table turns either way.
+    const nsLong = w > h || (w === h && rng.chance(0.5));
+    const longA = nsLong ? range(x, w).map(N) : range(y, h).map(Wt);
+    const longB = nsLong ? range(x, w).map(S) : range(y, h).map(E);
+    const endA = nsLong ? range(y, h).map(Wt) : range(x, w).map(N);
+    const endB = nsLong ? range(y, h).map(E) : range(x, w).map(S);
+    const mid = (l: Seat[]) => l[Math.floor((l.length - 1) / 2)];
+    const facing = range(0, longA.length).map((i) => [longA[i], longB[i]]);
+    const sets: Record<number, Seat[][]> = {
+      2: [...rng.shuffle(facing), [mid(endA), mid(endB)]],
+      3: rng.shuffle([
+        ...facing.flatMap((f) => [[...f, mid(endA)], [...f, mid(endB)]]),
+        ...(longA.length > 1 ? [[...longA, longB[0]], [...longB, longA[0]], [...longA, longB[longB.length - 1]]] : []),
+      ]),
+      4: [
+        ...(longA.length > 1 ? [[...longA.slice(0, 2), ...longB.slice(0, 2)]] : []),
+        ...rng.shuffle(facing).map((f) => [...f, mid(endA), mid(endB)]),
+      ],
+    };
+    for (let n = max; n >= min; n--) {
+      for (const set of sets[n] ?? []) {
+        if (commitAll(set.map((s) => ({ def: FURNITURE.chair, ...s })), room)) return true;
+      }
+    }
+    return false;
+  };
+
+  /** The row of floor `d` tiles out from a wall, `len` long, starting `at` along it. */
+  const rowRect = (room: Room, side: Side, at: number, len: number, d: number): Rect =>
+    side === 'N' ? { x: room.x + at, y: room.y + d, w: len, h: 1 }
+      : side === 'S' ? { x: room.x + at, y: room.y + room.h - 1 - d, w: len, h: 1 }
+        : side === 'W' ? { x: room.x + d, y: room.y + at, w: 1, h: len }
+          : { x: room.x + room.w - 1 - d, y: room.y + at, w: 1, h: len };
+  const across = (room: Room, side: Side) => (side === 'N' || side === 'S' ? room.h : room.w);
+  const alongOf = (room: Room, side: Side) => (side === 'N' || side === 'S' ? room.w : room.h);
+  const OPPOSITE: Record<Side, Side> = { N: 'S', S: 'N', W: 'E', E: 'W' };
+
+  /**
+   * The corner one watches TV in: the set on one wall, the sofa facing it across the room
+   * (against the far wall if it's close enough, otherwise free-standing with its back to the room),
+   * the coffee table between them, a rug under it, maybe an armchair at the table's end.
+   */
+  const placeLounge = (room: Room, armchair: boolean): boolean => {
+    type C = { side: Side; at: number; sAt: number; d: number; wall: boolean };
+    const cands: C[] = [];
+    for (const side of SIDES) {
+      const along = alongOf(room, side);
+      const deep = across(room, side);
+      for (let at = 0; at + 2 <= along; at++) {
+        for (const sAt of [at - 1, at]) {
+          if (sAt < 0 || sAt + 3 > along) continue;
+          // d = the sofa's row: screen, a step, the coffee table, a step, the seat.
+          for (let d = 4; d <= 6; d++) {
+            const wall = d === deep - 1;
+            if (wall || (d <= 5 && d <= deep - 3)) cands.push({ side, at, sAt, d, wall });
+          }
+        }
+      }
+    }
+    // Against the far wall first, the way most rooms are set; then free-standing.
+    const order = rng.shuffle(cands).sort((a, b) => Number(b.wall) - Number(a.wall));
+    for (const c of order.slice(0, 160)) {
+      const set = [
+        { def: FURNITURE.tv, r: wallRect(room, c.side, 2, 1, c.at), side: c.side },
+        { def: FURNITURE.sofa, r: rowRect(room, c.side, c.sAt, 3, c.d), side: OPPOSITE[c.side] },
+        { def: FURNITURE.coffee, r: rowRect(room, c.side, c.at, 2, c.d - 2), side: OPPOSITE[c.side] },
+      ];
+      const rugRect = (() => {
+        const a = rowRect(room, c.side, c.sAt, 3, c.d - 2);
+        const b = rowRect(room, c.side, c.sAt, 3, c.d - 1);
+        return { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: a.w === 1 ? 2 : 3, h: a.h === 1 ? 2 : 3 };
+      })();
+      const rugFree = free(rugRect, room);
+      const done = commitAll(set, room);
+      if (!done) continue;
+      if (rugFree && rng.chance(0.8)) commit(FURNITURE.rug, rugRect, c.side === 'N' || c.side === 'S' ? 'N' : 'W', room);
+      if (armchair) {
+        // At one end of the coffee table, turned to it.
+        const ends: Seat[] = rng.shuffle([
+          { r: rowRect(room, c.side, c.at - 1, 1, c.d - 2), side: c.side === 'N' || c.side === 'S' ? 'W' : 'N' },
+          { r: rowRect(room, c.side, c.at + 2, 1, c.d - 2), side: c.side === 'N' || c.side === 'S' ? 'E' : 'S' },
+        ]);
+        for (const e of ends) if (commitAll([{ def: FURNITURE.armchair, ...e }], room)) break;
+      }
+      return true;
+    }
+    return false;
+  };
+
+  /**
+   * A kitchen run: the fridge at one end, then worktops, sink and stove side by side along one wall.
+   * Falls back to fewer worktops, then to the pieces on their own.
+   */
+  const placeKitchenRun = (room: Room, ids: string[]): boolean => {
+    const fridge = ids.includes('fridge');
+    const rest = ids.filter((id) => id !== 'fridge');
+    for (let drop = 0; drop <= rest.filter((id) => id === 'counter').length; drop++) {
+      let left = drop;
+      const kept = rest.filter((id) => !(id === 'counter' && left-- > 0));
+      const run = [...(fridge ? ['fridge'] : []), ...kept];
+      const cands: { side: Side; at: number; flip: boolean }[] = [];
+      for (const side of SIDES) for (let at = 0; at + run.length <= alongOf(room, side); at++) for (const flip of [false, true]) cands.push({ side, at, flip });
+      for (const c of rng.shuffle(cands)) {
+        const line = c.flip ? [...run].reverse() : run;
+        const set = line.map((id, k) => ({ def: FURNITURE[id], r: wallRect(room, c.side, 1, 1, c.at + k), side: c.side }));
+        if (commitAll(set, room)) return true;
+      }
+    }
+    return false;
+  };
+
   /** Small things that belong next to a big one. */
-  const attach = (def: FurnitureDef, parent: Piece, room: Room): void => {
+  const attach = (def: FurnitureDef, parent: Piece, room: Room): boolean => {
     const { x, y, w, h, side } = parent;
     let cands: { r: Rect; side: Side }[] = [];
     if (def.id === 'nightstand') {
@@ -325,28 +525,33 @@ function furnish(rng: Rng, g: G, rooms: Room[], roomOf: number[][], entry: Point
               : range(y, h).map((j) => ({ x: x - 1, y: j, w: 1, h: 1 }));
       const back: Side = side === 'N' ? 'S' : side === 'S' ? 'N' : side === 'W' ? 'E' : 'W';
       cands = rng.shuffle(front).map((r) => ({ r, side: back }));
-    } else {
-      // Chairs round the table, laid like people would: opposite each other first
-      // (the same column / row on both sides), then the ends, then the leftover places.
-      // `side` = where the chair's back is: away from the table.
-      const ns = (i: number): { r: Rect; side: Side }[] => [{ r: { x: i, y: y - 1, w: 1, h: 1 }, side: 'N' }, { r: { x: i, y: y + h, w: 1, h: 1 }, side: 'S' }];
-      const we = (j: number): { r: Rect; side: Side }[] => [{ r: { x: x - 1, y: j, w: 1, h: 1 }, side: 'W' }, { r: { x: x + w, y: j, w: 1, h: 1 }, side: 'E' }];
-      const cols = rng.shuffle(range(x, w));
-      const rows = rng.shuffle(range(y, h));
-      // The long sides seat people first; a square table picks at random.
-      const nsFirst = w > h || (w === h && rng.chance(0.5));
-      const a = nsFirst ? cols.map(ns) : rows.map(we);
-      const b = nsFirst ? rows.map(we) : cols.map(ns);
-      cands = [...a[0], ...b[0], ...a.slice(1).flat(), ...b.slice(1).flat()];
     }
-    for (const c of cands) if (free(c.r, room) && commit(def, c.r, c.side, room)) return;
+    for (const c of cands) if (free(c.r, room) && commit(def, c.r, c.side, room)) return true;
+    return false;
   };
 
   for (const room of rooms) {
-    for (const step of RECIPES[room.type]) {
+    const recipe = RECIPES[room.type];
+    // The kitchen's appliances and worktops stand in one run along a wall.
+    const run = recipe.filter((s) => s.run && (s.chance === undefined || rng.chance(s.chance))).map((s) => s.id);
+    if (run.length && !placeKitchenRun(room, run)) for (const id of run) place(FURNITURE[id], room);
+    for (const step of recipe) {
+      if (step.run) continue;
       if (step.chance !== undefined && !rng.chance(step.chance)) continue;
-      const parent = place(FURNITURE[step.id], room);
-      if (parent) for (const id of step.with ?? []) attach(FURNITURE[id], parent, room);
+      if (step.lounge) {
+        placeLounge(room, rng.chance(step.lounge));
+        continue;
+      }
+      const def = FURNITURE[step.id];
+      if (step.seats) {
+        const [min, max] = step.seats;
+        place(def, room, (t) => seatTable(t, room, min, rng.int(min, max)));
+        continue;
+      }
+      // A desk without its chair is no desk: both go down together, or the desk tries elsewhere.
+      const needs = step.with?.filter((id) => id === 'chair') ?? [];
+      const parent = place(def, room, needs.length ? (p) => attach(FURNITURE.chair, p, room) : undefined);
+      if (parent) for (const id of step.with ?? []) if (id !== 'chair') attach(FURNITURE[id], parent, room);
     }
   }
 

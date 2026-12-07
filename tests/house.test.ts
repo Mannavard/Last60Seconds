@@ -64,6 +64,51 @@ describe.each<Orientation>(['landscape', 'portrait'])('generateHouse (%s)', (ori
     }
   });
 
+  it('keeps the hall a hall: small, never half the house', () => {
+    for (const h of houses) {
+      const hall = h.rooms.find((r) => r.type === 'hall')!;
+      expect(hall.w * hall.h).toBeLessThanOrEqual(48);
+    }
+  });
+
+  it('sets the TV facing the sofa across the coffee table', () => {
+    const all = (h: (typeof houses)[number]) => [...h.decor.map((d) => ({ ...d, kind: d.id })), ...h.spots.map((s) => ({ ...s, kind: s.furniture }))];
+    const opp = { N: 'S', S: 'N', W: 'E', E: 'W' } as const;
+    for (const h of houses) {
+      const items = all(h);
+      for (const tv of items.filter((i) => i.kind === 'tv')) {
+        const sofa = items.find((i) => i.kind === 'sofa' && i.roomId === tv.roomId && i.side === opp[tv.side]);
+        expect(sofa).toBeDefined();
+        const horiz = tv.side === 'N' || tv.side === 'S';
+        // On the same axis: the screen's middle within the sofa's length.
+        const mid = horiz ? tv.x + tv.w / 2 : tv.y + tv.h / 2;
+        const [a, b] = horiz ? [sofa!.x, sofa!.x + sofa!.w] : [sofa!.y, sofa!.y + sofa!.h];
+        expect(mid > a && mid < b).toBe(true);
+        expect(items.some((i) => i.kind === 'coffee' && i.roomId === tv.roomId)).toBe(true);
+      }
+      for (const r of h.rooms.filter((q) => q.type === 'living')) expect(items.some((i) => i.kind === 'tv' && i.roomId === r.id)).toBe(true);
+    }
+  });
+
+  it('seats 2–4 at every table and lines the kitchen up along one wall', () => {
+    for (const h of houses) {
+      const items = [...h.decor.map((d) => ({ ...d, kind: d.id })), ...h.spots.map((s) => ({ ...s, kind: s.furniture }))];
+      for (const t of items.filter((i) => i.kind === 'table')) {
+        const n = items.filter((c) => c.kind === 'chair' && c.x >= t.x - 1 && c.x <= t.x + t.w && c.y >= t.y - 1 && c.y <= t.y + t.h).length;
+        expect(n).toBeGreaterThanOrEqual(2);
+        expect(n).toBeLessThanOrEqual(4);
+      }
+      for (const k of h.rooms.filter((r) => r.type === 'kitchen')) {
+        const run = items.filter((i) => i.roomId === k.id && ['fridge', 'sink', 'stove'].includes(i.kind));
+        if (run.length < 3) continue;
+        // Same wall, and no further apart than the worktops between them.
+        expect(new Set(run.map((i) => i.side)).size).toBe(1);
+        const pos = run.map((i) => (i.side === 'N' || i.side === 'S' ? i.x : i.y));
+        expect(Math.max(...pos) - Math.min(...pos)).toBeLessThanOrEqual(5);
+      }
+    }
+  });
+
   it('puts every chair at a table or a desk, never alone in a corner', () => {
     type R = { x: number; y: number; w: number; h: number };
     const touches = (a: R, b: R) =>

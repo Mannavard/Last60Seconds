@@ -87,6 +87,12 @@ export interface RecipeStep {
   /** Chance to try placing it at all. */
   chance?: number;
   with?: readonly string[];
+  /** A table with chairs round it: at least / at most this many, set the way people sit. */
+  seats?: readonly [min: number, max: number];
+  /** Part of the kitchen run along one wall (fridge, worktops, sink, stove side by side). */
+  run?: boolean;
+  /** The TV corner: TV on a wall, the sofa facing it, coffee table between. The value = chance of an armchair. */
+  lounge?: number;
 }
 
 /** How each kind of room is furnished, most important first. */
@@ -98,14 +104,15 @@ export const RECIPES: Record<RoomType, readonly RecipeStep[]> = {
     { id: 'radiator', chance: 0.4 },
   ],
   living: [
-    { id: 'sofa', with: ['coffee'] }, { id: 'tv' }, { id: 'curtain' }, { id: 'rug', chance: 0.8 }, { id: 'bookshelf', chance: 0.7 },
-    { id: 'balcony', chance: 0.4 }, { id: 'table', chance: 0.5, with: ['chair', 'chair', 'chair'] }, { id: 'stairs', chance: 0.3 },
-    { id: 'window', chance: 0.4 }, { id: 'lamp' }, { id: 'plant', chance: 0.7 }, { id: 'armchair', chance: 0.7 },
+    { id: 'sofa', lounge: 0.6 }, { id: 'curtain' }, { id: 'rug', chance: 0.8 }, { id: 'bookshelf', chance: 0.7 },
+    { id: 'balcony', chance: 0.4 }, { id: 'table', chance: 0.5, seats: [2, 4] }, { id: 'stairs', chance: 0.3 },
+    { id: 'window', chance: 0.4 }, { id: 'lamp' }, { id: 'plant', chance: 0.7 },
     { id: 'fireplace', chance: 0.4 }, { id: 'piano', chance: 0.3 }, { id: 'aquarium', chance: 0.3 }, { id: 'radiator', chance: 0.5 },
   ],
   kitchen: [
-    { id: 'stove' }, { id: 'sink' }, { id: 'counter' }, { id: 'fridge' }, { id: 'counter', chance: 0.6 },
-    { id: 'table', with: ['chair', 'chair', 'chair', 'chair'] }, { id: 'boiler', chance: 0.5 }, { id: 'window', chance: 0.6 },
+    { id: 'fridge', run: true }, { id: 'counter', run: true }, { id: 'sink', run: true }, { id: 'counter', chance: 0.6, run: true },
+    { id: 'stove', run: true }, { id: 'counter', chance: 0.5, run: true },
+    { id: 'table', seats: [2, 4] }, { id: 'boiler', chance: 0.5 }, { id: 'window', chance: 0.6 },
     { id: 'cellar', chance: 0.4 }, { id: 'plant', chance: 0.5 }, { id: 'bin', chance: 0.8 }, { id: 'washer', chance: 0.3 },
     { id: 'radiator', chance: 0.4 },
   ],
@@ -141,7 +148,7 @@ export const RECIPES: Record<RoomType, readonly RecipeStep[]> = {
 export const FILLERS: Record<RoomType, readonly string[]> = {
   hall: ['plant', 'umbrella', 'shoes', 'mirror', 'radiator', 'armchair', 'bike', 'dresser', 'coats'],
   living: ['armchair', 'plant', 'lamp', 'bookshelf', 'radiator', 'aquarium', 'dresser'],
-  kitchen: ['counter', 'plant', 'bin', 'radiator', 'jars'],
+  kitchen: ['plant', 'bin', 'radiator', 'jars', 'washer'],
   bedroom: ['dresser', 'plant', 'armchair', 'lamp', 'radiator', 'bookshelf', 'mirror'],
   kids: ['toys', 'plant', 'bookshelf', 'lamp', 'armchair', 'dresser'],
   study: ['bookshelf', 'plant', 'armchair', 'lamp', 'boxes', 'radiator'],

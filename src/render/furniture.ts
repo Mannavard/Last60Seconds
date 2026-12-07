@@ -130,10 +130,13 @@ const P: Record<string, Painter> = {
     frame(g, C.woodLight, C.woodDark, 1, 2, w - 2, h - 4);
     circle(g, C.white, w * 0.3, h / 2, 1.5);
   },
-  tv: (g, w, h) => {
-    frame(g, C.wood, C.woodDark, 0, 3, w, h - 4);
-    rect(g, C.black, 2, 0, w - 4, 3);
-    rect(g, '#3a5a8a', 3, 1, w - 6, 1);
+  tv: (g, w) => {
+    // A low stand; the set at its back, by the wall; the lit screen faces the room.
+    frame(g, C.wood, C.woodDark, 0, 0, w, 7);
+    rect(g, C.black, 2, 1, w - 4, 3);
+    rect(g, '#9cc4ff', 3, 3, w - 6, 1);
+    // The screen's light falls forward, onto the floor in front of it.
+    for (let k = 0; k < 6; k++) rect(g, `rgba(130,175,255,${0.32 - k * 0.05})`, 3 - k / 2, 4 + k, w - 6 + k, 1);
   },
   bookshelf: (g, w, h) => {
     rect(g, C.woodDark, 0, 0, w, h - 2);
