@@ -225,12 +225,13 @@ export function keepScene(house: House, scene: Scene, victim: Blood): void {
   run.value = { ...cur, cs };
 }
 
-/** The morning's envelopes: the lab's answers, kept by the case. */
+/** The dive's marks: re-checked by the lab today, kept by the case. */
 export function labSend(house: House, scene: Scene | null, victim: Blood, pieces: readonly ScenePiece[]): LabResult[] {
   const cur = run.value;
   if (!cur) return [];
   const cs = structuredClone(cur.cs);
-  const out = sendToLab(cs, cs.night, house, scene, victim, pieces);
+  // Re-checked today, years later: what didn't last is gone (the seed decides, so a replay of the dive can't reroll it).
+  const out = sendToLab(cs, cs.night, house, scene, victim, pieces, new Rng(cur.seed).fork(`lab-${cs.night}`));
   run.value = { ...cur, cs };
   return out;
 }

@@ -191,7 +191,30 @@ function seize(run: Run, index: number, note: Evidence, rng: Rng): void {
     const list = (xs: string[]) => xs.map(trophyName).join(', ');
     extra.push(`В ящике, завёрнуто в газету: ${list(things)}. ${named.length === things.length ? 'Родные жертв опознали.' : named.length ? `Опознаны: ${list(named)}; чьё остальное — неизвестно.` : 'Чьё — пока неизвестно: о пропаже никто не заявлял.'}`);
   }
+  // The weapon goes to Emma: years later, is any victim's blood still in its seams? A pedant washed it.
+  if (note.kind === 'proof') extra.push(weaponLab(cs, index, rng));
   if (extra.length) note.text = `${note.text} ${extra.join(' ')}`;
+}
+
+/** Where blood hides on each weapon, years after it was washed. */
+const SEAM: Record<string, string> = {
+  hammer: 'в щели между бойком и рукоятью',
+  axe: 'под обухом, где лезвие входит в топорище',
+  knife: 'в стыке клинка и рукояти',
+};
+
+/** The lab on the seized weapon: the murders whose victim's blood is still on it (by her group in the old file). */
+function weaponLab(cs: Run['cs'], index: number, rng: Rng): string {
+  const tool = cs.killer.tool;
+  const seam = SEAM[tool];
+  if (!seam) return 'Эмма: на таком орудии крови не остаётся — совпадает только форма ран.';
+  const c = BALANCE.court.weaponBlood;
+  const chance = cs.killer.pattern === 'pedant' ? c.pedant : c.chance;
+  const nights = (cs.lab?.scenes ?? []).filter((t) => t.night <= cs.night && rng.chance(chance));
+  const seized = (cs.seized ??= { gloves: [], trophies: [] });
+  seized.blood = { ...(seized.blood ?? {}), [index]: nights.map((t) => t.night) };
+  if (!nights.length) return cs.killer.pattern === 'pedant' ? 'Эмма: орудие отмыто дочиста, до каждой щели. Крови нет.' : 'Эмма: орудие мыли; следов крови не сохранилось.';
+  return `Эмма: ${seam} — следы крови: ${nights.map((t) => `группа ${t.victim}, как у жертвы ${t.night}`).join('; ')}.`;
 }
 
 /**

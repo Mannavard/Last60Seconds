@@ -55,7 +55,7 @@ function play(seed: string, dives: number, skill: number, identCost: number) {
       const more = new Rng(`${seed}-more${n}`).shuffle(all.filter((p) => !picks.some((q: ScenePiece) => samePiece(p, q))));
       if (more.length) picks = [...picks, more[0]];
     }
-    sendToLab(cs, n, night.house, did, victim, picks);
+    sendToLab(cs, n, night.house, did, victim, picks, new Rng(`${seed}-lab`).fork(`lab-${n}`));
   }
   // The day: identification first, then the court's actions on him. Two ways to the arrest: quiet
   // (ask, sample) and full (and a search of his home at the end, at whatever alertness is left).

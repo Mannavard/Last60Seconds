@@ -67,6 +67,13 @@ export const BALANCE = {
     modus: { gloves: 0.5, entry: [0.3, 0.4, 0.3] as const },
     envelopes: 2,
     /**
+     * A mark re-checked years later still holds a trace (core/court.ts examine): taken by the police then
+     * and kept in the store; on paper; under a lid; on a surface touched and wiped every day.
+     */
+    keepTrace: { stored: 0.85, paper: 0.8, inside: 0.6, surface: 0.35 },
+    /** The seized weapon keeps a victim's blood in its seams, per murder (a pedant washes it: `pedant`). */
+    weaponBlood: { chance: 0.4, pedant: 0.1 },
+    /**
      * The weight of the case (core/court.ts courtScore), as courts weigh evidence: what names one person
      * weighs most, what fits many weighs little. It pays the reward; for the sentence it only decides,
      * when no episode is proven, between a deal (from `plea`) and an acquittal.
@@ -96,6 +103,8 @@ export const BALANCE = {
       salivaRh: 2,
       fiber: 2,
       weapon: 3,
+      /** A victim's blood on the seized weapon (her group in the old file). */
+      blood: 2,
       more: 1,
     },
     /** The pay for the right arrest, and +`perWeight` of it for every point of weight. */

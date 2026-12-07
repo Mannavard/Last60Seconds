@@ -102,7 +102,7 @@ export const ENTRY_LOG: Record<Entry, string> = {
 /** The court's four questions. */
 export type PillarId = 'opportunity' | 'link' | 'physical' | 'weapon';
 export const PILLARS: readonly { id: PillarId; name: string; ask: string }[] = [
-  { id: 'opportunity', name: 'Возможность', ask: 'Мог{|ла} ли {он|она} быть там той ночью?' },
+  { id: 'opportunity', name: 'Возможность', ask: 'Мог{|ла} ли {он|она} быть там в ночь убийства?' },
   { id: 'link', name: 'Связь с жертвами', ask: 'Что связывает {его|её} с убитыми?' },
   { id: 'physical', name: 'След на месте', ask: 'Что {он|она} оставил{|а} на месте преступления?' },
   { id: 'weapon', name: 'Орудие', ask: 'Чем {он|она} убивал{|а} и где орудие?' },

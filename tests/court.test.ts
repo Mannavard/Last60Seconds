@@ -299,3 +299,71 @@ describe('the weapon', () => {
     expect(episodes(r.cs, r, k).map((e) => e.proof)).toEqual([null, 'act', null]);
   });
 });
+
+describe('the dive is the past: marks are re-checked years later', () => {
+  const setUp = (seed: string, kind: 'book' | 'mirror' | 'drink' | 'trophy') => {
+    for (let i = 0; i < 200; i++) {
+      const r = runFor(`${seed}-${i}`);
+      r.cs.mo = { gloves: false, entry: 'force', habits: [kind] };
+      const night = createNight(new Rng(`${seed}-n${i}`), r.cs.killer, {});
+      const scene = pickScene(new Rng(`${seed}-s${i}`), night.house, r.cs.mo);
+      if (scene) return { r, night, scene };
+    }
+    throw new Error('no scene');
+  };
+  const rate = (kind: 'book' | 'mirror' | 'drink' | 'trophy') => {
+    const { r, night, scene } = setUp(kind, kind);
+    let kept = 0;
+    for (let i = 0; i < 400; i++) {
+      const x = examine(r.cs, 1, scene.piece, '', scene, 'I', i, new Rng(`keep-${kind}-${i}`));
+      if (!x.lost) kept++;
+      else expect(x.kind).toBe('none');
+    }
+    void night;
+    return kept / 400;
+  };
+
+  it('paper keeps a print for years, a mirror rarely; what the police took then is in the store; a missing thing is the family’s word', () => {
+    const K = BALANCE.court.keepTrace;
+    expect(rate('book')).toBeCloseTo(K.paper, 1);
+    expect(rate('mirror')).toBeCloseTo(K.surface, 1);
+    expect(rate('drink')).toBeCloseTo(K.stored, 1);
+    expect(rate('trophy')).toBe(1);
+  });
+
+  it('without a roll (old saves, tests) the trace is still there', () => {
+    const { r, scene } = setUp('plain', 'mirror');
+    expect(examine(r.cs, 1, scene.piece, '', scene, 'I', 0).lost).toBeUndefined();
+  });
+});
+
+describe('the lab on the seized weapon', () => {
+  it('a victim’s blood in its seams proves that murder; a pedant washes it; a shocker never keeps blood', () => {
+    let bloody = 0, pedantBloody = 0;
+    for (let i = 0; i < 60; i++) {
+      for (const pedant of [false, true]) {
+        const r = runFor(`blood-${i}`);
+        const k = r.cs.killerIndex;
+        r.cs.killer = { ...r.cs.killer, tool: 'hammer', pattern: pedant ? 'pedant' : 'brawler' };
+        r.cs.night = 3;
+        r.cs.lab = { scenes: [1, 2, 3].map((night) => ({ night, kind: 'mirror' as const, object: 'Зеркало', room: '', victim: 'II' as const })), results: [] };
+        r.alert = 0;
+        r.cs.warrant = { signed: { [k]: ['образец'] }, used: {}, illegal: [] };
+        searchHome(r, k);
+        const nights = r.cs.seized?.blood?.[k] ?? [];
+        if (!r.cs.notes.some((n) => n.kind === 'proof' && n.about === k)) continue;
+        if (pedant) pedantBloody += nights.length; else bloody += nights.length;
+        for (const n of nights) expect(episodes(r.cs, r, k).find((e) => e.night === n)!.proof).toBe('act');
+      }
+    }
+    expect(bloody).toBeGreaterThan(pedantBloody * 2);
+    const r = runFor('shock');
+    const k = r.cs.killerIndex;
+    r.cs.killer = { ...r.cs.killer, tool: 'shock' };
+    r.cs.lab = { scenes: [{ night: 1, kind: 'mirror', object: 'Зеркало', room: '', victim: 'II' }], results: [] };
+    r.alert = 0;
+    r.cs.warrant = { signed: { [k]: ['образец'] }, used: {}, illegal: [] };
+    searchHome(r, k);
+    expect(r.cs.seized?.blood?.[k]).toBeUndefined();
+  });
+});

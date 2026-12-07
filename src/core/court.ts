@@ -66,6 +66,8 @@ export interface LabResult {
    * piano says only that he has been in the house — a guest could have left it any day.
    */
   timed?: boolean;
+  /** Years later the trace didn't last: the thing is gone, the house redone, the box lost (Part: the dive is the past). */
+  lost?: boolean;
 }
 
 /** The court is part of this case: not in the lesson, not in the last case (the one in the robe is you), not on an old save. */
@@ -146,10 +148,36 @@ export function victimBlood(rng: Rng, his: Blood): Blood {
   return pick(rng, BLOODS.filter((b) => b !== his), BLOODS.map((b, i) => (b === his ? 0 : BLOOD_SHARE[i])).filter((w) => w > 0));
 }
 
-/** The lab's answer about one piece of furniture from tonight's house. */
-export function examine(cs: CaseState, night: number, piece: ScenePiece, room: string, scene: Scene | null, victim: Blood, id: number): LabResult {
+/**
+ * How a mark is re-checked today, years after that night (the dive is the past): `stored` — the police
+ * took it then and it lies in the evidence store; `paper` — paper keeps a print for decades; `inside` —
+ * under a lid, out of the duster's way; `surface` — what is touched and wiped every day.
+ */
+type Keep = 'stored' | 'paper' | 'inside' | 'surface';
+const keepOf = (piece: ScenePiece, scene: Scene | null): Keep => {
+  const his = scene && samePiece(scene.piece, piece);
+  if (his && (scene.kind === 'drink' || scene.kind === 'smoke' || scene.kind === 'fridge')) return 'stored';
+  return piece.kind === 'bookshelf' ? 'paper' : piece.kind === 'piano' ? 'inside' : 'surface';
+};
+const LOST: Record<Keep, readonly string[]> = {
+  stored: ['в описи вещдоков значится, но коробки в хранилище нет: списали при переезде архива.'],
+  paper: ['книг на полке давно нет: новые хозяева их раздали.', 'прошли годы: полку перебрали, книги протирали. Пригодных следов не осталось.'],
+  inside: ['инструмент продали вместе с домом; где он теперь — неизвестно.', 'прошли годы: инструмент настраивали, клавиши чистили. Пригодных следов не осталось.'],
+  surface: ['прошли годы: здесь делали ремонт, живут другие люди. Пригодных следов не осталось.', 'этой вещи в доме уже нет: новые хозяева её выбросили.'],
+};
+
+/**
+ * The lab's answer about one marked piece of that house, re-checked today. With `rng` a trace may not
+ * have lasted (BALANCE.court.keepTrace); without it (tests, old saves) everything is still there.
+ */
+export function examine(cs: CaseState, night: number, piece: ScenePiece, room: string, scene: Scene | null, victim: Blood, id: number, rng?: Rng): LabResult {
   const object = pieceName(piece);
   const base = { id, night, object, room };
+  // A trophy is the family's word in the old file: it lasts. Anything else may not have.
+  if (rng && !(scene?.kind === 'trophy' && samePiece(scene.piece, piece))) {
+    const keep = keepOf(piece, scene);
+    if (!rng.chance(BALANCE.court.keepTrace[keep])) return { ...base, kind: 'none', lost: true, text: rng.pick(LOST[keep]) };
+  }
   const mo = cs.mo;
   const his = cs.bloods?.[cs.killerIndex];
   const kit = cs.kit ?? [];
@@ -175,13 +203,13 @@ export function examine(cs: CaseState, night: number, piece: ScenePiece, room: s
         : { ...base, kind: 'print', text: `${t[0]} — пригодный отпечаток пальца. Жертве не принадлежит, в картотеке совпадений нет.${after} Пригоден для сравнения.`, ...timed };
     }
     if (scene.kind === 'drink' && his) {
-      return { ...base, kind: 'saliva', blood: his, ...(rh ? { rh } : {}), text: `на краю стоит стакан. На кромке слюна, ${group}; у жертвы — ${victim}. Отпечатки на стекле смыты водой.` };
+      return { ...base, kind: 'saliva', blood: his, ...(rh ? { rh } : {}), text: `стакан с края изъяли тогда и сохранили. Новый анализ: на кромке слюна, ${group}; у жертвы — ${victim}. Отпечатки на стекле смыты водой.` };
     }
     if (scene.kind === 'smoke' && his) {
-      return { ...base, kind: 'saliva', blood: his, ...(rh ? { rh } : {}), text: `${piece.kind === 'balcony' ? 'на пороге' : 'на подоконнике'} раздавлен окурок. Слюна, ${group}; у жертвы — ${victim}, и в доме никто не курил.` };
+      return { ...base, kind: 'saliva', blood: his, ...(rh ? { rh } : {}), text: `окурок ${piece.kind === 'balcony' ? 'с порога' : 'с подоконника'} изъяли тогда: в доме никто не курил. Новый анализ: слюна, ${group}; у жертвы — ${victim}.` };
     }
     if (scene.kind === 'fridge' && his) {
-      return { ...base, kind: 'saliva', blood: his, ...(rh ? { rh } : {}), text: `ручка обтёрта. Внутри — початая бутылка молока, на горлышке слюна, ${group}; у жертвы — ${victim}.` };
+      return { ...base, kind: 'saliva', blood: his, ...(rh ? { rh } : {}), text: `ручка была обтёрта; початую бутылку молока изъяли тогда. Новый анализ: на горлышке слюна, ${group}; у жертвы — ${victim}.` };
     }
     if (scene.kind === 'trophy') {
       return { ...base, kind: 'trophy', item: scene.item, text: `пригодных отпечатков нет. В пыли — чистый след. Родные хватились: отсюда унесли ${scene.item}.` };
@@ -203,10 +231,10 @@ export function recordScene(cs: CaseState, night: number, house: House, scene: S
   lab.scenes.push({ night, kind: scene.kind, object: pieceName(scene.piece), room: roomName(house, scene.piece), victim, ...(scene.item ? { item: scene.item } : {}) });
 }
 
-/** The morning's envelopes go to the lab: one answer per piece, kept by the case. */
-export function sendToLab(cs: CaseState, night: number, house: House, scene: Scene | null, victim: Blood, pieces: readonly ScenePiece[]): LabResult[] {
+/** The dive's marks go to the lab: one answer per piece, re-checked today, kept by the case. */
+export function sendToLab(cs: CaseState, night: number, house: House, scene: Scene | null, victim: Blood, pieces: readonly ScenePiece[], rng?: Rng): LabResult[] {
   const lab = (cs.lab ??= { scenes: [], results: [] });
-  const out = pieces.map((p, i) => examine(cs, night, p, roomName(house, p), scene, victim, lab.results.length + i));
+  const out = pieces.map((p, i) => examine(cs, night, p, roomName(house, p), scene, victim, lab.results.length + i, rng?.fork(`keep-${night}-${i}`)));
   lab.results.push(...out);
   return out;
 }
@@ -383,7 +411,7 @@ export function courtCase(cs: CaseState, run: { interrogated: number[]; searched
     hinted.length ? { text: `бумаги жертв: ${hinted.map((e) => e.title.toLowerCase()).join(', ')}`, ok: true, weight: W.papers, credit: say('бумаги жертв называют {его|её}') } : { text: say('бумаги жертв, где {он назван|она названа}'), ok: false },
     ...missing.map((x) => ({ text: `${trophyName(x.item!)} (погружение ${x.night})${held.includes(x.item!) ? say(' — у {него|неё} дома') + (lawless ? NO : '') : ''}`, ok: held.includes(x.item!) && !lawless, weight: W.trophy, credit: say(`${trophyName(x.item!)} жертвы у {него|неё} дома`), group: 'trophy', act: true, night: x.night, why: say(`${trophyName(x.item!)} жертвы у {него|неё} дома`) })),
     // He let slip in the interrogation room what only the man who was there knows (core/interrogation.ts).
-    ...(cs.room?.[index]?.slip ? [{ text: say(`на допросе проговорил{ся|ась}: знал{|а}, что ${cs.room[index].slip!.fact} — в газетах этого не было`), ok: true, weight: W.slip, credit: say('проговорил{ся|ась} на допросе'), act: true, night: cs.room[index].slip!.night, why: say('проговорил{ся|ась} на допросе') }] : []),
+    ...(cs.room?.[index]?.slip ? [{ text: say(`на допросе проговорил{ся|ась}: знал{|а}, что ${cs.room[index].slip!.fact} — в том, что публиковали, этого не было`), ok: true, weight: W.slip, credit: say('проговорил{ся|ась} на допросе'), act: true, night: cs.room[index].slip!.night, why: say('проговорил{ся|ась} на допросе') }] : []),
     // Found at his home, but nobody has said yet whose it was.
     ...held.filter((it) => !missing.some((x) => x.item === it)).map((it) => ({ text: say(`${trophyName(it)} — у {него|неё} дома, чьё — неизвестно`), ok: false })),
   ];
@@ -393,13 +421,13 @@ export function courtCase(cs: CaseState, run: { interrogated: number[]; searched
   for (const x of cs.lab?.results ?? []) {
     const at = `${x.object.toLowerCase()} (погружение ${x.night})`;
     // A print tied to the night proves the deed; anywhere else — only that he has been in the house.
-    const when = x.timed ? ', оставлен той ночью' : say(': бывал{|а} в доме, когда — неизвестно');
-    if (x.kind === 'print') trace.push({ text: `отпечаток: ${at}${sampled ? (index === cs.killerIndex ? ` — совпал${when}` : ' — не совпал') : ''}`, ok: sampled && index === cs.killerIndex, weight: x.timed ? W.print : W.printSeen, credit: `отпечаток совпал${x.timed ? ', оставлен той ночью' : ''} (${x.object.toLowerCase()}, погружение ${x.night})`, group: 'print', act: Boolean(x.timed), night: x.night, there: true, why: 'отпечаток, оставленный той ночью' });
+    const when = x.timed ? ', оставлен в ночь убийства' : say(': бывал{|а} в доме, когда — неизвестно');
+    if (x.kind === 'print') trace.push({ text: `отпечаток: ${at}${sampled ? (index === cs.killerIndex ? ` — совпал${when}` : ' — не совпал') : ''}`, ok: sampled && index === cs.killerIndex, weight: x.timed ? W.print : W.printSeen, credit: `отпечаток совпал${x.timed ? ', оставлен в ночь убийства' : ''} (${x.object.toLowerCase()}, погружение ${x.night})`, group: 'print', act: Boolean(x.timed), night: x.night, there: true, why: 'отпечаток, оставленный в ночь убийства' });
     else if (x.kind === 'saliva') trace.push({ text: `слюна, ${salivaGroup(x)}: ${at}${sampled ? (traceMatch(cs, index, x) ? ' — та же' : ' — другая') : ''}`, ok: sampled && traceMatch(cs, index, x), weight: x.rh ? W.salivaRh : W.saliva, credit: `слюна ${x.rh ? 'той же группы и резуса' : 'той же группы'} (${x.object.toLowerCase()}, погружение ${x.night})`, group: 'saliva' });
     else if (x.kind === 'fiber') {
       const gloves = (cs.seized?.gloves ?? []).includes(index);
       const thread = sampled && traceMatch(cs, index, x);
-      trace.push({ text: say(`ворсинки серой шерсти: ${at}${gloves ? ` — перчатки найдены${lawless ? NO : ''}` : ''}${thread ? ' — как нитка с {его|её} рукава' : ''}`), ok: (gloves && !lawless) || thread, weight: W.fiber, credit: say(`${gloves && !lawless ? 'шерсть от {его|её} перчаток' : 'шерсть как нитка с {его|её} рукава'} (${x.object.toLowerCase()}, погружение ${x.night})`), group: 'fiber', act: Boolean(x.timed), night: x.night, there: true, why: 'шерсть, оставленная той ночью' });
+      trace.push({ text: say(`ворсинки серой шерсти: ${at}${gloves ? ` — перчатки найдены${lawless ? NO : ''}` : ''}${thread ? ' — как нитка с {его|её} рукава' : ''}`), ok: (gloves && !lawless) || thread, weight: W.fiber, credit: say(`${gloves && !lawless ? 'шерсть от {его|её} перчаток' : 'шерсть как нитка с {его|её} рукава'} (${x.object.toLowerCase()}, погружение ${x.night})`), group: 'fiber', act: Boolean(x.timed), night: x.night, there: true, why: 'шерсть, оставленная в ночь убийства' });
     }
   }
   if (!trace.length) trace.push({ text: 'с мест — ни одного чужого следа', ok: false });
@@ -409,16 +437,21 @@ export function courtCase(cs: CaseState, run: { interrogated: number[]; searched
       ? { text: say(`${(TRAITS.tool[cs.killer.tool]?.name ?? 'орудие').toLowerCase()} — у {него|неё} дома${NO}`), ok: false }
       : { text: say(`${(TRAITS.tool[cs.killer.tool]?.name ?? 'орудие').toLowerCase()} — у {него|неё} дома; обыск по ордеру${basis?.length ? `, основания: ${[...new Set(basis)].join(', ')}` : ''}`), ok: true, weight: W.weapon, credit: say(`${(TRAITS.tool[cs.killer.tool]?.name ?? 'орудие').toLowerCase()} найден у {него|неё}, форма ран совпала`), act: true, why: 'орудие, форма ран совпала' }
     : { text: searched ? 'обыск орудия не нашёл' : say('орудие — у {него|неё} дома не искали'), ok: false };
+  // Emma on the seized weapon: a victim's blood still in its seams ties it to that murder.
+  const victimOf = (n: number) => cs.lab?.scenes.find((t) => t.night === n)?.victim;
+  const blood: Proof[] = weapon.ok
+    ? (cs.seized?.blood?.[index] ?? []).map((n) => ({ text: `на орудии кровь группы ${victimOf(n)}, как у жертвы (погружение ${n})`, ok: true, weight: W.blood, credit: `кровь жертвы на орудии (погружение ${n})`, group: 'blood', act: true, night: n, why: `кровь группы ${victimOf(n)} на орудии` }))
+    : [];
 
   const needs: Record<PillarId, Need[]> = {
-    opportunity: [need([where], 'Где был' + say('{|а}') + ' той ночью'), need(way, 'Как попал' + say('{|а}') + ' в дом')],
+    opportunity: [need([where], 'Где был' + say('{|а}') + ' в ночь убийства'), need(way, 'Как попал' + say('{|а}') + ' в дом')],
     link: [need(link)],
     physical: [need(trace)],
-    weapon: [need([weapon])],
+    weapon: [need([weapon, ...blood])],
   };
   // What each proven thing weighs: a second one of a kind only confirms the first.
   const seen = new Set<string>();
-  for (const pf of [where, ...way, ...link, ...trace, weapon]) {
+  for (const pf of [where, ...way, ...link, ...trace, weapon, ...blood]) {
     if (!pf.ok || !pf.weight) continue;
     if (pf.group && seen.has(pf.group)) pf.weight = W.more;
     if (pf.group) seen.add(pf.group);

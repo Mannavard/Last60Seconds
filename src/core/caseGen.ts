@@ -100,7 +100,14 @@ export interface CaseState {
   samples?: number[];
   /** What searches took from homes besides papers: his gloves, the victims' things. */
   /** `items`: the victims' things found at a person's home, by person. */
-  seized?: { gloves: number[]; trophies: number[]; tools?: number[]; items?: Record<number, string[]> };
+  seized?: {
+    gloves: number[];
+    trophies: number[];
+    tools?: number[];
+    items?: Record<number, string[]>;
+    /** The lab on the weapon seized at a person's home: the murders whose victim's blood is still on it. */
+    blood?: Record<number, number[]>;
+  };
   /** Warrants: signed, used, and searches made without one (core/warrant.ts). */
   warrant?: Warrants;
   /** The lab's upgrades this case started with (data/lab.ts): bought later, they wait for the next case. */

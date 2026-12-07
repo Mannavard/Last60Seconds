@@ -11,7 +11,7 @@ import { useDesktop } from '../useDesktop';
 
 /** What Emma says when nothing on the bench is picked. */
 function greeting(grants: number, owned: number): string {
-  if (owned === LAB_UPGRADES.length) return 'Всё, о чём я просила, у меня есть. Теперь дело за вами — несите конверты.';
+  if (owned === LAB_UPGRADES.length) return 'Всё, о чём я просила, у меня есть. Теперь дело за вами — отмечайте, что перепроверить.';
   if (grants > 0) return grants > 1 ? `Город дал нам ${grants} гранта — за пожизненные. Давайте потратим их с умом.` : 'Суд дал пожизненное — город выделил лаборатории грант. Давайте потратим его с умом.';
   return 'Моё хозяйство. Скажете, чего не хватает, — я скажу, сколько это стоит.';
 }

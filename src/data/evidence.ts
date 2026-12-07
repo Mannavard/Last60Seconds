@@ -108,10 +108,10 @@ export const NO_ALIBI = NO_ALIBI_LINES[0];
 /** A search of an innocent's home. */
 export const SEARCH_EMPTY = 'ничего, что связывало бы {его|её} с делом.';
 
-/** What a search of the killer's home turns up, by weapon. */
+/** What a search of the killer's home turns up, by weapon (whether a victim's blood is on it, the lab says: core/day.ts weaponLab). */
 export const WEAPON_FOUND: Record<string, string> = {
-  axe: 'под половицей в кладовке — топор, завёрнутый в мешковину. На обухе засохшая кровь, лезвие сточено о чужие двери.',
-  knife: 'в коробке из-под обуви — нож с тёмными пятнами у рукояти и точильный камень.',
-  hammer: 'в ящике с инструментами — молоток, отмытый слишком старательно. В щели у бойка осталась кровь.',
+  axe: 'под половицей в кладовке — топор, завёрнутый в мешковину. Лезвие сточено о чужие двери.',
+  knife: 'в коробке из-под обуви — нож, завёрнутый в тряпку, и точильный камень.',
+  hammer: 'в ящике с инструментами — молоток, отмытый слишком старательно.',
   shock: 'в шкафу — самодельный шокер на автомобильном аккумуляторе. Контакты обуглены.',
 };

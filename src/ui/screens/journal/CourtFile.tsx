@@ -40,7 +40,7 @@ export function CourtFile({ r, sel, onSel, act }: { r: Run; sel: number | null; 
         <div class="jd-sheet jd-g jd-g--cyan" style={{ '--tilt': '-0.5deg' }}>
           <span class="jd-pin" />
           <h5>СЛЕДЫ С МЕСТ</h5>
-          {!results.length && <p class="jd-court__none">Конвертов в лабораторию ещё не было.</p>}
+          {!results.length && <p class="jd-court__none">На перепроверку ещё ничего не отправляли.</p>}
           <ul>
             {nights.map((n) => (
               <li key={n}>

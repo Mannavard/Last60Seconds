@@ -17,7 +17,7 @@ export const labShort = (x: LabResult): string =>
     fiber: x.wool ? 'ворсинки серой шерсти — оставлены для сравнения' : 'ворсинки серой шерсти — от перчаток',
     saliva: `чужая слюна, ${salivaGroup(x).replace('группа', 'группа крови')}`,
     trophy: `унесли ${x.item}`,
-    none: 'посторонних следов нет',
+    none: x.lost ? 'следов не сохранилось' : 'посторонних следов нет',
   })[x.kind];
 
 /** Whose sample, already taken, a trace matches: the lab compares them on its own. */
@@ -30,7 +30,7 @@ function sampleMatches(cs: CaseState, x: LabResult): string[] {
 
 /**
  * The lab's paper (core/court.ts): one answer per envelope, grouped by the night it came from. It
- * lies in the board's notes, never in the house: in the morning the envelopes only leave.
+ * lies in the board's notes, never in the house: the marks are re-checked today, years after that night.
  */
 export function LabPaper({ cs, results }: { cs: CaseState; results: readonly LabResult[] }) {
   const nights = [...new Set(results.map((x) => x.night))].sort((a, b) => a - b);
@@ -44,7 +44,7 @@ export function LabPaper({ cs, results }: { cs: CaseState; results: readonly Lab
             return (
               <p key={x.id} class="lab-paper__item">
                 <b>{x.object}</b> <span>· {x.room}</span> — {x.text}
-                <span class={`lab-paper__sum${x.kind !== 'none' ? ' lab-paper__sum--yes' : ''}`}>{LAB_SUM[x.kind]}</span>
+                <span class={`lab-paper__sum${x.kind !== 'none' ? ' lab-paper__sum--yes' : ''}`}>{x.lost ? 'Не сохранилось' : LAB_SUM[x.kind]}</span>
                 {same.length > 0 && <span class="lab-paper__match">Совпадает с образцом: {same.join(', ')}</span>}
               </p>
             );

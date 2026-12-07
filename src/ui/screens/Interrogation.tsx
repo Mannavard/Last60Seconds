@@ -59,7 +59,7 @@ export function Interrogation() {
     if (res.slip) sfx.sting();
     else sfx.tidy();
     add({ who: 'me', text: `На стол: ${text}` }, { who: 'them', text: res.text });
-    if (res.slip) add({ who: 'note', text: `В газетах этого не было: ${res.slip.fact}.` });
+    if (res.slip) add({ who: 'note', text: `Этого не было ни в одной публикации: ${res.slip.fact}.` });
     if (res.fled) setGone(true);
   };
   const fail = () => reset('verdict', { verdict: closeCase(null) });
