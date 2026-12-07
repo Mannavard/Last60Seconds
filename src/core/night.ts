@@ -545,7 +545,9 @@ export function buildPurgeScript(rng: Rng, night: NightState, plan: PurgePlan, o
 
   if (opts.arson) {
     for (const f of chooseFires(house, spots, pos)) {
-      walkTo(spots[f].adj, f);
+      // Once the first match is struck he runs: no stops, nothing about the house catches him now.
+      if (clock === null) walkTo(spots[f].adj, f);
+      else walk(route(spots[f].adj, f), f, { rush: true });
       const tick: number = clock ?? 0;
       steps.push({ kind: 'ignite', spot: f, tick });
       clock = tick + BALANCE.fire.ignite;
@@ -558,7 +560,8 @@ export function buildPurgeScript(rng: Rng, night: NightState, plan: PurgePlan, o
     walkTo(scene.adj, 'exit');
     steps.push({ kind: 'scene', what: scene.kind, piece: scene.piece });
   }
-  walkTo([house.entry], 'exit');
+  if (clock !== null) walk(route([house.entry], 'exit'), 'exit', { rush: true });
+  else walkTo([house.entry], 'exit');
   steps.push(clock !== null ? { kind: 'leave', tick: clock } : { kind: 'leave' });
   return steps;
 }

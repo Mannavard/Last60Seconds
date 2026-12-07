@@ -575,7 +575,8 @@ export async function playPurge(): Promise<void> {
       }
       case 'walk': {
         const beats = new Map((step.beats ?? []).map((b) => [b.at, b]));
-        const rushFrom = step.rush ? step.path.length - 4 : Infinity;
+        // With the house alight behind him he runs the whole way (the brawler only the last tiles).
+        const rushFrom = clock !== null ? 0 : step.rush ? step.path.length - 4 : Infinity;
         const creep = step.creep ? SUSPICION[killer.pattern].creep : 1;
         const toward = typeof step.toward === 'number' ? step.toward : null;
         if (step.creep) focus.value = 0.5;

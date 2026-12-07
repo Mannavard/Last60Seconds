@@ -130,7 +130,11 @@ describe('how he moves (suspense beats)', () => {
     for (const { rng, killer, night, plan } of full) {
       const script = buildPurgeScript(rng.fork('s'), night, plan, { killer, arson: killer.pattern === 'arson' });
       let pos = night.house.entry;
+      let alight = false;
       for (const st of script) {
+        // Once the match is struck he runs: no stops, no beats, nothing about the house catches him.
+        if (alight) expect(['walk', 'ignite', 'leave']).toContain(st.kind);
+        if (st.kind === 'ignite') alight = true;
         if (st.kind === 'walk') {
           for (const b of st.beats ?? []) expect(b.at).toBeLessThan(st.path.length);
           for (const p of st.path) {
@@ -138,7 +142,8 @@ describe('how he moves (suspense beats)', () => {
             expect(canStep(night.house, pos.x, pos.y, p.x - pos.x, p.y - pos.y)).toBe(true);
             pos = p;
           }
-          if (st.rush) expect(['brawler', 'sadist']).toContain(killer.pattern);
+          if (alight) expect(st.rush && !st.beats).toBe(true);
+          else if (st.rush) expect(['brawler', 'sadist']).toContain(killer.pattern);
         }
         if (st.kind === 'out' || st.kind === 'back') expect(pos).toEqual(night.house.entry);
         if (st.kind === 'strike') expect(night.spots[st.spot].adj).toContainEqual(pos);
