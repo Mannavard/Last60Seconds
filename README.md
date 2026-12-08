@@ -1,4 +1,4 @@
-# Hide & Deduce: Unseen Witness
+# Hide & Investigate: Victim's Echo
 
 **Играть:** https://mannavard.github.io/Last60Seconds/ (компьютер и телефон; можно добавить на главный экран)
 
