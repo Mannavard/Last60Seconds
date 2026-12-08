@@ -8,6 +8,8 @@ import { closeCase, dayConsent, dayPresent, run } from '../../state/run';
 import { arrows, Button } from '../components/Button';
 import { back, reset, route } from '../router';
 import { useDesktop } from '../useDesktop';
+import { coach, coachSuspend, coachTry, taskDone } from '../../state/tutorial';
+import { COACH } from '../../data/tutorial';
 
 type Said = { who: 'me' | 'them' | 'note'; text: string };
 
@@ -28,6 +30,24 @@ export function Interrogation() {
     const el = logRef.current;
     if (el) el.scrollTop = el.scrollHeight;
   }, [log.length, gone]);
+
+  // The lesson: the room the first time (consent), and what he let slip (core/interrogation.ts).
+  useEffect(() => {
+    const rr = run.value;
+    if (!rr?.tutorial || index === undefined) return;
+    const open = coach.value;
+    if (open) {
+      // A task from the board that isn't done waits there (asking everyone); the room speaks first.
+      if (open !== 'c-table' && !open.startsWith('r-') && COACH[open]?.task && !taskDone(open)) coachSuspend();
+      return;
+    }
+    if (rr.cs.room?.[index]?.slip) {
+      coachTry('r-slip');
+      return;
+    }
+    if (coachTry('r-room')) return;
+    if (rr.coachSeen?.includes('r-room') && rr.cs.room?.[index]?.consent !== undefined) coachTry('r-back');
+  }, [run.value, coach.value, index]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && (picking ? setPicking(false) : back());
@@ -106,9 +126,9 @@ export function Interrogation() {
             <Button variant="danger" onClick={fail}>ДЕЛО ПРОВАЛЕНО</Button>
           ) : (
             <>
-              {room.consent === undefined && <Button small onClick={consent}>СОГЛАСИЕ НА ОБЫСК</Button>}
-              {left > 0 && <Button small disabled={!papers.length} onClick={() => setPicking(true)}>ПОЛОЖИТЬ НА СТОЛ <small>+{c.press}%</small></Button>}
-              <button type="button" class="btn btn--small" onClick={back}>{arrows('◀ К ДОСКЕ')}</button>
+              {room.consent === undefined && <Button small className="iroom-consent" onClick={consent}>СОГЛАСИЕ НА ОБЫСК</Button>}
+              {left > 0 && <Button small className="iroom-table" disabled={!papers.length} onClick={() => setPicking(true)}>ПОЛОЖИТЬ НА СТОЛ <small>+{c.press}%</small></Button>}
+              <button type="button" class="btn btn--small iroom-back" onClick={back}>{arrows('◀ К ДОСКЕ')}</button>
             </>
           )}
         </div>

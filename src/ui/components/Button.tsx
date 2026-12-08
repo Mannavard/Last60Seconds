@@ -24,10 +24,13 @@ interface Props {
   wide?: boolean;
   disabled?: boolean;
   selected?: boolean;
+  /** Extra classes (what the lesson points at). */
+  className?: string;
 }
 
-export function Button({ children, onClick, variant = 'default', small, wide, disabled, selected }: Props) {
+export function Button({ children, onClick, variant = 'default', small, wide, disabled, selected, className }: Props) {
   const cls = ['btn'];
+  if (className) cls.push(className);
   if (variant !== 'default') cls.push(`btn--${variant}`);
   if (small) cls.push('btn--small');
   if (wide) cls.push('btn--wide');

@@ -149,9 +149,13 @@ describe('the archive (Арчи)', () => {
     expect(b.cs.archive?.at(-1)?.near).toBe(a.cs.archive?.at(-1)?.near);
   });
 
-  it('is not in the lesson', () => {
-    const r = runFor('arch-lesson');
-    r.tutorial = true;
-    expect(archiveLeft(r)).toBe(0);
+  it('never keeps the lesson waiting: a request after a request', async () => {
+    const { TRAINING_CASE } = await import('../src/data/cases');
+    const r = { ...createRun(TRAINING_CASE, 'training'), tutorial: true };
+    for (const s of r.cs.suspects) {
+      expect(archiveLeft(r)).toBe(1);
+      askArchive(r, s.index);
+    }
+    expect(archiveLeft(r)).toBe(1);
   });
 });

@@ -95,6 +95,15 @@ export function authority(stars: number) {
 export const TRAINING_KILLER = { sense: 'ear', phobia: 'lame', pattern: 'brawler', tool: 'axe' } as const;
 
 /**
+ * How the training killer works: bare hands (his print is what the lab finds), the door broken in (the
+ * briefing's splinters), and two habits the lesson shows one a dive — he puts out the light before he
+ * leaves (the lab can tell it was done after the murder), and he takes a thing on the way out.
+ */
+export const LESSON_MO = { gloves: false, entry: 'force', habits: ['switch', 'trophy'] } as const;
+/** Which habit the lesson's dive shows (later dives: either). */
+export const LESSON_SCENE: Readonly<Record<number, 'switch' | 'trophy'>> = { 1: 'switch', 2: 'trophy' };
+
+/**
  * The case's own traits always join the pool: a hinted arsonist among suspects who could never be
  * arsonists would give the case away in the briefing.
  */
@@ -177,6 +186,8 @@ export function createRun(info: CaseInfo, seed: string, basePool: TraitPool = BA
  *  - the eye: he comes robed, so the hunt shows only his height (in light). All four who share his
  *    file are his height too — the sighting never breaks the funnel; of the rest exactly one isn't,
  *    and goes out once the player marks the height he saw.
+ *  - the court: knowing isn't proving. His print on the lamp he put out (dive 1), the thing he took from a
+ *    drawer (dive 2), his story the archive refutes, a sample, the interrogation room, a warrant, a search.
  */
 function setUpLesson(cs: CaseState, rng: Rng, pool: TraitPool): void {
   const innocents = rng.shuffle(cs.suspects.filter((s) => s.index !== cs.killerIndex));
@@ -192,8 +203,12 @@ function setUpLesson(cs: CaseState, rng: Rng, pool: TraitPool): void {
   const lines = rng.shuffle(ALIBI_LINES);
   // Only the proven one has a record; the walker and the silent one have nothing to show.
   cs.alibis = Object.fromEntries([proven, ...rest].map((s, i) => [s.index, lines[i % lines.length]]));
-  cs.stories = { [cs.killerIndex]: { claim: STORIES[0].claim } };
+  // His story is one the archive can refute (the last train that night was cancelled).
+  cs.stories = { [cs.killerIndex]: { claim: STORIES[0].claim, refute: STORIES[0].refute } };
   cs.weapon = WEAPON_FOUND[cs.killer.tool];
+  cs.mo = { ...LESSON_MO, habits: [...LESSON_MO.habits] };
+  cs.kit = [];
+  cs.lesson = true;
   castLesson(cs, rng.fork('looks'), [paper, proven, silent, walker], rest);
 }
 

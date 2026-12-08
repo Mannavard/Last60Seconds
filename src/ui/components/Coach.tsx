@@ -3,7 +3,15 @@ import { COACH, stepPages, type CoachCtx, type CoachStep } from '../../data/tuto
 import { statementOf } from '../../core/day';
 import { contradicts, foundNotes, inPlay, isCleared, looksWrong, pickedLook, weaponAt } from '../../core/caseGen';
 import { run } from '../../state/run';
-import { chosen, night } from '../../state/night';
+import { chosen, night, purge } from '../../state/night';
+import { lureStates } from '../../state/purgePlayer';
+import { caseVerdict, compareLines, comparable, COURT_WORDS, episodeWord, haulOf, pieceName } from '../../core/court';
+import type { RoomType } from '../../data/rooms';
+import { takenIllegally } from '../../core/warrant';
+import { lineupsOf, protocols } from '../../core/witness';
+import { archiveOn } from '../../core/day';
+import { TRAITS } from '../../data/traits';
+import { route } from '../router';
 import { TAG_IDS, type TagId } from '../../data/tags';
 import { TagChip } from './TagChip';
 import { arrows } from './Button';
@@ -179,7 +187,7 @@ export function Coach() {
         setUnit((u) => (Math.abs(u - w) < 0.5 ? u : w));
       }
       // Cards that pop up on the map (the chosen spot's) are never covered: they hold what the note asks for.
-      const avoid = [...document.querySelectorAll('.spot-card, .pin-act')]
+      const avoid = [...document.querySelectorAll('.spot-card, .pin-act, .court-paper__sheet')]
         .filter((x) => !targets.includes(x))
         .map((x) => x.getBoundingClientRect())
         .filter((r) => r.width > 0)
@@ -204,6 +212,22 @@ export function Coach() {
       marked.forEach((m) => m.classList.remove('coach-target'));
     };
   }, [id]);
+
+  // What a page points at is brought on screen once (a phone's board scrolls: the protocol, the lab sheet may sit below).
+  useEffect(() => {
+    if (!aim) return;
+    const raf = requestAnimationFrame(() => {
+      const t = [...document.querySelectorAll(aim)].find((x) => x.getBoundingClientRect().width > 0);
+      const r = t?.getBoundingClientRect();
+      if (!t || !r) return;
+      const vh = window.innerHeight;
+      // A tall thing (a whole sheet) only if it's out of sight altogether, and then from its top.
+      if (r.height > vh) {
+        if (r.top > vh || r.bottom < 0) t.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      } else if (r.top < 0 || r.bottom > vh) t.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [id, aim]);
 
   const lines = pages.map((p) => p.text);
   const last = Math.max(0, lines.length - 1);
@@ -368,6 +392,31 @@ function coachCtx(): CoachCtx {
   const toAsk = left.filter((s) => !r.interrogated.includes(s.index)).length;
   const kh = cs.suspects[cs.killerIndex].height;
   const height = kh ? SILHOUETTE_HEIGHT[kh] : null;
+  // The court's side of the lesson: what he did in the house, what the lab said, the room, the archive, the file.
+  const k = cs.killerIndex;
+  const sc = n?.scene;
+  const ritual = sc && n ? { name: `${pieceName(sc.piece).toLowerCase()} ${ROOM_IN[n.house.rooms[sc.piece.roomId]?.type] ?? ''}`.trim(), done: RITUAL_DONE[`${sc.kind}:${sc.piece.kind}`] ?? RITUAL_DONE[sc.kind] ?? 'Задержался' } : null;
+  const lures = n?.lures ?? [];
+  const touched = lures.findIndex((l, i) => lureStates.value[i] !== undefined && lureStates.value[i] !== l.start);
+  const step = purge.value?.script.find((st) => st.kind === 'lure' && st.lure === touched);
+  const lure = touched >= 0 ? { kind: lures[touched].kind, act: step && step.kind === 'lure' ? step.act : 'touch' } : null;
+  const results = cs.lab?.results ?? [];
+  const print = results.find((x) => x.kind === 'print' && x.timed)?.object.toLowerCase() ?? null;
+  const took = results.find((x) => x.kind === 'trophy' && x.item);
+  const trophy = took ? `${TAKEN_FROM[took.object] ?? `с места «${took.object.toLowerCase()}»`} унесли ${took.item}` : null;
+  const inRoom = route.value.id === 'interrogation' ? (route.value.params?.index as number | undefined) : undefined;
+  const roomName = inRoom === undefined ? null : cs.suspects[inRoom]?.name ?? null;
+  const consent = inRoom === undefined ? null : cs.room?.[inRoom]?.consent ?? null;
+  const lie = archiveOn(r, k).some((f) => f.lie);
+  const ups = lineupsOf(cs);
+  const lastUp = ups.at(-1);
+  const samples = cs.samples ?? [];
+  const matches = (i: number) => compareLines(cs, i).some((l) => l.match);
+  const matched = samples.find(matches);
+  const missed = comparable(cs).length ? samples.find((i) => !matches(i)) : undefined;
+  const judged = caseVerdict(cs, r, k);
+  const weapon = weaponAt(cs, k) ? [(TRAITS.tool[cs.killer.tool]?.name ?? 'орудие').toLowerCase()] : [];
+  const haul = [...weapon, ...haulOf(cs, k)];
   return {
     desk,
     left: left.map((s) => s.name),
@@ -385,8 +434,40 @@ function coachCtx(): CoachCtx {
     armed,
     toAsk,
     height,
+    ritual,
+    lure,
+    print,
+    labLost: results.some((x) => x.lost),
+    trophy,
+    roomName,
+    consent,
+    lie,
+    witness: protocols(r)[0]?.who.toLowerCase() ?? null,
+    picked: lastUp ? cs.suspects[lastUp.person].name : null,
+    lineup: lastUp?.answer ?? null,
+    matched: matched === undefined ? null : cs.suspects[matched].name,
+    missed: missed === undefined ? null : cs.suspects[missed].name,
+    forecast: COURT_WORDS[judged.outcome],
+    episodes: judged.proven ? `доказано ${episodeWord(judged.proven, judged.total)}` : null,
+    haul: haul.length ? haul.join(', ') : null,
+    lawless: takenIllegally(cs, k),
+    blood: (cs.seized?.blood?.[k] ?? []).length,
   };
 }
+
+/** Where in the house, said in a sentence («торшер в гостиной»): a house may have two of a kind. */
+const ROOM_IN: Record<RoomType, string> = {
+  hall: 'в прихожей', living: 'в гостиной', kitchen: 'на кухне', bedroom: 'в спальне',
+  kids: 'в детской', study: 'в кабинете', bathroom: 'в ванной', storage: 'в кладовке',
+};
+/** What he did before leaving, said in a word (the lesson's first dive). */
+const RITUAL_DONE: Record<string, string> = {
+  'switch:lamp': 'Погасил торшер',
+  'switch:tv': 'Выключил телевизор',
+  trophy: 'Выдвинул ящик',
+};
+/** Where a missing thing was taken from, as the family said («из комода унесли…»). */
+const TAKEN_FROM: Record<string, string> = { Комод: 'из комода', Тумбочка: 'из тумбочки', 'Письменный стол': 'из ящика письменного стола' };
 
 /** The tip's text with `{wood}`-style words drawn as the same chips the spot cards show. */
 function coachText(text: string, marks?: CoachStep['tags']) {

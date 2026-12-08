@@ -5,7 +5,7 @@ import { killerLooks, noteLeft } from '../core/caseGen';
 import { fearedSafeSpot, type PurgePlan } from '../core/killer';
 import type { Observation } from '../core/observe';
 import type { FireResult } from '../core/fire';
-import { nightKey, nightRng } from '../core/run';
+import { LESSON_SCENE, nightKey, nightRng } from '../core/run';
 import type { Orientation } from '../core/types';
 import { BALANCE } from '../data/balance';
 import { TUTORIAL_TIME } from '../data/tutorial';
@@ -15,7 +15,8 @@ import { seenFrom, visibleRooms } from '../core/observe';
 import { progress, updateProgress } from './progress';
 import { difficultyOf, gadgetsAtHand, spendGadget, talents } from '../core/progress';
 import { markUvUsed, recordRumor, run } from './run';
-import { courtOn, pickScene, victimBlood } from '../core/court';
+import { beside, courtOn, pickScene, pieceRef, victimBlood } from '../core/court';
+import { SCENE_PIECES } from '../data/court';
 import { placeLures } from '../core/lures';
 import { tvOff, tvOn } from '../audio/tv';
 
@@ -114,15 +115,19 @@ export function beginNight(): void {
     inside: Boolean(r.inside),
   };
   let n = createNight(nightRng(r), r.cs.killer, opts);
+  // The lesson's dives show one habit each (core/run.ts LESSON_SCENE): the house must have the furniture for it.
+  const want = r.cs.lesson ? LESSON_SCENE[r.cs.night] : undefined;
+  const ritual = (x: NightState) =>
+    !want || !courtOn(r) || x.house.decor.some((d) => d.blocks && SCENE_PIECES[want].includes(d.id) && beside(x.house, pieceRef(d)).length > 0);
   // The lesson's first night must have the place the tip explains: somewhere high he won't climb to.
-  for (let i = 1; r.tutorial && r.cs.night === 1 && i <= 30 && !fearedSafeSpot(n, r.cs.killer); i++) {
+  for (let i = 1; r.tutorial && r.cs.night === 1 && i <= 30 && !(fearedSafeSpot(n, r.cs.killer) && ritual(n)); i++) {
     n = createNight(nightRng(r).fork(`lesson-${i}`), r.cs.killer, opts);
   }
   // The lesson's second night: the note lies in the room the lamp lights up, next to the paper.
   if (r.tutorial && r.cs.night === 2) {
-    const beside = (x: NightState) => x.spots.find((s) => s.roomId === x.spots[x.evidenceIndex].roomId && s.index !== x.evidenceIndex);
-    for (let i = 1; i <= 30 && !beside(n); i++) n = createNight(nightRng(r).fork(`lesson-${i}`), r.cs.killer, opts);
-    const spot = beside(n);
+    const next = (x: NightState) => x.spots.find((s) => s.roomId === x.spots[x.evidenceIndex].roomId && s.index !== x.evidenceIndex);
+    for (let i = 1; i <= 30 && !(next(n) && ritual(n)); i++) n = createNight(nightRng(r).fork(`lesson-${i}`), r.cs.killer, opts);
+    const spot = next(n);
     if (spot && n.noteIndex !== null) n = { ...n, noteIndex: spot.index };
   }
   // «Знать ≠ доказать»: what he'll do in this house before leaving, and whose blood is whose.
@@ -130,9 +135,11 @@ export function beginNight(): void {
     const his = r.cs.bloods![r.cs.killerIndex];
     const taken = (r.cs.lab?.scenes ?? []).flatMap((t) => (t.item ? [t.item] : []));
     const power = r.cs.killer.sense !== 'night';
-    const scene = pickScene(nightRng(r).fork('scene'), n.house, r.cs.mo!, taken, power);
-    // Things about the house that may catch his eye on his way (never on his ritual's piece).
-    const lures = placeLures(nightRng(r).fork('lures'), n.house, r.cs.killer, scene?.piece ?? null);
+    const mo = want ? { ...r.cs.mo!, habits: [want] } : r.cs.mo!;
+    const scene = pickScene(nightRng(r).fork('scene'), n.house, mo, taken, power);
+    // Things about the house that may catch his eye on his way (never on his ritual's piece). The lesson's
+    // first dive is only about hiding and the one thing he does before leaving: nothing else to look at.
+    const lures = r.cs.lesson && r.cs.night === 1 ? [] : placeLures(nightRng(r).fork('lures'), n.house, r.cs.killer, scene?.piece ?? null);
     n = { ...n, scene, victim: victimBlood(nightRng(r).fork('victim'), his), lures };
   }
   night.value = n;

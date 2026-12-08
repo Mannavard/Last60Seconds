@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createRun, type Run } from '../src/core/run';
-import { CASES, FINAL_CASE } from '../src/data/cases';
+import { CASES, FINAL_CASE, TRAINING_CASE } from '../src/data/cases';
 import { protocols, protocolsOf, lineupAnswer, pickedBy, type Protocol } from '../src/core/witness';
 import { showPhotos } from '../src/core/day';
 import { caseVerdict, courtCase, courtScore } from '../src/core/court';
@@ -28,10 +28,15 @@ describe('witness protocols of the old files', () => {
     for (let n = 1; n <= 5; n++) expect(protocolsOf(a, n).length).toBeLessThanOrEqual(2);
   });
 
-  it('are not in the lesson nor in the final case', () => {
-    const r = runFor('wit-lesson');
-    r.tutorial = true;
-    expect(protocols(r)).toEqual([]);
+  it('the lesson has one, and it is right; the final case has none', () => {
+    const r = { ...createRun(TRAINING_CASE, 'training'), tutorial: true };
+    r.cs.night = 2;
+    const [p, ...more] = protocols(r);
+    expect(more).toEqual([]);
+    const him = r.cs.suspects[r.cs.killerIndex];
+    expect(p).toMatchObject({ night: 1, sure: true, height: him.height, sex: null, limp: true });
+    // He knows him again among six photos, and nobody else.
+    for (const s of r.cs.suspects) expect(lineupAnswer(r, p, s.index).answer).toBe(s.index === r.cs.killerIndex ? 'yes' : 'no');
     const fin = createRun(FINAL_CASE, 'wit-final');
     fin.cs.night = 3;
     expect(protocols(fin)).toEqual([]);

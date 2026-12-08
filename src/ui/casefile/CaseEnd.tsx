@@ -37,6 +37,7 @@ import { Desk, Face, Mug, NoFace, rot, shown, Stage, Stamp, useClock } from './p
  */
 
 const CITIES = ['Верхнедонск', 'Озёрск-2', 'Старые Липы', 'Каменоломск', 'Заречье', 'Глухово'];
+const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 const traitName = (l: LayerId, id: string) => (TRAITS[l] as Record<string, TraitDef>)[id]?.name ?? id;
 /** «Фамилия И. О.» from a full name. */
 const short = (n: string) => {
@@ -340,6 +341,13 @@ function ResultStep({ c, next }: { c: Ctx; next: () => void }) {
             </p>
           )}
         </div>
+        {c.training && v.kind === 'solved' && v.court && (
+          // The lesson has no hearing: what the court would have given, and what held up — ✓ only, never weights.
+          <div class="z-stand">
+            <p class={`z-row z-row--court${shown(t, at.rep)}`}><span>Суд дал бы</span><em class="z-calm">{cap(v.episodes ? sentence(v.court, v.episodes.proven, v.episodes.total, c.killer.she) : COURT_DONE[v.court][c.killer.she ? 1 : 0])}</em></p>
+            {creditRows(v.credit ?? [], 5).map((cr) => <p key={cr.text} class={`z-row is-credit${shown(t, at.rep)}`}><span>{cr.text}</span><b>✓</b></p>)}
+          </div>
+        )}
         {!c.training && (
           <div class="z-stand">
             <p class={`z-row${shown(t, at.rep)}`}><span>Репутация</span><Stars t={t} at={at.rep} n={p.stars} was={starsBefore} /></p>
@@ -385,7 +393,11 @@ function LeftPaper({ c }: { c: Ctx }) {
         <div class="z-note__who"><Portrait id="doctor" size={96} /></div>
         <p class="z-note__text">
           {ok
-            ? `«Верно: ${killer.name}, ${killer.job}. Вы читали ${killer.she ? 'её' : 'его'} по следам, а не по подсказкам — так и работаем.»`
+            ? v.kind === 'solved' && v.court && !convicted(v.court)
+              ? `«Верно: ${killer.name}, ${killer.job}. Вычислили — но не доказали: дело против ${killer.she ? 'неё' : 'него'} тонкое. В настоящем деле собирайте его до ареста — потом поздно.»`
+              : v.kind === 'solved' && v.court
+                ? `«Верно: ${killer.name}, ${killer.job}. И не только вычислили — доказали. Так и работаем.»`
+                : `«Верно: ${killer.name}, ${killer.job}. Вы читали ${killer.she ? 'её' : 'его'} по следам, а не по подсказкам — так и работаем.»`
             : v.kind === 'wrong'
               ? `«Нет, ${arrestedWord(c)}. Убийца — ${killer.name}, ${killer.job}. В настоящем деле ошибка стоила бы звезды репутации и штрафа.»`
               : `«Вы ${killer.she ? 'её' : 'его'} отпустили. Это ${killer.she ? 'была' : 'был'} ${killer.name}, ${killer.job}. В настоящем деле ${killer.she ? 'она уехала' : 'он уехал'} бы — и всё началось бы заново.»`}

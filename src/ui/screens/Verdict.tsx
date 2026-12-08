@@ -5,7 +5,7 @@ import { memoryMotif } from '../../audio/music';
 import { beginService, MAX_STARS } from '../../core/progress';
 import { BALANCE } from '../../data/balance';
 import type { Verdict as VerdictResult } from '../../core/verdict';
-import { convicted, COURT_STAMP, creditRows, episodeWord } from '../../core/court';
+import { convicted, COURT_STAMP, creditRows, episodeWord, sentence } from '../../core/court';
 import { CASES, caseById, isStoryCase, TRAINING_CASE } from '../../data/cases';
 import { Portrait } from '../office/panels';
 import { LAYERS, LAYER_NAMES, TRAITS, type TraitDef } from '../../data/traits';
@@ -53,9 +53,14 @@ export function Verdict() {
     reset('office');
   };
 
-  // The training case: a lesson, so a word from Dr. Welz instead of rewards or a newspaper.
+  // The training case: a lesson, so a word from Dr. Welz instead of rewards or a newspaper — and instead of
+  // the courtroom, what the court would have made of the case as it was built.
   if (v.caseId === TRAINING_CASE.id) {
     const right = v.kind === 'solved';
+    // The verdict carries what the court would have made of the case (core/verdict.ts settleTraining).
+    const court = v.kind === 'solved' && v.court ? { outcome: v.court, proven: v.episodes?.proven ?? 0, total: v.episodes?.total ?? 0 } : null;
+    const proved = v.kind === 'solved' ? creditRows(v.credit ?? [], 5) : [];
+    const held = court ? convicted(court.outcome) : false;
     return (
       <Screen center desk="paper" footer={<Button variant="danger" onClick={toCases}>В ОФИС ▶</Button>}>
         <h1>{right ? 'ОБУЧЕНИЕ ПРОЙДЕНО' : 'НЕ ТОТ'}</h1>
@@ -63,12 +68,21 @@ export function Verdict() {
           <Portrait id="doctor" size={72} />
           <p>
             {right
-              ? `«Верно: ${killer.name}, ${killer.job}. Вы читали его по следам, а не по подсказкам — так и работаем.»`
+              ? court && !held
+                ? `«Верно: ${killer.name}, ${killer.job}. Вычислили — но не доказали: дело против ${killer.she ? 'неё' : 'него'} тонкое. В настоящем деле собирайте его до ареста — потом поздно.»`
+                : `«Верно: ${killer.name}, ${killer.job}. И не только вычислили — доказали. Так и работаем.»`
               : v.kind === 'wrong'
                 ? `«Нет, это был не он. Убийца — ${killer.name}, ${killer.job}. В настоящем деле ошибка стоила бы звезды репутации и штрафа.»`
                 : `«Вы его отпустили. Это был ${killer.name}, ${killer.job}. В настоящем деле он уехал бы — и всё началось бы заново.»`}
           </p>
         </div>
+        {court && (
+          <div class="panel verdict__reward">
+            <p>Суд дал бы: <b>{sentence(court.outcome, court.proven, court.total, Boolean(killer.she))}</b>.</p>
+            {proved.map((c) => <p key={c.text} class="verdict__credit">✓ {c.text}</p>)}
+            {!proved.length && <p class="dim">Против {killer.she ? 'неё' : 'него'} не набралось ничего, что суд принял бы.</p>}
+          </div>
+        )}
         {right && v.reward > 0 && <p class="verdict__unlock">Подъёмные от Отдела: ${v.reward}</p>}
         <Debrief r={r} />
         <p class="dim">Пробное дело можно пройти ещё раз — оно всегда лежит в списке дел.</p>

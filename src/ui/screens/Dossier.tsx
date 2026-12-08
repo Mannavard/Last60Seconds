@@ -3,13 +3,13 @@ import { coach, coachTry, journalTab } from '../../state/tutorial';
 import { contradicts, fitsJournal, foundNotes, hintsAt, inPlay, isCleared, isLocked, knownTrait, lookMark, LOOKS, markOf, pickedTrait, profileMatch, weaponAt, type LookId, type Suspect } from '../../core/caseGen';
 import { LOOK_HEADS, LOOK_NAMES, looksLine } from '../../data/suspects';
 import { isLastNight } from '../../core/run';
-import { actionsLeft, alertWord, archiveLeft, canAct, canArchive, fled, statementOf, type DayResult } from '../../core/day';
+import { actionsLeft, alertWord, archiveLeft, archiveOn, canAct, canArchive, fled, statementOf, type DayResult } from '../../core/day';
 import type { Evidence } from '../../core/caseGen';
 import { BALANCE } from '../../data/balance';
 import { LAYERS, LAYER_NAMES, SUSPECT_LAYERS, TRAITS, type LayerId, type TraitDef } from '../../data/traits';
 import { spriteUrl } from '../../render/sprites';
 import { closeCase, currentDayCosts, dayArchive, dayAsk, dayLineup, dayPetition, daySample, daySearch, dayWatch, nextNight, run, toggleLook, toggleMark, toggleSuspect } from '../../state/run';
-import { caseVerdict, courtCase, courtOn, COURT_WORDS, episodeWord } from '../../core/court';
+import { caseVerdict, comparable, courtCase, courtOn, COURT_WORDS, episodeWord, hearingOn } from '../../core/court';
 import { CourtFile } from './journal/CourtFile';
 import { bases, grounds, hasWarrant } from '../../core/warrant';
 import { Button } from '../components/Button';
@@ -20,11 +20,20 @@ import { Observations } from '../components/Observations';
 import { Screen } from '../components/Screen';
 import { back, go, reset, route } from '../router';
 import { inRoom } from '../../core/interrogation';
-import { protocols, type Protocol } from '../../core/witness';
+import { lineupsOf, protocols, type Protocol } from '../../core/witness';
 import { useDesktop } from '../useDesktop';
 import { DeskAlert, DeskBoard, DeskNotes, Lineup, DeskSigns, DeskSignSheets, DeskTabs, looksCls, SuspectFile, useDeskZoom, type DeskTab } from './journal/DeskJournal';
 
 const LOOK_IDS: readonly LookId[] = ['height', 'sex'];
+
+/** The tab a lesson tip needs in front before it opens (a tip asking to open a tab starts from the board). */
+const TIP_TAB: Record<string, 'notes' | 'signs' | 'board' | 'court'> = {
+  'j-tabs': 'board', 'j-lab': 'notes', 'j-alibi': 'board', 'j-note': 'board', 'j-lab2': 'notes',
+  'd-day': 'board', 'd-meter': 'board', 'd-watch': 'board', 'd-ask': 'board', 'd-statements': 'board',
+  'd-archive': 'board', 'd-lie': 'board', 'd-witness': 'board', 'd-photo': 'notes', 'd-photo2': 'board',
+  'c-why': 'board', 'c-court': 'board', 'c-court2': 'court', 'c-sample': 'board', 'c-sample2': 'board', 'c-match': 'court',
+  'c-table': 'board', 'c-warrant': 'board', 'c-found': 'board', 'c-file': 'board', 'c-final': 'court', 'j-arrest': 'board',
+};
 
 const traitDef = (layer: LayerId, id: string): TraitDef => (TRAITS[layer] as Record<string, TraitDef>)[id];
 
@@ -70,45 +79,73 @@ export function Dossier() {
     return () => window.removeEventListener('keydown', onKey);
   }, [fromNight]);
 
-  // Tutorial: after the first night a walk through the journal — the board (everyone still in), the
-  // signs (write him down), the notes (check what you forgot), the board again (who's left). After the
-  // second: the paper from the house, then the day — watch one, ask everyone, search one, arrest. Tasks wait for the player (state/tutorial.ts).
+  // Tutorial: after the first night a walk through the board — who's on it (everyone still in), the
+  // signs (write him down), the notes (what you forgot, the lab's answer), the board again (who's left).
+  // After the second: the papers from the house and the lab, then the day — first who he is (watch, the
+  // interrogation room, the archive, the old file's witness), then the proof (the case for the court, a
+  // sample, the table in the room, a warrant, the search) — and the arrest. Tasks wait for the player
+  // (state/tutorial.ts); a tip that needs a tab brings it up before it opens.
   useEffect(() => {
     const rr = run.value;
-    if (!rr?.tutorial || coach.value || fromNight || dayShown) return;
+    if (!rr?.tutorial || coach.value || fromNight || dayShown || warrantFor || confirm) return;
     const c = rr.cs;
-    const inCase = c.suspects.filter((s) => inPlay(c, s));
+    const k = c.killerIndex;
+    const lab = c.lab?.results ?? [];
+    const on = desk ? deskTab : tab;
+    const show = (steps: readonly (readonly [string, boolean])[]) => {
+      for (const [id, ok] of steps) {
+        if (!ok || rr.coachSeen?.includes(id)) continue;
+        const want = TIP_TAB[id];
+        if (want && on !== want) {
+          setTab(want);
+          setDeskTab(want);
+          return;
+        }
+        if (coachTry(id)) return;
+      }
+    };
     if (c.night < 2) {
       if (rr.observations.length === 0) return;
       // His height: marked if he was seen in light, left blank if not.
       const lit = rr.observations.some((o) => o.kind === 'looks') || Boolean(rr.coachSeen?.includes('n1-light'));
-      const tour = ['j-tabs', 'j-signs', 'j-mark', lit ? 'j-height' : 'j-dark', 'j-fact', 'j-notes', 'j-notes2', 'j-board', 'j-board2', 'j-next'];
-      for (const id of tour) if (coachTry(id)) return;
+      const tour = ['j-tabs', 'j-signs', 'j-mark', lit ? 'j-height' : 'j-dark', 'j-fact', 'j-notes', 'j-notes2'];
+      show([...tour.map((id) => [id, true] as const), ['j-lab', lab.length > 0], ['j-board', true], ['j-board2', true], ['j-next', true]]);
       return;
     }
-    if (c.deck.some((e) => e.kind === 'alibi' && c.found.includes(e.id)) && coachTry('j-alibi')) return;
-    if (foundNotes(c).length > 0 && coachTry('j-note')) return;
-    if (inCase.some((s) => weaponAt(c, s.index)) || inCase.length <= 1) {
-      coachTry('j-arrest');
-      return;
-    }
-    if (coachTry('d-day') || coachTry('d-meter') || coachTry('d-watch') || coachTry('d-ask') || coachTry('d-rest')) return;
-    if (!inCase.every((s) => rr.interrogated.includes(s.index))) return;
-    if (coachTry('d-statements') || coachTry('d-search')) return;
-    if (inCase.some((s) => rr.searched.includes(s.index))) coachTry('d-empty');
-  }, [run.value, coach.value, dayShown]);
-  // The tab in front, for the tips that wait for one. The tour lets the player open tabs himself;
-  // only its first tip and the tips about the day bring the board up.
+    const inCase = c.suspects.filter((s) => inPlay(c, s));
+    const asked = inCase.every((s) => rr.interrogated.includes(s.index));
+    const samples = c.samples ?? [];
+    const witness = protocols(rr).length > 0 && lineupsOf(c).length === 0;
+    const room = c.room?.[k];
+    const searched = rr.searched.includes(k);
+    show([
+      ['j-alibi', c.deck.some((e) => e.kind === 'alibi' && c.found.includes(e.id))],
+      ['j-note', foundNotes(c).length > 0],
+      ['j-lab2', lab.some((x) => x.kind === 'trophy' && x.item)],
+      // Who he is.
+      ['d-day', true], ['d-meter', true], ['d-watch', true], ['d-ask', true], ['d-rest', true],
+      ['d-statements', asked],
+      ['d-archive', asked],
+      ['d-lie', archiveOn(rr, k).some((f) => f.lie)],
+      ['d-witness', witness], ['d-photo', witness],
+      ['d-photo2', lineupsOf(c).length > 0],
+      // Proving it.
+      ['c-why', asked], ['c-court', asked], ['c-court2', asked],
+      ['c-sample', inCase.some((s) => !samples.includes(s.index))],
+      // Only after a sample that missed: whose sample was first is the player's choice.
+      ['c-sample2', comparable(c).length > 0 && samples.length > 0 && !samples.includes(k)],
+      ['c-match', samples.length > 0],
+      ['c-table', rr.interrogated.includes(k) && !room?.slip && (room?.shown.length ?? 0) < BALANCE.court.room.shows],
+      ['c-warrant', true],
+      ['c-found', searched], ['c-file', searched], ['c-final', searched],
+      ['j-arrest', true],
+    ]);
+  }, [run.value, coach.value, dayShown, warrantFor, confirm, tab, deskTab]);
+  // The tab in front, for the tips that wait for one.
   useEffect(() => {
     journalTab.value = desk ? deskTab : tab;
     return () => void (journalTab.value = null);
   }, [desk, deskTab, tab]);
-  useEffect(() => {
-    if (coach.value && ['j-tabs', 'j-alibi', 'j-note', 'd-day', 'd-meter', 'd-watch', 'd-ask', 'd-statements', 'd-search', 'd-empty', 'j-arrest'].includes(coach.value)) {
-      setTab('board');
-      setDeskTab('board');
-    }
-  }, [coach.value]);
 
   if (!r) {
     queueMicrotask(() => reset('office'));
@@ -119,8 +156,8 @@ export function Dossier() {
 
   const finish = (suspect: number | null) => {
     const verdict = closeCase(suspect);
-    // A right arrest under the court is heard first (screens/Court.tsx); the agent may walk out.
-    reset(verdict?.kind === 'solved' && verdict.court ? 'court' : 'verdict', { verdict });
+    // A right arrest under the court is heard first (screens/Court.tsx); the agent may walk out. The lesson stops at the file.
+    reset(verdict?.kind === 'solved' && verdict.court && hearingOn(r) ? 'court' : 'verdict', { verdict });
   };
 
   const showDay = (title: string, res: DayResult) =>
@@ -203,8 +240,6 @@ export function Dossier() {
   const act = (m: 'watch' | 'ask' | 'search' | 'sample' | 'archive') => { setMode(m); setTab('board'); };
   const court = courtOn(r);
   const sampleCost = costs.sample ?? BALANCE.noise.sample;
-  // Арчи: quiet, one request between dives (core/day.ts askArchive); not in the lesson.
-  const archiveOpen = !lesson;
   const archiveWord = archiveLeft(r) ? 'тихо' : 'занят';
   /** A protocol's «ФОТО»: pick whose photo goes among the six. */
   const photos = (p: Protocol) => { setWitness(p); setMode('lineup'); setTab('board'); setDeskTab('board'); };
@@ -279,7 +314,7 @@ export function Dossier() {
             )}
             {garrett && !signed && <p class="quote warrant__answer">Прокурор Гаррет: «{garrett}»</p>}
             <p class="dim warrant__alert">
-              Настороженность: {Math.min(r.alert, BALANCE.alert.flee)}%. Обыск: +{costs.search}% → {Math.min(r.alert + costs.search, BALANCE.alert.flee)}%{r.alert + costs.search > BALANCE.alert.flee ? ' — уедет' : ''}.
+              Настороженность: {Math.min(r.alert, BALANCE.alert.flee)}%. Обыск: +{costs.search}% → {Math.min(r.alert + costs.search, BALANCE.alert.flee)}%{!r.tutorial && r.alert + costs.search > BALANCE.alert.flee ? ' — уедет' : ''}.
             </p>
             <div class="modal__actions">
               {signed
@@ -356,7 +391,7 @@ export function Dossier() {
                 <button type="button" class="btn" disabled={!canAct(r)} data-act="ask" onClick={ask} {...hover(costs.ask)}>ДОПРОС <small>+{costs.ask}%</small></button>
                 <button type="button" class="btn" disabled={!canAct(r)} data-act="search" onClick={search} {...hover(costs.search)}>ОБЫСК <small>+{costs.search}%</small></button>
                 {court && <button type="button" class="btn" disabled={!canAct(r)} data-act="sample" onClick={sample} {...hover(sampleCost)}>ОБРАЗЕЦ <small>+{sampleCost}%</small></button>}
-                {archiveOpen && <button type="button" class="btn" disabled={!canAct(r)} data-act="archive" onClick={archive}>АРХИВ <small>{archiveWord}</small></button>}
+                <button type="button" class="btn" disabled={!canAct(r)} data-act="archive" onClick={archive}>АРХИВ <small>{archiveWord}</small></button>
               </div>
             )}
             <Button variant="danger" onClick={arrest}>АРЕСТОВАТЬ</Button>
@@ -405,12 +440,12 @@ export function Dossier() {
           r={r}
           sel={sel}
           onSel={setSel}
-          act={(i) => dayOpen && (!r.interrogated.includes(i) || inRoom(r, i) || !(cs.samples ?? []).includes(i) || (archiveOpen && canArchive(r, i))) && (
+          act={(i) => dayOpen && (!r.interrogated.includes(i) || inRoom(r, i) || !(cs.samples ?? []).includes(i) || canArchive(r, i)) && (
             <div class="day__actions jd-court__acts">
               {!r.interrogated.includes(i) && <button type="button" class="btn btn--small" disabled={!canAct(r)} onClick={() => toAsk(i)}>ДОПРОС +{costs.ask}%</button>}
               {inRoom(r, i) && <button type="button" class="btn btn--small" disabled={!canAct(r)} onClick={() => toAsk(i)}>ДОПРОСНАЯ</button>}
               {!(cs.samples ?? []).includes(i) && <button type="button" class="btn btn--small" disabled={!canAct(r)} onClick={() => showDay(`ОБРАЗЕЦ: ${cs.suspects[i].name}`, daySample(i))}>ОБРАЗЕЦ +{sampleCost}%</button>}
-              {archiveOpen && canArchive(r, i) && <button type="button" class="btn btn--small" disabled={!canAct(r)} onClick={() => showDay(`АРХИВ: ${cs.suspects[i].name}`, dayArchive(i))}>АРХИВ · {archiveWord}</button>}
+              {canArchive(r, i) && <button type="button" class="btn btn--small" disabled={!canAct(r)} onClick={() => showDay(`АРХИВ: ${cs.suspects[i].name}`, dayArchive(i))}>АРХИВ · {archiveWord}</button>}
             </div>
           )}
         />
@@ -426,7 +461,7 @@ export function Dossier() {
           )}
           {nightsSeen.length === 0 && r.rumors.length === 0 && cs.found.length === 0 && cs.notes.length === 0 && <p class="dim">Пока пусто. Переживи погружение — и запиши, что видел.</p>}
           {protocols(r).length > 0 && (
-            <details>
+            <details open>
               <summary>Протоколы тех лет ({protocols(r).length})</summary>
               {protocols(r).map((x) => (
                 <div key={`${x.night}-${x.who}`} class="proto">
@@ -443,7 +478,7 @@ export function Dossier() {
             </details>
           )}
           {court && labAll.length > 0 && (
-            <details open>
+            <details open class="notes-lab">
               <summary>Лаборатория ({labAll.length})</summary>
               <LabPaper cs={cs} results={labAll} />
             </details>
@@ -543,7 +578,7 @@ export function Dossier() {
                 <button type="button" class="btn btn--small" data-act="ask" disabled={!canAct(r)} onClick={() => act('ask')}>ДОПРОС +{costs.ask}%</button>
                 <button type="button" class="btn btn--small" data-act="search" disabled={!canAct(r)} onClick={() => act('search')}>ОБЫСК +{costs.search}%</button>
                 {court && <button type="button" class="btn btn--small" data-act="sample" disabled={!canAct(r)} onClick={() => act('sample')}>ОБРАЗЕЦ +{sampleCost}%</button>}
-                {archiveOpen && <button type="button" class="btn btn--small" data-act="archive" disabled={!canAct(r)} onClick={() => act('archive')}>АРХИВ · {archiveWord}</button>}
+                <button type="button" class="btn btn--small" data-act="archive" disabled={!canAct(r)} onClick={() => act('archive')}>АРХИВ · {archiveWord}</button>
               </div>
               <p class="dim day__help">
                 Наблюдение тихо покажет только слабость человека. Допрос — и слабость, и ответ о ночах убийств, и вычеркнет того, у кого есть бумага: «история» и «не помню» бывают и у невиновных, и у него.

@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { createRun } from '../src/core/run';
-import { CASES } from '../src/data/cases';
+import { CASES, TRAINING_CASE } from '../src/data/cases';
 import { Rng } from '../src/core/rng';
 import { createNight, runPurge } from '../src/core/night';
-import { caseVerdict, compareLines, courtCase, courtOn, courtScore, episodes, sentence, wholeLife, credits, examine, pickScene, piecesOf, recordScene, samePiece, sendToLab, victimBlood } from '../src/core/court';
+import { caseVerdict, compareLines, courtCase, courtOn, courtScore, hearingOn, episodes, sentence, wholeLife, credits, examine, pickScene, piecesOf, recordScene, samePiece, sendToLab, victimBlood } from '../src/core/court';
 import { interrogate, searchHome, takeSample, fled } from '../src/core/day';
 import { bases, grounds, judge, petition, type Basis } from '../src/core/warrant';
 import { isWalkable } from '../src/core/path';
@@ -13,13 +13,17 @@ import { SCENE_KINDS } from '../src/data/court';
 const runFor = (seed: string) => createRun(CASES[1], seed);
 
 describe('the court (знать ≠ доказать)', () => {
-  it('every case knows how he works and everyone’s blood group; the lesson and old saves have no court', () => {
+  it('every case knows how he works and everyone’s blood group; old saves have no court, the lesson no hearing', () => {
     const r = runFor('mo');
     expect(r.cs.mo?.habits).toHaveLength(2);
     expect(r.cs.bloods).toHaveLength(r.cs.suspects.length);
     expect(courtOn(r)).toBe(true);
-    expect(courtOn({ ...r, tutorial: true })).toBe(false);
+    expect(hearingOn(r)).toBe(true);
     expect(courtOn({ ...r, cs: { ...r.cs, mo: undefined } })).toBe(false);
+    // The lesson builds the case for the court, but stops before the courtroom.
+    const lesson = createRun(TRAINING_CASE, 'training');
+    expect(courtOn(lesson)).toBe(true);
+    expect(hearingOn(lesson)).toBe(false);
   });
 
   it('before leaving he goes to a piece of furniture he can reach, after every blow, and the outcome stays the same', () => {

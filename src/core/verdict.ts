@@ -239,7 +239,10 @@ function settleTraining(p: Progress, run: Run, suspect: number | null): Verdict 
   if (suspect !== null && isKiller(run.cs, suspect)) {
     const reward = first ? 500 : 0;
     p.budget += reward;
-    return { kind: 'solved', caseId: run.caseId, suspect, reward, savedNights: 0, flawless: run.deaths === 0, ending: false, proof: LAYERS_PROVEN, memories: [] };
+    // No hearing in the lesson, but the case as it was built: what the court would have made of it.
+    const judged = courtOn(run) ? caseVerdict(run.cs, run, suspect) : undefined;
+    const court = judged ? { court: judged.outcome, episodes: { proven: judged.proven, total: judged.total }, haul: haulOf(run.cs, suspect), credit: credits(run.cs, run, suspect) } : {};
+    return { kind: 'solved', caseId: run.caseId, suspect, reward, savedNights: 0, flawless: run.deaths === 0, ending: false, proof: LAYERS_PROVEN, memories: [], ...court };
   }
   if (suspect !== null) return { kind: 'wrong', caseId: run.caseId, suspect, penalty: 0, gameOver: false, memories: [] };
   return { kind: 'escaped', caseId: run.caseId, penalty: 0, gameOver: false, memories: [] };

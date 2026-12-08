@@ -142,9 +142,9 @@ export function showPhotos(run: Run, p: Protocol, index: number): DayResult {
 /** What the archive holds on a person so far: every request about him, in order. */
 export const archiveOn = (run: Run, index: number): ArchiveFind[] => (run.cs.archive ?? []).filter((f) => f.who === index);
 
-/** Requests to the archive still open before the next dive. Not in the lesson. */
+/** Requests to the archive still open before the next dive. The lesson never makes you wait for Арчи. */
 export function archiveLeft(run: Run): number {
-  if (run.tutorial) return 0;
+  if (run.cs.lesson) return 1;
   return Math.max(0, BALANCE.archive.perDive - (run.cs.archive ?? []).filter((f) => f.night === run.cs.night).length);
 }
 
@@ -271,7 +271,8 @@ function seize(run: Run, index: number, note: Evidence, rng: Rng): void {
   const seized = (cs.seized ??= { gloves: [], trophies: [] });
   const extra: string[] = [];
   const say = (t: string) => forPerson(t, cs.suspects[index]);
-  const kept = () => rng.chance(keepChance(run.alert));
+  // The lesson's search finds all there is: what a late search loses is for real cases to teach.
+  const kept = () => Boolean(cs.lesson) || rng.chance(keepChance(run.alert));
   // What was looked for and isn't there says so: the more alarmed he was, the more he got rid of.
   if (cs.mo?.gloves) {
     if (kept()) {
@@ -316,7 +317,7 @@ function weaponLab(cs: Run['cs'], index: number, rng: Rng): string {
   const seam = SEAM[tool];
   if (!seam) return 'Эмма: на таком орудии крови не остаётся — совпадает только форма ран.';
   const c = BALANCE.court.weaponBlood;
-  const chance = cs.killer.pattern === 'pedant' ? c.pedant : c.chance;
+  const chance = cs.lesson ? 1 : cs.killer.pattern === 'pedant' ? c.pedant : c.chance;
   const nights = (cs.lab?.scenes ?? []).filter((t) => t.night <= cs.night && rng.chance(chance));
   const seized = (cs.seized ??= { gloves: [], trophies: [] });
   seized.blood = { ...(seized.blood ?? {}), [index]: nights.map((t) => t.night) };

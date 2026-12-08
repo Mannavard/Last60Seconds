@@ -209,6 +209,9 @@
 .z-stars i { font-style: normal; color: #5a5070; }
 .z-stars i.on { color: var(--warn); }
 .z-calm { font-style: normal; color: var(--ok); font-size: 14px; }
+/* The lesson's ending: what the court would have given, the label above the sentence. */
+.z-row--court { flex-direction: column; align-items: flex-start; gap: 4px; }
+.z-row--court > span { flex: none; }
 .z-next { display: grid; grid-template-columns: 120px 1fr; gap: 16px; align-items: center; border: 3px solid var(--cyan-dark); background: #0e1626; padding: 12px 14px; margin-top: auto; opacity: 0; transform: translateY(10px); transition: opacity .4s, transform .4s; }
 .z-next.is-in { opacity: 1; transform: none; }
 .z-next .case-photo, .z-next .f-mug { width: 120px; height: 92px; aspect-ratio: auto; }

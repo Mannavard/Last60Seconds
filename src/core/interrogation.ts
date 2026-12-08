@@ -113,7 +113,8 @@ export function present(run: Run, index: number, id: string): Shown {
     return { ok: true, text, slip: null, fled };
   }
   const candidates = hidden(cs, all.filter((x) => room.shown.includes(x.id)));
-  if (!room.slip && candidates.length && rng.chance(b.about === index ? c.slipHard : c.slip)) {
+  // The lesson shows what a slip is: there he always lets one out.
+  if (!room.slip && candidates.length && (cs.lesson || rng.chance(b.about === index ? c.slipHard : c.slip))) {
     const slip = slipOf(rng.pick(candidates));
     room.slip = { ...slip, said: say(slip.said) };
     return { ok: true, text: `«${room.slip.said}»`, slip: room.slip, fled };

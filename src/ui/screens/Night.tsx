@@ -3,7 +3,7 @@ import {
   bubble, uvRoom, beginNight, choose, chosen, endHide, night, nightOf, notice, pauseNight, phase, phaseTotal, purge,
   canSearch, diving, resumeNight, searching, searchTick, startDive, startHide, startSearch, timeLeft, useUv, uvCharges,
 } from '../../state/night';
-import { blackout, envelopes, finished, flash, ghost, hunter, litRooms, log, nightClues, nightSeen, playPurge, resetPurge, speed, toggleSpeed } from '../../state/purgePlayer';
+import { blackout, envelopes, finished, flash, ghost, hunter, litRooms, log, lureStates, nightClues, nightSeen, playPurge, resetPurge, scenePlayed, speed, toggleSpeed } from '../../state/purgePlayer';
 import { inspecting, sendEnvelopes } from '../../state/inspect';
 import { envelopesOf, pieceName, roomName } from '../../core/court';
 import { lightAt } from '../../core/sight';
@@ -50,8 +50,14 @@ export function Night() {
     if (coach.value && COACH[coach.value].passive && finished.value) coachDone();
     const ph = phase.value;
     const nn = rr.cs.night;
+    const hunting = ph === 'purge' && !finished.value;
     // Night 1, the hunt: the first time he steps into light the lesson stops the film for a look at him.
-    if (nn === 1 && ph === 'purge' && !finished.value && inLight && coachTry('n1-light')) return;
+    if (nn === 1 && hunting && inLight && coachTry('n1-light')) return;
+    // Before he leaves he does his thing (core/court.ts): the lesson stops the film on it, once a dive.
+    if (hunting && nn <= 2 && scenePlayed.value && coachTry(nn === 1 ? 'n1-scene' : 'n2-scene')) return;
+    // Dive 2: something about the house he handled on his way (core/lures.ts).
+    const lures = night.value.lures ?? [];
+    if (nn === 2 && hunting && lures.some((l, i) => lureStates.value[i] !== undefined && lureStates.value[i] !== l.start) && coachTry('n2-lure')) return;
     if (coach.value) return;
     if (nn === 1) {
       if (ph === 'recon') {
@@ -62,7 +68,9 @@ export function Night() {
         const heard = rr.rumors.filter((x) => x.night === 1).length;
         void ((heard >= 1 && coachTry('n1-limp')) || (heard >= 2 && coachTry('n1-ear')) || (heard >= 2 && coachTry('n1-hide')));
       } else if (!finished.value) coachTry('n1-purge');
-      else if (purge.value?.observations.length) coachTry('n1-result');
+      else if (purge.value?.observations.length) void (coachTry('n1-result') || (inspecting.value && coachTry('n1-experts')));
+    } else if (nn === 2 && ph === 'purge' && finished.value && inspecting.value) {
+      coachTry('n2-experts');
     } else if (nn === 2 && ph === 'recon') {
       const n2 = night.value;
       const atLit = chosen.value !== null && uvRoom.value !== null && n2.spots[chosen.value].roomId === uvRoom.value;
@@ -79,7 +87,7 @@ export function Night() {
     } else if (nn >= 3 && ph === 'recon') {
       coachTry('n3-free');
     }
-  }, [phase.value, finished.value, bubble.value, uvRoom.value, coach.value, purge.value, r?.cs.night, r?.rumors.length, diving.value, chosen.value, searchTick.value, searching.value === null, inLight]);
+  }, [phase.value, finished.value, bubble.value, uvRoom.value, coach.value, purge.value, r?.cs.night, r?.rumors.length, diving.value, chosen.value, searchTick.value, searching.value === null, inLight, scenePlayed.value, lureStates.value, inspecting.value]);
 
   // The killer comes in as soon as hiding ends.
   useEffect(() => {

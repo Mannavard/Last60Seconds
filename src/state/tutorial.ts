@@ -5,7 +5,10 @@ import { COACH, TOUR } from '../data/tutorial';
 import { progress } from './progress';
 import { route } from '../ui/router';
 import { chosen, night, pauseNight, phase, resumeNight, searching, uvRoom } from './night';
-import { held } from './purgePlayer';
+import { envelopes, held, labPaper } from './purgePlayer';
+import { samePiece } from '../core/court';
+import { archiveOn } from '../core/day';
+import { lineupsOf } from '../core/witness';
 import { updateProgress } from './progress';
 import { needsTutorial } from '../core/progress';
 import { run } from './run';
@@ -29,7 +32,22 @@ let base = 0;
 const searchedNow = () => night.value?.searched.length ?? 0;
 const askedNow = () => run.value?.interrogated.length ?? 0;
 const watchedNow = () => run.value?.watched.length ?? 0;
-const dayDigs = () => run.value?.searched.length ?? 0;
+const sampled = () => run.value?.cs.samples?.length ?? 0;
+const lineups = () => (run.value ? lineupsOf(run.value.cs).length : 0);
+/** Papers put on his table so far (the interrogation room). */
+const shownToHim = () => {
+  const cs = run.value?.cs;
+  return cs ? cs.room?.[cs.killerIndex]?.shown.length ?? 0 : 0;
+};
+/** The places marked for the experts, or already sent (leaving the dive sends them). */
+const marked = () => envelopes.value.length > 0 || Boolean(labPaper.value?.length);
+/** He put out the light / took his thing in this house, and that piece is marked for the experts. */
+const ritualMarked = () => {
+  const sc = night.value?.scene;
+  return Boolean(labPaper.value?.length) || Boolean(sc && envelopes.value.some((p) => samePiece(p, sc.piece)));
+};
+/** The person across the table in the interrogation room. */
+const inTheRoom = () => (route.value.id === 'interrogation' ? (route.value.params?.index as number | undefined) : undefined);
 const inLitRoom = () => {
   const n = night.value;
   return Boolean(n && chosen.value !== null && uvRoom.value !== null && n.spots[chosen.value].roomId === uvRoom.value);
@@ -39,8 +57,9 @@ const BASE: Record<string, () => number> = {
   'n2-again': searchedNow,
   'd-watch': watchedNow,
   'd-ask': askedNow,
-  'd-search': dayDigs,
-  'd-empty': dayDigs,
+  'd-photo': lineups,
+  'c-sample': sampled,
+  'c-table': shownToHim,
 };
 const UNTIL: Record<string, () => boolean> = {
   'n1-touch': () => chosen.value !== null,
@@ -68,9 +87,31 @@ const UNTIL: Record<string, () => boolean> = {
     const r = run.value;
     return Boolean(r && r.cs.suspects.filter((s) => inPlay(r.cs, s)).every((s) => r.interrogated.includes(s.index)));
   },
-  'd-search': () => dayDigs() > base,
-  'd-empty': () => dayDigs() > base,
-  'j-arrest': () => route.value.id !== 'dossier',
+  'n1-experts': ritualMarked,
+  'n2-experts': marked,
+  'r-room': () => {
+    const i = inTheRoom();
+    return i === undefined || run.value?.cs.room?.[i]?.consent !== undefined;
+  },
+  'd-archive': () => Boolean(run.value && archiveOn(run.value, run.value.cs.killerIndex).length),
+  'd-witness': () => journalTab.value === 'notes',
+  'd-photo': () => lineups() > base,
+  'c-court': () => journalTab.value === 'court',
+  'c-file': () => journalTab.value === 'court',
+  'c-sample': () => sampled() > base,
+  'c-sample2': () => {
+    const cs = run.value?.cs;
+    return Boolean(cs && (cs.samples ?? []).includes(cs.killerIndex));
+  },
+  'c-table': () => {
+    const cs = run.value?.cs;
+    return Boolean(cs && (shownToHim() > base || cs.room?.[cs.killerIndex]?.slip));
+  },
+  'c-warrant': () => {
+    const r = run.value;
+    return Boolean(r && r.searched.includes(r.cs.killerIndex));
+  },
+  'j-arrest': () => route.value.id !== 'dossier' && route.value.id !== 'interrogation',
 };
 /** The open task is done (the coach ticks it off and moves on). */
 export function taskDone(id: string): boolean {
@@ -116,6 +157,15 @@ function markSeen(id: string): void {
   if (r && !r.coachSeen?.includes(id)) run.value = { ...r, coachSeen: [...(r.coachSeen ?? []), id] };
 }
 
+/**
+ * Put an open task aside without ticking it (the interrogation room has its own first words): it comes
+ * back once its screen is in front again, as if never shown.
+ */
+export function coachSuspend(): void {
+  coach.value = null;
+  held.value = false;
+}
+
 export function coachDone(): void {
   const id = coach.value;
   coach.value = null;
@@ -131,12 +181,15 @@ export function coachDone(): void {
   if (route.value.id === 'night') resumeNight();
 }
 
+/** The case's screens a tip about it may stay open on: the house, the board, the interrogation room. */
+const CASE_SCREENS: readonly string[] = ['night', 'dossier', 'interrogation'];
+
 /** A tip about the case closes by itself once you leave the case's screens (e.g. arrest from the journal). */
 export function initCoach(): void {
   effect(() => {
     const id = coach.value;
     const screen = route.value.id;
-    if (id && !isTour(id) && screen !== 'night' && screen !== 'dossier') coachDone();
+    if (id && !isTour(id) && !CASE_SCREENS.includes(screen)) coachDone();
   });
 }
 

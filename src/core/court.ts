@@ -74,9 +74,15 @@ export interface LabResult {
   lost?: boolean;
 }
 
-/** The court is part of this case: not in the lesson, not in the last case (the one in the robe is you), not on an old save. */
-export const courtOn = (run: Pick<Run, 'tutorial' | 'caseId' | 'cs'>): boolean =>
-  !run.tutorial && run.caseId !== TRAINING_CASE.id && run.caseId !== FINAL_CASE.id && Boolean(run.cs.mo && run.cs.bloods);
+/**
+ * The court is part of this case: not in the last case (the one in the robe is you), not on an old save.
+ * The lesson builds the case for the court too, but is never heard (`hearingOn`).
+ */
+export const courtOn = (run: Pick<Run, 'caseId' | 'cs'>): boolean =>
+  run.caseId !== FINAL_CASE.id && Boolean(run.cs.mo && run.cs.bloods);
+
+/** A right arrest goes to the courtroom: everywhere the court is, except the lesson (it stops at the case file). */
+export const hearingOn = (run: Pick<Run, 'caseId' | 'cs'>): boolean => courtOn(run) && run.caseId !== TRAINING_CASE.id;
 
 const pick = <T,>(rng: Rng, items: readonly T[], weights: readonly number[]): T => {
   let x = rng.next() * weights.reduce((a, b) => a + b, 0);
@@ -221,8 +227,10 @@ export function examine(
   const base = { id, night, object, room };
   if (burnt) return examineBurnt(cs, piece, base, rng, handled);
   const hand = scene && samePiece(scene.piece, piece) ? undefined : handled.find((x) => samePiece(x.piece, piece));
-  // A trophy is the family's word in the old file: it lasts. Anything else may not have.
-  if (rng && !(scene?.kind === 'trophy' && samePiece(scene.piece, piece))) {
+  // A trophy is the family's word in the old file: it lasts. Anything else may not have — except, in the
+  // lesson, the place of his ritual: the lesson shows what a mark is for before it shows marks going to waste.
+  const ritual = Boolean(scene && samePiece(scene.piece, piece));
+  if (rng && !(scene?.kind === 'trophy' && ritual) && !(cs.lesson && ritual)) {
     const keep = keepOf(piece, scene, hand);
     if (!rng.chance(BALANCE.court.keepTrace[keep])) return { ...base, kind: 'none', lost: true, text: rng.pick(LOST[keep]) };
   }

@@ -464,7 +464,7 @@ export function DeskNotes({ r, onShow }: { r: Run; onShow?: (p: Protocol) => voi
         {lab.length > 0 && (
           <>
             <b class="jd-lbl">ЛАБОРАТОРИЯ · {lab.length}</b>
-            <div class="jd-sheet jd-g jd-g--cyan" style={{ '--tilt': '0.4deg' }}>
+            <div class="jd-sheet jd-g jd-g--cyan jd-lab" style={{ '--tilt': '0.4deg' }}>
               <span class="jd-pin" />
               <ul>
                 {lab.map((x, j) => (

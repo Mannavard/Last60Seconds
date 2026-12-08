@@ -30,9 +30,9 @@ export interface Protocol {
 const HEIGHTS: readonly Height[] = ['low', 'mid', 'tall'];
 
 /** One witness's account: a sure one is right far more often; an unsure one guesses, and sees a man in any cloak. */
-function account(rng: Rng, w: WitnessDef, night: number, looks: { height: Height; she: boolean; plain: boolean }, lame: boolean): Protocol {
+function account(rng: Rng, w: WitnessDef, night: number, looks: { height: Height; she: boolean; plain: boolean }, lame: boolean, exact = false): Protocol {
   const W = BALANCE.witness;
-  const right = rng.chance(w.sure ? W.sure : W.unsure);
+  const right = exact || rng.chance(w.sure ? W.sure : W.unsure);
   const others = HEIGHTS.filter((h) => h !== looks.height);
   // A sure witness who's wrong is one step off; an unsure one can be anything.
   const near = others.filter((h) => Math.abs(HEIGHTS.indexOf(h) - HEIGHTS.indexOf(looks.height)) === 1);
@@ -40,12 +40,13 @@ function account(rng: Rng, w: WitnessDef, night: number, looks: { height: Height
   const truth = looks.she ? 'she' : 'he';
   let sex: 'he' | 'she' | null;
   if (looks.plain) sex = rng.chance(w.sure ? W.sure : W.unsure) ? truth : truth === 'he' ? 'she' : 'he';
+  else if (exact) sex = null;
   else {
     // Under a hooded cloak: a careful witness says he couldn't tell; the rest see a man.
     const roll = rng.next();
     sex = w.sure ? (roll < W.cloakSure ? null : 'he') : roll < W.cloakMan ? 'he' : roll < W.cloakMan + 0.1 ? 'she' : null;
   }
-  const limp = lame ? rng.chance(w.sure ? W.limpSure : W.limpUnsure) : rng.chance(w.sure ? 0.03 : W.limpFalse);
+  const limp = exact ? lame : lame ? rng.chance(w.sure ? W.limpSure : W.limpUnsure) : rng.chance(w.sure ? 0.03 : W.limpFalse);
   const when = rng.pick(WITNESS_WHEN);
   const where = rng.pick(WITNESS_WHERE);
   const said = [
@@ -60,17 +61,18 @@ const cap = (t: string) => t[0].toUpperCase() + t.slice(1);
 
 /**
  * The witness protocols of the case's old files, murder by murder (0–2 each, from the seed: the same
- * every time; nobody witnesses twice). Not in the lesson, nor in the final case, nor for old saves
- * that don't know his looks.
+ * every time; nobody witnesses twice). Not in the final case, nor for old saves that don't know his
+ * looks. The lesson's old file has one: a night watchman on the first murder, who saw it right.
  */
 function allProtocols(run: Run): Protocol[] {
   const cs = run.cs;
   const looks = killerLooks(cs);
-  if (run.tutorial || run.caseId === FINAL_CASE.id || !looks) return [];
-  const W = BALANCE.witness;
+  if (run.caseId === FINAL_CASE.id || !looks) return [];
   const base = new Rng(run.seed).fork('protocols');
-  const pool = base.shuffle(WITNESSES);
   const lame = cs.killer.phobia === 'lame';
+  if (cs.lesson) return [account(base.fork('lesson'), WITNESSES.find((w) => w.sure)!, 1, looks, lame, true)];
+  const W = BALANCE.witness;
+  const pool = base.shuffle(WITNESSES);
   const out: Protocol[] = [];
   let next = 0;
   for (let n = 1; n <= cs.maxNights; n++) {
@@ -117,6 +119,8 @@ export function lineupAnswer(run: Run, p: Protocol, index: number): { answer: Li
   const H = ['low', 'mid', 'tall'];
   if (s.height && s.height !== p.height) return { answer: 'no', why: H.indexOf(p.height) > H.indexOf(s.height) ? 'taller' : 'shorter' };
   if (p.sex && s.she !== undefined && (s.she ? 'she' : 'he') !== p.sex) return { answer: 'no', why: 'sex' };
+  // The lesson's watchman saw him right, and knows him again; anyone else he turns down.
+  if (run.cs.lesson) return { answer: index === run.cs.killerIndex ? 'yes' : 'no', why: null };
   const L = BALANCE.witness.lineup;
   const roll = new Rng(run.seed).fork(`lineup-${p.night}-${p.who}-${index}`).next();
   const [yes, like] = index === run.cs.killerIndex ? (p.sure ? L.killerSure : L.killerUnsure) : p.sure ? L.otherSure : L.otherUnsure;

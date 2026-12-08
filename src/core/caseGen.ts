@@ -138,6 +138,11 @@ export interface CaseState {
   room?: Record<number, Room>;
   /** Requests to the archive (Арчи), in order. Old saves lack it. */
   archive?: ArchiveFind[];
+  /**
+   * The training case (core/run.ts setUpLesson): a scripted lesson, the same for everyone — what the lab,
+   * a search, the interrogation room and a witness give is certain here, not a roll.
+   */
+  lesson?: true;
   /** Photo line-ups shown to the old files' witnesses (core/witness.ts). */
   lineups?: Lineup[];
 }

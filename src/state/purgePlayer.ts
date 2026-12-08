@@ -410,7 +410,7 @@ export async function playPurge(): Promise<void> {
     switch (step.kind) {
       case 'enter': {
         // How he gets in is his own, every night: a key, a pick, a shoulder.
-        const entry = r.tutorial ? undefined : r.cs.mo?.entry;
+        const entry = r.cs.mo?.entry;
         if (entry === 'pick') {
           for (let i = 0; i < 3; i++) {
             sfx.scrape();

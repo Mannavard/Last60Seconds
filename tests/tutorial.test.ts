@@ -136,6 +136,62 @@ describe('training case', () => {
     expect(weaponAt(cs, cs.killerIndex)).toBe(true);
   });
 
+  it('the lesson builds the case for the court: his print where he put out the light, the thing he took, a slip, a warrant — life', async () => {
+    const { TRAINING_CASE } = await import('../src/data/cases');
+    const { LESSON_MO, LESSON_SCENE } = await import('../src/core/run');
+    const { askArchive, interrogate, searchHome, takeSample } = await import('../src/core/day');
+    const { askConsent, present, showable } = await import('../src/core/interrogation');
+    const { petition, hasWarrant } = await import('../src/core/warrant');
+    const { caseVerdict, courtOn, hearingOn, pickScene, recordScene, sendToLab, victimBlood } = await import('../src/core/court');
+    const { createNight } = await import('../src/core/night');
+    const { Rng } = await import('../src/core/rng');
+    const r = { ...createRun(TRAINING_CASE, 'training'), tutorial: true };
+    const { cs } = r;
+    const k = cs.killerIndex;
+    expect(courtOn(r)).toBe(true);
+    expect(hearingOn(r)).toBe(false);
+    expect(cs.mo).toEqual(LESSON_MO);
+    // Two dives, one habit each: the lamp (or the TV) he puts out, the drawer he takes a thing from.
+    for (const night of [1, 2]) {
+      cs.night = night;
+      const want = LESSON_SCENE[night];
+      let scene = null;
+      for (let i = 0; !scene || scene.kind !== want; i++) {
+        const n = createNight(new Rng(`lesson-${night}-${i}`), cs.killer, { night });
+        scene = pickScene(new Rng(`s-${i}`), n.house, { ...cs.mo!, habits: [want] });
+        if (scene?.kind === want) {
+          const victim = victimBlood(new Rng(`v-${night}`), cs.bloods![k]);
+          recordScene(cs, night, n.house, scene, victim);
+          // Years later, every trace of his is still there in the lesson (any rng).
+          const [res] = sendToLab(cs, night, n.house, scene, victim, [scene.piece], new Rng(`keep-${night}`));
+          expect(res.kind).toBe(night === 1 ? 'print' : 'trophy');
+          if (night === 1) expect(res.timed).toBe(true);
+        }
+      }
+    }
+    // Who: everyone in the case is asked; the archive catches his story in a lie.
+    for (const s of cs.suspects) interrogate(r, s.index);
+    askArchive(r, k);
+    expect((cs.archive ?? []).find((f) => f.who === k)?.lie).toBeDefined();
+    expect(askConsent(r, k).agreed).toBe(false);
+    // Proof: his sample matches the print; on the table it makes him let slip what he took.
+    takeSample(r, k);
+    const sample = showable(cs, r, k).find((b) => b.id === `sample-${k}`)!;
+    const shown = present(r, k, sample.id);
+    expect(shown.ok && shown.slip?.night).toBe(2);
+    expect(petition(r, k).answer.signed).toBe(true);
+    expect(hasWarrant(cs, k)).toBe(true);
+    const found = searchHome(r, k);
+    expect(found.ok && found.note?.text).toMatch(/ботинки/);
+    expect(cs.seized?.items?.[k]?.length).toBe(1);
+    expect(cs.seized?.blood?.[k]).toEqual([1, 2]);
+    expect(caseVerdict(cs, r, k)).toMatchObject({ outcome: 'life', proven: 2, total: 2 });
+    // No hearing in the lesson, but the ending says what the court would have given.
+    const v = settleCase(defaultProgress(), r, k);
+    expect(v).toMatchObject({ kind: 'solved', court: 'life', episodes: { proven: 2, total: 2 } });
+    expect(v.kind === 'solved' && v.credit?.length).toBeGreaterThan(0);
+  });
+
   it('in the lesson he never runs, however loud the day', async () => {
     const { TRAINING_CASE } = await import('../src/data/cases');
     const { interrogate, searchHome } = await import('../src/core/day');

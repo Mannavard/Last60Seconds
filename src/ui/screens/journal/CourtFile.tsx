@@ -1,4 +1,4 @@
-import { caseVerdict, compareLines, courtCase, COURT_WORDS, episodes, episodeWord, rhOf, rhWord } from '../../../core/court';
+import { caseVerdict, compareLines, courtCase, courtScore, COURT_WORDS, episodes, episodeWord, rhOf, rhWord } from '../../../core/court';
 import { labShort } from '../../components/LabPaper';
 import { inPlay, isCleared } from '../../../core/caseGen';
 import type { Run } from '../../../core/run';
@@ -8,11 +8,13 @@ import type { ComponentChildren } from 'preact';
 /** Where a sample matches the lab's traces, in one short line (empty when nowhere). */
 const matchesOf = (cs: Run['cs'], i: number) => compareLines(cs, i).filter((l) => l.match).map((l) => l.at).join(', ');
 
-/** People whose case the court can hear: in play first, then everyone not cleared. */
+/** People whose case the court can hear: in play first, the one you have most on leading; then everyone not cleared. */
 export function courtPeople(r: Run): number[] {
   const { cs } = r;
   const open = cs.suspects.filter((s) => !isCleared(cs, s.index));
-  return [...open.filter((s) => inPlay(cs, s)), ...open.filter((s) => !inPlay(cs, s))].map((s) => s.index);
+  const score = new Map(open.map((s) => [s.index, courtScore(cs, r, s.index)]));
+  const most = (a: { index: number }, b: { index: number }) => score.get(b.index)! - score.get(a.index)!;
+  return [...open.filter((s) => inPlay(cs, s)).sort(most), ...open.filter((s) => !inPlay(cs, s))].map((s) => s.index);
 }
 
 /**
