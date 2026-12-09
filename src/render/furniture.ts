@@ -168,8 +168,9 @@ const P: Record<string, Painter> = {
   },
   sink: (g, w, h) => {
     P.counter(g, w, h);
-    frame(g, C.steel, C.grey, 2, 2, w - 4, h - 6);
-    rect(g, C.grey, w / 2 - 1, 0, 2, 3);
+    // A bowl one pixel wider than the middle: the tap sits dead centre.
+    frame(g, C.steel, C.grey, 2, 2, w - 3, h - 6);
+    rect(g, C.grey, Math.round(w / 2) - 1, 0, 3, 3);
   },
   stove: (g, w, h) => {
     frame(g, C.white, C.grey, 0, 0, w, h);

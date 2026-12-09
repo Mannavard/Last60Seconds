@@ -9,7 +9,7 @@ import { Rng } from '../src/core/rng';
 import type { Lure } from '../src/core/lures';
 import type { PlacedDecor } from '../src/core/types';
 import { LURE_HOSTS, LURE_KINDS, type LureKind, type LureState } from '../src/data/lures';
-import { paintLures } from '../src/render/lures';
+import { paintDrips, paintLures } from '../src/render/lures';
 import { renderHouse, TILE_PX } from '../src/render/mapRenderer';
 
 const T = TILE_PX;
@@ -26,12 +26,12 @@ const STATES: Record<LureKind, LureState[]> = {
   tap: ['still', 'off'],
   gap: ['still', 'off'],
   alarm: ['still', 'down'],
-  photo: ['still', 'turned', 'down'],
+  photo: ['still', 'down'],
   letters: ['still', 'fanned', 'gone'],
   perfume: ['still', 'moved'],
   flowers: ['still', 'moved'],
   picture: ['still', 'askew', 'straight', 'crooked'],
-  chair: ['still', 'askew', 'straight', 'fallen'],
+  chair: ['still', 'askew'],
 };
 
 /** A few real pieces of each kind from generated houses, one per wall side. */
@@ -114,6 +114,24 @@ for (const kind of LURE_KINDS) {
             g.drawImage(glow, 0, 0);
           }
           row.append(cell(`${night ? 'тьма · ' : ''}${s}`, crop(full, d)));
+        }
+      }
+      // A dripping tap's drop, frame by frame.
+      if (kind === 'tap') {
+        for (const ms of [40, 130, 220, 330]) {
+          const full = document.createElement('canvas');
+          full.width = base.width;
+          full.height = base.height;
+          const g = full.getContext('2d')!;
+          g.imageSmoothingEnabled = false;
+          g.drawImage(base, 0, 0);
+          const a = document.createElement('canvas');
+          paintLures(a, house.w, house.h, [lure], ['still'], null);
+          g.drawImage(a, 0, 0);
+          const b = document.createElement('canvas');
+          paintDrips(b, house.w, house.h, [lure], ['still'], [ms]);
+          g.drawImage(b, 0, 0);
+          row.append(cell(`капля ${ms} мс`, crop(full, d)));
         }
       }
       grid.append(row);

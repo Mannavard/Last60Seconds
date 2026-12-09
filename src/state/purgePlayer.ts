@@ -540,7 +540,8 @@ export async function playPurge(): Promise<void> {
         } else {
           // He reaches for it: a lean, the sound of it, and it changes under his hand.
           hunterPose.value = 'lean';
-          if (l.kind === 'radio' || l.kind === 'gap') sfx.click();
+          if (l.kind === 'radio') sfx.click();
+          else if (l.kind === 'gap') sfx.curtain();
           else if (l.kind === 'letters') sfx.pages();
           else if (l.kind === 'tap') sfx.tick();
           else if (l.kind === 'chair') sfx.board();

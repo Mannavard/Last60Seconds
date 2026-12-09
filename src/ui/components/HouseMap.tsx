@@ -18,7 +18,7 @@ import {
 import { inspecting, toggleEnvelope } from '../../state/inspect';
 import { envelopesOf, pieceName, piecesOf, samePiece } from '../../core/court';
 import { paintScene } from '../../render/scene';
-import { paintLures } from '../../render/lures';
+import { Dripper, paintDrips, paintLures } from '../../render/lures';
 
 const pct = (v: number, of: number) => `${(v / of) * 100}%`;
 
@@ -44,6 +44,22 @@ export function HouseMap() {
     if (lureCanvas.current) paintLures(lureCanvas.current, house.w, house.h, lures, states, anim);
     if (lureGlow.current) paintLures(lureGlow.current, house.w, house.h, lures, states, anim, true);
   }, [house, lures, states, anim]);
+  // A dripping tap: its drop falls now and then, so this layer repaints while one is running.
+  const dripCanvas = useRef<HTMLCanvasElement>(null);
+  const dripper = useRef(new Dripper());
+  const dripping = lures.some((l, i) => l.kind === 'tap' && (states[i] ?? l.start) !== 'off');
+  useEffect(() => {
+    const c = dripCanvas.current;
+    if (!c || !dripping) {
+      if (c) c.getContext('2d')?.clearRect(0, 0, c.width, c.height);
+      return;
+    }
+    const id = window.setInterval(() => {
+      const now = performance.now();
+      paintDrips(c, house.w, house.h, lures, states, lures.map((_, i) => dripper.current.phase(i, now)));
+    }, 70);
+    return () => window.clearInterval(id);
+  }, [house, lures, states, dripping]);
   // The morning: every piece of furniture can go into an envelope.
   const morning = inspecting.value;
   const pieces = useMemo(() => piecesOf(house), [house]);
@@ -140,6 +156,7 @@ export function HouseMap() {
       <canvas ref={canvas} class="map__canvas px" aria-hidden="true" />
       <canvas ref={sceneCanvas} class="map__scene px" aria-hidden="true" data-overlap-ok />
       <canvas ref={lureCanvas} class="map__scene px" aria-hidden="true" data-overlap-ok />
+      <canvas ref={dripCanvas} class="map__scene px" aria-hidden="true" data-overlap-ok />
       <div class="map__trail" aria-hidden="true">
         {inPurge && petrol.value.map((p, i) => (
           <span key={`p${i}`} class="petrol" style={{ left: pct(p.x + 0.25 + ((i * 5) % 3) * 0.12, house.w), top: pct(p.y + 0.3 + ((i * 7) % 3) * 0.12, house.h) }} />

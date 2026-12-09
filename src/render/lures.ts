@@ -66,14 +66,16 @@ const turned = (g: Ctx, cx: number, cy: number, deg: number, draw: (q: Ctx) => v
 };
 
 /** How far a thing is turned in each state (pictures, chairs). */
-const TILT: Partial<Record<LureState, number>> = { askew: 13, crooked: -15, fallen: 90 };
+const TILT: Partial<Record<LureState, number>> = { askew: 13, crooked: -15 };
 const tiltOf = (s: LureState) => TILT[s] ?? 0;
+/** A chair is the same chair, only turned a little (nearest neighbour, so it stays crisp). */
+const CHAIR_TILT: Partial<Record<LureState, number>> = { askew: 17 };
+const chairTilt = (s: LureState) => CHAIR_TILT[s] ?? 0;
 
-const chair = (g: Ctx, w: number, h: number, deg: number, shift: number) => {
-  const fallen = deg > 60;
-  turned(g, w / 2, h / 2 + shift, deg, (q) => {
-    px(q, fallen ? '#3a2412' : '#4a2e18', 2, 1 + shift, w - 4, 3);
-    px(q, fallen ? '#5e3c20' : '#7a4e2a', 3, 4 + shift, w - 6, h - 6);
+const chair = (g: Ctx, w: number, h: number, deg: number) => {
+  turned(g, w / 2, h / 2, deg, (q) => {
+    px(q, '#4a2e18', 2, 1, w - 4, 3);
+    px(q, '#7a4e2a', 3, 4, w - 6, h - 6);
   });
 };
 
@@ -94,17 +96,37 @@ function spotOn(l: Lure, w: number, h: number): { x: number; y: number } {
     case 'piano': return { x: span(4, w - 5), y: 2 };
     // On the mantel, beside the firebox, never in the fire.
     case 'fireplace': return { x: a < 0.5 ? 2 : w - 3, y: 2 };
-    case 'basin': return { x: 2, y: 0 };
     case 'counter': return { x: span(4, w - 4), y: 2 };
     default: return { x: span(Math.round(w * 0.3), Math.round(w * 0.7)), y: 1 };
   }
+}
+
+/** A tap's drop falling from the spout: where it is `ms` after it let go (null: gone). */
+function dropAt(ms: number): { dy: number; ripple: boolean } | null {
+  if (ms < 90) return { dy: 0, ripple: false };
+  if (ms < 180) return { dy: 1, ripple: false };
+  if (ms < 270) return { dy: 2, ripple: false };
+  if (ms < 420) return { dy: 3, ripple: true };
+  return null;
+}
+
+/** A vase or a bottle: where it stands now and where it stood (`still`) / will stand (`moved`). */
+function placesOf(l: Lure, x: number, y: number, w: number, h: number): { still: { x: number; y: number }; moved: { x: number; y: number } } {
+  const sh = x > w / 2 ? -3 : 3;
+  const kind = l.piece.kind;
+  // On a table he sets the flowers in the middle of it.
+  if (l.kind === 'flowers' && (kind === 'table' || kind === 'coffee')) return { still: { x, y }, moved: { x: Math.round(w / 2), y: Math.round(h / 2) - 2 } };
+  // On the dresser, the other way round: the bunch started a little off and he puts it where it belongs.
+  if (l.kind === 'flowers' && kind === 'dresser') return { still: { x: x + sh, y }, moved: { x, y } };
+  // The nightstand is narrow: a bottle moves by a finger, not off the edge.
+  if (l.kind === 'perfume' && kind === 'nightstand') return { still: { x: x - 1, y }, moved: { x: x + 1, y } };
+  return { still: { x, y }, moved: { x: x + sh, y } };
 }
 
 /** One thing, in state `s` (`k` 0..1: how far into the change from `from`, while he handles it). */
 function paintOne(g: Ctx, l: Lure, s: LureState, glow: boolean, from?: LureState, k = 1) {
   onPiece(g, l, (g, w, h) => {
     const { x, y } = spotOn(l, w, h);
-    const cx = Math.round(l.along * w);
     const half = from !== undefined && k < 0.5 ? from : s;
     // The nightstand's own lamp makes room: the thing stands where it was.
     if (!glow && l.piece.kind === 'nightstand' && !(l.kind === 'letters' && half === 'gone')) px(g, '#7a4e2a', 3, 2, w - 6, h - 5);
@@ -130,31 +152,40 @@ function paintOne(g: Ctx, l: Lure, s: LureState, glow: boolean, from?: LureState
       }
       case 'tap': {
         if (glow) return;
-        // The spout over the bowl; dripping: a drop under it and a ripple where it lands.
-        px(g, '#d8dce0', w / 2 - 1, 0, 3, 3);
-        px(g, '#7d7a72', w / 2, 2, 1, 1);
+        // A tap over the bowl, dead centre: a body with two small handles and a nozzle. Dripping: a little
+        // water lies in the bowl (the drop itself is animated, paintDrips); shut: the bowl is dry.
+        const c = Math.round(w / 2);
+        px(g, '#d8dce0', c - 1, 0, 3, 2);
+        px(g, '#8a8e94', c - 2, 0, 1, 1);
+        px(g, '#8a8e94', c + 2, 0, 1, 1);
+        px(g, '#9a9ea4', c, 2, 1, 1);
         if (half !== 'off') {
-          px(g, '#e8f6ff', w / 2, 4, 1, 1);
-          px(g, '#9ac8e8', w / 2 - 1, 6, 3, 1);
+          px(g, '#7fb8e0', c - 2, 5, 5, 2);
+          px(g, '#a8d4f4', c - 1, 5, 2, 1);
         }
         return;
       }
       case 'gap': {
-        // A street light through a gap in the curtains: a thin slit of light, and at night pale slats of it
-        // across the floor. Drawn shut, the slit is gone.
-        const open = half !== 'off';
-        if (!open) return;
+        // Curtains not quite drawn: a strip of the window shows between them, and at night its light lies
+        // across the floor in front. Drawn shut, the strip is gone.
+        if (half === 'off') return;
         const fade = from === undefined ? 1 : k < 0.5 ? 1 - k * 2 : 0;
+        const cx = Math.max(4, Math.min(w - 5, Math.round(l.along * w)));
         if (glow) {
-          px(g, `rgba(255,236,190,${0.55 * fade})`, cx, 1, 1, h - 2);
-          for (let i = 0; i < 12; i += 2) px(g, `rgba(255,232,180,${(0.16 - i * 0.012) * fade})`, cx - Math.floor(i / 4), h + i, 1 + Math.floor(i / 2), 1);
+          px(g, `rgba(255,240,205,${0.55 * fade})`, cx - 1, 5, 4, h - 6);
+          for (let i = 0; i < 18; i++) px(g, `rgba(255,234,185,${(0.28 - i * 0.015) * fade})`, cx - 3 - Math.floor(i / 2), h + i, 6 + i, 1);
           return;
         }
-        px(g, `rgba(220,226,240,${0.7 * fade})`, cx, 1, 1, h - 2);
+        // The curtains pulled apart down to the rod: dark folds either side, the glass between.
+        px(g, `rgba(70,12,24,${fade})`, cx - 2, 5, 1, h - 6);
+        px(g, `rgba(70,12,24,${fade})`, cx + 3, 5, 1, h - 6);
+        px(g, `rgba(143,190,230,${fade})`, cx - 1, 5, 4, h - 6);
+        px(g, `rgba(220,236,250,${fade})`, cx, 5, 1, h - 6);
         return;
       }
       case 'alarm': {
         // A round wind-up clock, two bells on top; its hands are luminous, a faint pale tick in the dark.
+        // Knocked down it lies the other way up: the grey back of it, the bells at the bottom.
         const down = half === 'down';
         if (glow) {
           if (!down) {
@@ -164,9 +195,12 @@ function paintOne(g: Ctx, l: Lure, s: LureState, glow: boolean, from?: LureState
           return;
         }
         if (down) {
-          px(g, '#4a4a56', x - 2, y + 2, 5, 3);
-          px(g, '#6a6a76', x - 2, y + 2, 5, 1);
-          px(g, '#8a8a96', x - 3, y + 3, 1, 1);
+          px(g, '#7a7a86', x - 1, y, 3, 5);
+          px(g, '#7a7a86', x - 2, y + 1, 5, 3);
+          px(g, '#62626e', x - 1, y + 1, 3, 3);
+          px(g, '#8a8a96', x, y + 2, 1, 1);
+          px(g, '#b8b8c4', x - 2, y + 4, 1, 1);
+          px(g, '#b8b8c4', x + 2, y + 4, 1, 1);
           return;
         }
         px(g, '#8a8a96', x - 1, y, 3, 5);
@@ -181,21 +215,18 @@ function paintOne(g: Ctx, l: Lure, s: LureState, glow: boolean, from?: LureState
       case 'photo': {
         if (glow) return;
         if (half === 'down') {
-          // Face down: only the cardboard back.
-          px(g, '#5a4632', x - 2, y + 1, 5, 3);
-          px(g, '#3a2c20', x - 2, y + 3, 5, 1);
+          // Laid face down: the cardboard back and the little strut that held it up.
+          px(g, '#6a4a30', x - 3, y + 1, 6, 5);
+          px(g, '#8a6a48', x - 3, y + 1, 6, 1);
+          px(g, '#4a3220', x, y + 2, 1, 3);
           return;
         }
-        if (half === 'turned') {
-          // Stood back on its leg, but turned away: the frame stands the other way round.
-          px(g, '#c8a060', x - 1, y, 4, 5);
-          px(g, '#d8d0c0', x, y + 1, 2, 3);
-          px(g, '#6a5040', x, y + 2, 1, 1);
-          return;
-        }
-        px(g, '#c8a060', x - 2, y, 5, 4);
-        px(g, '#d8d0c0', x - 1, y + 1, 3, 2);
-        px(g, '#6a5040', x, y + 1, 1, 1);
+        // A framed portrait: a person against a pale wall.
+        px(g, '#c8a060', x - 3, y, 6, 6);
+        px(g, '#a8c0d4', x - 2, y + 1, 4, 4);
+        px(g, '#3a2a20', x - 1, y + 1, 2, 1);
+        px(g, '#e0b890', x - 1, y + 2, 2, 1);
+        px(g, '#5a4a7a', x - 2, y + 3, 4, 2);
         return;
       }
       case 'letters': {
@@ -214,26 +245,26 @@ function paintOne(g: Ctx, l: Lure, s: LureState, glow: boolean, from?: LureState
       case 'perfume':
       case 'flowers': {
         if (glow) return;
-        // Put back a few fingers off where it stood.
-        const shift = half === 'moved' ? (x > w / 2 ? -3 : 3) : 0;
-        const at = x + shift;
+        const places = placesOf(l, x, y, w, h);
+        const at = half === 'moved' ? places.moved : places.still;
         if (l.kind === 'perfume') {
-          px(g, '#e8a0c8', at - 1, y + 1, 3, 3);
-          px(g, '#2a2830', at, y, 1, 1);
-          px(g, '#ffffff', at - 1, y + 1, 1, 1);
+          px(g, '#e8a0c8', at.x - 1, at.y + 1, 3, 3);
+          px(g, '#2a2830', at.x, at.y, 1, 1);
+          px(g, '#ffffff', at.x - 1, at.y + 1, 1, 1);
         } else {
-          px(g, '#4f78a8', at - 1, y + 1, 3, 3);
-          px(g, '#a8283a', at - 2, y, 2, 2);
-          px(g, '#e8b23a', at + 1, y, 2, 2);
-          px(g, '#4f8a3c', at, y + 2, 1, 1);
+          px(g, '#4f78a8', at.x - 1, at.y + 1, 3, 3);
+          px(g, '#a8283a', at.x - 2, at.y, 2, 2);
+          px(g, '#e8b23a', at.x + 1, at.y, 2, 2);
+          px(g, '#4f8a3c', at.x, at.y + 2, 1, 1);
           // A petal left where the vase stood.
-          if (half === 'moved') px(g, '#a8283a', x, y + 3, 1, 1);
+          if (half === 'moved') px(g, '#a8283a', places.still.x, places.still.y + 3, 1, 1);
         }
         return;
       }
       case 'picture': {
         if (glow) return;
         // Hung on the wall above the piece: a wooden frame, a small landscape in it.
+        const cx = Math.round(l.along * w);
         const deg = from !== undefined ? tiltOf(from) + (tiltOf(s) - tiltOf(from)) * k : tiltOf(s);
         turned(g, cx + 0.5, -2, deg, (q) => {
           px(q, '#6a4424', cx - 4, -4, 9, 4);
@@ -245,10 +276,8 @@ function paintOne(g: Ctx, l: Lure, s: LureState, glow: boolean, from?: LureState
       }
       case 'chair': {
         if (glow) return;
-        const shiftOf = (st: LureState) => (st === 'askew' ? 2 : st === 'fallen' ? 3 : 0);
-        const deg = from !== undefined ? tiltOf(from) + (tiltOf(s) - tiltOf(from)) * k : tiltOf(s);
-        const shift = from !== undefined ? shiftOf(from) + (shiftOf(s) - shiftOf(from)) * k : shiftOf(s);
-        chair(g, w, h, deg, shift);
+        const deg = from !== undefined ? chairTilt(from) + (chairTilt(s) - chairTilt(from)) * k : chairTilt(s);
+        chair(g, w, h, deg);
         return;
       }
     }
@@ -273,4 +302,43 @@ export function paintLures(c: HTMLCanvasElement, houseW: number, houseH: number,
     if (anim && anim.index === i) paintOne(g, l, s, glow, anim.from, anim.k);
     else paintOne(g, l, s, glow);
   });
+}
+
+/**
+ * The drops of the dripping taps: one at a time, every half second to a second and a half. `phases[i]` is how many
+ * ms ago the drop of `lures[i]` let go (any other number: nothing falls). Drawn on its own canvas, over and over.
+ */
+export function paintDrips(c: HTMLCanvasElement, houseW: number, houseH: number, lures: readonly Lure[], states: readonly LureState[], phases: readonly number[]): void {
+  if (c.width !== houseW * T) c.width = houseW * T;
+  if (c.height !== houseH * T) c.height = houseH * T;
+  const g = c.getContext('2d')!;
+  g.imageSmoothingEnabled = false;
+  g.clearRect(0, 0, c.width, c.height);
+  lures.forEach((l, i) => {
+    if (l.kind !== 'tap' || (states[i] ?? l.start) === 'off') return;
+    const d = dropAt(phases[i] ?? -1);
+    if (!d) return;
+    onPiece(g, l, (q, w) => {
+      const c0 = Math.round(w / 2);
+      if (d.ripple) {
+        px(q, '#d8eefc', c0 - 1, 6, 1, 1);
+        px(q, '#d8eefc', c0 + 1, 6, 1, 1);
+      } else {
+        px(q, '#bfe4ff', c0, 3 + d.dy, 1, 1);
+      }
+    });
+  });
+}
+
+/** When each tap lets its next drop go: every half second to a second and a half, never in step. */
+export class Dripper {
+  private next: number[] = [];
+  private from: number[] = [];
+  phase(i: number, now: number): number {
+    if (this.next[i] === undefined || now >= this.next[i]) {
+      this.from[i] = now;
+      this.next[i] = now + 500 + Math.random() * 1000;
+    }
+    return now - this.from[i];
+  }
 }

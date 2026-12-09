@@ -106,6 +106,8 @@ export const sfx = {
   board: () => { tone(120, 0.32, 'sawtooth', 0.035, -35); noise(0.06, 0.12, 400); },
   /** The pedant setting something straight: a soft wooden knock. */
   tidy: () => tone(140, 0.06, 'triangle', 0.08),
+  /** A curtain drawn shut: a soft cloth rustle. */
+  curtain: () => { noise(0.4, 0.14, 1800); later(90, () => noise(0.25, 0.08, 1200)); },
   /** Pages leafed through: three dry, soft rustles. */
   pages: () => { for (let i = 0; i < 3; i++) later(i * 170, () => noise(0.08, 0.07, 5200)); },
   /** One piano key pressed in an empty house: a soft note that hangs. */

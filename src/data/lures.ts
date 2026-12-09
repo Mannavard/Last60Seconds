@@ -13,14 +13,15 @@ export const LURE_KINDS: readonly LureKind[] = ['radio', 'tap', 'gap', 'alarm', 
 /** Furniture each thing can stand on (decor only: never a hiding place, never his ritual's piece). */
 export const LURE_HOSTS: Record<LureKind, readonly string[]> = {
   radio: ['dresser', 'nightstand', 'desk', 'counter'],
-  tap: ['sink', 'basin'],
-  gap: ['window', 'curtain', 'balcony'],
+  tap: ['sink'],
+  // A gap in the curtains: only where there are curtains to part.
+  gap: ['curtain'],
   alarm: ['nightstand', 'desk', 'dresser'],
-  photo: ['dresser', 'nightstand', 'desk', 'piano', 'fireplace'],
+  photo: ['dresser', 'nightstand', 'desk', 'fireplace'],
   letters: ['desk', 'coffee', 'table', 'dresser'],
-  perfume: ['dresser', 'nightstand', 'basin'],
+  perfume: ['dresser', 'nightstand'],
   flowers: ['coffee', 'table', 'desk', 'dresser'],
-  picture: ['dresser', 'armchair', 'desk', 'radiator', 'piano', 'sofa'],
+  picture: ['dresser', 'desk', 'radiator', 'piano', 'sofa'],
   chair: ['chair'],
 };
 
@@ -28,9 +29,9 @@ export const LURE_HOSTS: Record<LureKind, readonly string[]> = {
  * How a thing is now. `askew` — at the start of the night only: a picture hanging crooked, a chair pulled out.
  * After him: `off` (radio unplugged, tap shut, the gap of light drawn shut), `turned` (the photo put back
  * at another angle), `down` (face down / knocked flat), `fanned` (letters read and dropped), `gone`
- * (taken away), `moved` (put back somewhere else), `straight` (set right), `crooked` (knocked askew), `fallen`.
+ * (taken away), `moved` (put back somewhere else), `straight` (set right), `crooked` (knocked askew). A chair is only ever `askew` (a little turned) or `straight`; a photo only stands or lies `down`; `turned` is no longer used.
  */
-export type LureState = 'askew' | 'still' | 'off' | 'turned' | 'down' | 'fanned' | 'gone' | 'moved' | 'straight' | 'crooked' | 'fallen';
+export type LureState = 'askew' | 'still' | 'off' | 'turned' | 'down' | 'fanned' | 'gone' | 'moved' | 'straight' | 'crooked';
 
 /** `touch` — he stops and does it with his hands; `brush` — knocks it in passing, never stopping; `look` — stops and only looks. */
 export type LureAct = 'touch' | 'brush' | 'look';
@@ -59,7 +60,7 @@ export const PATTERN_LURES: Record<PatternId, readonly LureKind[]> = {
 export const LURE_SOUND: Partial<Record<string, readonly [tail: string, heard: string]>> = {
   'radio:off': [' Радио смолкло.', 'Радио где-то в доме смолкло на полуслове.'],
   'tap:off': [' Капель смолкла.', 'Капель где-то в доме смолкла.'],
-  'gap:off': ['', 'Где-то прошуршали жалюзи.'],
+  'gap:off': [' Шторы с шорохом сомкнулись.', 'Где-то с шорохом задёрнули штору.'],
   'alarm:down': ['', 'Где-то тихо стукнул о дерево будильник.'],
   'photo:down': ['', 'Где-то тихо стукнула о дерево рамка.'],
   'letters:fanned': ['', 'Где-то шуршит бумага.'],
@@ -68,7 +69,7 @@ export const LURE_SOUND: Partial<Record<string, readonly [tail: string, heard: s
 };
 /** Knocked in passing: he never stops, it just goes over. */
 export const LURE_BRUSH: Record<string, readonly [seen: string, heard: string]> = {
-  chair: ['На ходу он отшвырнул стул с дороги.', 'Где-то с грохотом упал стул.'],
+  chair: ['На ходу он задел стул — тот съехал набок.', 'Где-то по полу проскрежетал стул.'],
   picture: ['На ходу он задел плечом картину.', 'Где-то стукнула о стену рама.'],
   photo: ['На ходу он что-то задел — рамка упала плашмя.', 'Где-то в доме что-то упало.'],
 };

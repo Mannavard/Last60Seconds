@@ -37,7 +37,7 @@ export function reaction(killer: Killer, lure: Pick<Lure, 'kind' | 'start'>): Lu
   const { kind, start } = lure;
   const p = killer.pattern;
   if (p === 'brawler') {
-    if (kind === 'chair') return { act: 'brush', after: 'fallen' };
+    if (kind === 'chair') return { act: 'brush', after: 'askew' };
     if (kind === 'picture' && start !== 'askew') return { act: 'brush', after: 'crooked' };
     if (kind === 'photo') return { act: 'brush', after: 'down' };
   }
@@ -46,7 +46,7 @@ export function reaction(killer: Killer, lure: Pick<Lure, 'kind' | 'start'>): Lu
   if (p === 'arson' && kind === 'letters') return { act: 'touch', after: 'gone' };
   if (!SENSE_LURES[killer.sense].includes(kind)) return null;
   const after: Record<LureKind, LureState> = {
-    radio: 'off', tap: 'off', gap: 'off', alarm: 'down', photo: 'turned', letters: 'fanned', perfume: 'moved', flowers: 'moved', picture: 'straight', chair: 'straight',
+    radio: 'off', tap: 'off', gap: 'off', alarm: 'down', photo: 'down', letters: 'fanned', perfume: 'moved', flowers: 'moved', picture: 'straight', chair: 'straight',
   };
   return { act: 'touch', after: after[kind] };
 }
