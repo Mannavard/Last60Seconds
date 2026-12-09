@@ -14,7 +14,7 @@ describe('prologue', () => {
       for (let p = 0; p < spots; p++) {
         const n = prologueNight(o);
         n.playerSpot = p;
-        const { script, outcome } = prologueHunt(n, PROLOGUE_KILLER, `t${p}`);
+        const { script, outcome } = prologueHunt(n, PROLOGUE_KILLER);
         const strikes = script.filter((s) => s.kind === 'strike');
         expect(strikes.length).toBeGreaterThanOrEqual(7);
         const last = script[script.length - 1];

@@ -485,8 +485,17 @@ const BELL_CHORDS: readonly number[][] = [
 ];
 let bellStep = 0;
 let bellBar = 0;
-/** He has seen you: the diminished chord, round and round, faster and faster. */
-const DREAD_BELLS: readonly number[] = [83, 86, 89, 92, 89, 86];
+/**
+ * He has seen you: a tritone pair hammered, faster and louder, the pair climbing a semitone every few
+ * strokes — like something winding up to snap.
+ */
+function dreadBell(at: number, k: number): void {
+  const root = 76 + Math.floor(k / 3);
+  const v = Math.min(0.16, 0.07 + k * 0.004);
+  bell(at, v, root);
+  bell(at, v * 0.8, root + 6);
+  if (k % 4 === 0) bell(at, v * 0.6, root - 12);
+}
 
 /** He has seen you (the prologue's last turn): the bells speed up until the blow. */
 export function setDread(on: boolean): void {
@@ -570,9 +579,9 @@ function schedule(): void {
   while (p.layer === 'horror' && !hush && nextBellAt < now + 0.2) {
     const at = Math.max(now, nextBellAt);
     if (dread > 0) {
-      bell(at, 0.1, DREAD_BELLS[dread % DREAD_BELLS.length]);
+      dreadBell(at, dread - 1);
       dread++;
-      nextBellAt = at + Math.max(0.09, 0.5 * Math.pow(0.9, dread));
+      nextBellAt = at + Math.max(0.08, 0.55 * Math.pow(0.88, dread));
     } else {
       // The pulse: steady, a little too fast for comfort; on each bar's first beat, a chord slammed on top.
       const k = bellStep % OSTINATO.length;

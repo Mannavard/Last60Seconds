@@ -1,11 +1,11 @@
 /**
  * The prologue: the first minute of the game, played as a real victim. One house, always the same; the player
- * only picks where to hide. Then the hunt plays itself and always ends the same way: he works through a few
- * other hiding places, walks right past yours, stops a few steps on, turns back — and comes for you.
+ * only picks where to hide. Then the hunt plays itself and always ends the same way: he hacks through six
+ * other hiding places one after another, walks off past yours as if leaving, stops, looks back — and comes for you.
  */
 import type { Killer } from '../data/traits';
 import { rankSpots, type PurgePlan } from './killer';
-import { buildPurgeScript, createNight, type NightOutcome, type NightState, type PurgeStep } from './night';
+import { createNight, type NightOutcome, type NightState, type PurgeStep } from './night';
 import { distanceMap, findPath, isWalkable } from './path';
 import { Rng } from './rng';
 import type { NightSpot, Orientation, Point } from './types';
@@ -22,22 +22,25 @@ const spotDist = (dist: number[][], s: NightSpot): number =>
   Math.min(...s.adj.map((p) => (dist[p.y][p.x] < 0 ? Infinity : dist[p.y][p.x])));
 
 /**
- * The places he hits before yours — six of them, long enough to believe he has gone past you: the nearest
- * the door first, and last the one closest to you on the far side (so his last walk takes him past you).
- * Never yours.
+ * The places he hits before yours: six of them, one after another, each time the nearest one left —
+ * no detours, no coming back. Never yours.
  */
 function decoys(night: NightState, player: number): number[] {
   const { house, spots } = night;
-  const fromDoor = distanceMap(house, house.entry);
-  const far = (i: number) => spotDist(fromDoor, spots[i]);
-  const others = spots.map((s) => s.index).filter((i) => i !== player && Number.isFinite(far(i))).sort((a, b) => far(a) - far(b));
-  const picked = others.slice(0, 5);
-  const mine = far(player);
-  const atMe = distanceMap(house, spots[player].adj[0]);
-  const beyond = others.filter((i) => !picked.includes(i) && far(i) > mine).sort((a, b) => spotDist(atMe, spots[a]) - spotDist(atMe, spots[b]));
-  const third = beyond[0] ?? others.filter((i) => !picked.includes(i)).pop();
-  if (third !== undefined) picked.push(third);
-  return picked;
+  const left = new Set(spots.map((s) => s.index).filter((i) => i !== player));
+  const route: number[] = [];
+  let at = house.entry;
+  while (route.length < 6 && left.size) {
+    const d = distanceMap(house, at);
+    let next = -1;
+    for (const i of left) if (Number.isFinite(spotDist(d, spots[i])) && (next < 0 || spotDist(d, spots[i]) < spotDist(d, spots[next]))) next = i;
+    if (next < 0) break;
+    left.delete(next);
+    route.push(next);
+    const path = findPath(house, at, spots[next].adj);
+    if (path?.length) at = path[path.length - 1];
+  }
+  return route;
 }
 
 /**
@@ -85,18 +88,23 @@ export interface PrologueHunt {
 }
 
 /** The hunt for the spot the player picked (night.playerSpot). */
-export function prologueHunt(night: NightState, killer: Killer, seed: string): PrologueHunt {
+export function prologueHunt(night: NightState, killer: Killer): PrologueHunt {
   const player = night.playerSpot!;
   const { house, spots } = night;
   const targets = decoys(night, player);
   const plan: PurgePlan = { ranking: rankSpots(spots, killer), targets, rage: null, nextInLine: null };
-  const full = buildPurgeScript(new Rng(seed), night, plan, { killer });
-  // Up to his last blow: he isn't leaving.
-  const last = full.map((s) => s.kind).lastIndexOf('strike');
-  const script = full.slice(0, last + 1);
-  // Where he stands now.
+  // He breaks in…
+  const script: PurgeStep[] = [{ kind: 'enter', at: house.entry }];
+  // …and goes straight from one hiding place to the next, hacking at each.
   let pos: Point = house.entry;
-  for (const st of script) if (st.kind === 'walk' && st.path.length) pos = st.path[st.path.length - 1];
+  targets.forEach((t, k) => {
+    const path = findPath(house, pos, spots[t].adj) ?? [];
+    if (path.length) {
+      script.push({ kind: 'walk', path, toward: t });
+      pos = path[path.length - 1];
+    }
+    script.push({ kind: 'strike', spot: t, order: k + 1, sure: k > 0 });
+  });
   const order = targets.length + 1;
   // As if leaving: past your place at a distance, a few steps on — he stops, slowly turns to look at it,
   // narrows his eyes… and comes at it fast.

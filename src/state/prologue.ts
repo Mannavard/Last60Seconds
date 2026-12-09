@@ -123,7 +123,7 @@ export function pickSpot(index: number): void {
   stage.value = 'hunt';
   thought.value = [];
   later(900, () => {
-    const hunt = prologueHunt(n, PROLOGUE_KILLER, `prologue-${Date.now()}`);
+    const hunt = prologueHunt(n, PROLOGUE_KILLER);
     phase.value = 'purge';
     purge.value = { ...hunt, observations: [], fire: null };
     void playPurge({ prologue: true });

@@ -700,10 +700,10 @@ export async function playPurge(opts: { prologue?: boolean } = {}): Promise<void
           // Already facing it (a dead end): first he looks the other way, over the room.
           if (Math.abs(norm(facing.value - to)) < 70 && !(await turnTo(to + 160, 800))) return;
           if (!(await wait(900, my))) return;
-          // The moment he looks your way, the music starts to race.
-          if (opts.prologue && mine) setDread(true);
           sfx.board();
           if (!(await turnTo(to, 1800))) return;
+          // The torch is on your hiding place: now the music starts to race.
+          if (opts.prologue && mine) setDread(true);
           hunterPose.value = 'lean';
           focus.value = 1;
           if (!(await wait(1300, my))) return;
