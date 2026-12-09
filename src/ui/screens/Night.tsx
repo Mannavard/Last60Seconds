@@ -21,7 +21,7 @@ import { DeskSearch, DeskSounds, DeskTools, RoomList } from '../components/Night
 import { go, reset } from '../router';
 import { useDesktop } from '../useDesktop';
 import { COACH } from '../../data/tutorial';
-import { coach, coachDone, coachTry, computeSafeHint } from '../../state/tutorial';
+import { coach, coachDone, coachTry, computeSafeHint, safeHint } from '../../state/tutorial';
 
 const PHASE_LABEL = { recon: 'ПОДГОТОВКА', door: 'ТРЕВОГА', purge: '' } as const;
 /** Seconds left as m:ss. */
@@ -128,6 +128,8 @@ export function Night() {
   const inside = n.lair !== null;
   const phaseName = PHASE_LABEL[ph];
   const chosenSpot = chosen.value !== null ? n.spots[chosen.value] : null;
+  // Lesson: once the player stands in the green spot, the next move is «Я готов» — point at it.
+  const readyNudge = ph === 'door' && chosenSpot !== null && safeHint.value.includes(chosenSpot.index);
 
   const lessonOne = Boolean(r.tutorial && r.cs.night === 1);
   // No instructions on screen — the lesson teaches the controls. Only news: events, and a lair night.
@@ -167,7 +169,7 @@ export function Night() {
         </div>
       )}
       {ph === 'recon' && <Button variant="go" onClick={startHide}>ДАЛЬШЕ ▶</Button>}
-      {ph === 'door' && <Button variant="go" disabled={chosen.value === null} onClick={endHide}>Я ГОТОВ ▶</Button>}
+      {ph === 'door' && <Button variant="go" disabled={chosen.value === null} className={readyNudge ? 'coach-target' : undefined} onClick={endHide}>Я ГОТОВ ▶</Button>}
     </div>
   );
   const hintLine = hint && <p class={`night__hint${notice.value ? ' night__hint--notice' : ''}`} aria-live="polite">{hint}</p>;
@@ -215,7 +217,7 @@ export function Night() {
               <SoundToggle />
               {tools && ph !== 'purge' && <DeskSearch />}
               {ph === 'recon' && <Button variant="go" onClick={startHide}>ДАЛЬШЕ ▶</Button>}
-              {ph === 'door' && <Button variant="go" disabled={chosen.value === null} onClick={endHide}>Я ГОТОВ ▶</Button>}
+              {ph === 'door' && <Button variant="go" disabled={chosen.value === null} className={readyNudge ? 'coach-target' : undefined} onClick={endHide}>Я ГОТОВ ▶</Button>}
             </div>
           </div>
         </footer>
