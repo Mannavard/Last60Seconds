@@ -593,6 +593,8 @@ export interface Episode {
   there: boolean;
   /** What proves it, in a few words (empty when nothing does). */
   why: string;
+  /** There is something tying it to that night, but nothing backs it up: a lead for the questioning, not a proof. */
+  lead: boolean;
 }
 
 /**
@@ -602,10 +604,15 @@ export interface Episode {
  * in that house; alone, with nothing of the victims on it, it proves no episode). The tools that opened the doors show how he got in, not that
  * he killed. A house where only his print was found is proven by the
  * signature: the same ritual as in an episode proven outright.
+ * One thing alone never proves a murder, as in real courts: a print or a trace only says he was in the house,
+ * and it is a reason to question and search. The deed is proven when something ties it to that night AND at
+ * least `corroborate` of the court's four questions stand on hard proof (not on «no alibi», a lie, a neighbour or a photo).
  */
 export function episodes(cs: CaseState, run: { interrogated: number[]; searched: number[] }, index: number): Episode[] {
   const pillars = courtCase(cs, run, index);
   const proofs = pillars.flatMap((p) => p.needs.flatMap((n) => n.proofs)).filter((x) => x.ok);
+  const standing = pillars.filter((p) => p.needs.some((n) => n.proofs.some((x) => x.ok && !x.soft))).length;
+  const backed = standing >= BALANCE.court.episodes.corroborate;
   const all = proofs.filter((x) => x.act && x.night === undefined).map((x) => x.why ?? '');
   const scenes = cs.lab?.scenes ?? [];
   const out: Episode[] = [];
@@ -615,7 +622,7 @@ export function episodes(cs: CaseState, run: { interrogated: number[]; searched:
     const there = mine.some((x) => x.there);
     // The weapon fits the wounds of any of them (a kind of blade, not one blade): with his trace in the house, that episode.
     const why = [...act, ...(there ? all.map((w) => forPerson(`${w} и {его|её} след в доме`, cs.suspects[index])) : [])].filter(Boolean);
-    out.push({ night, proof: why.length ? 'act' : null, there, why: why[0] ?? '' });
+    out.push({ night, proof: why.length && backed ? 'act' : null, there, why: backed ? why[0] ?? '' : '', lead: why.length > 0 && !backed });
   }
   // The signature: his trace in the house, and the same thing done as in a house where the deed is proven.
   const kindOf = (n: number) => scenes.find((t) => t.night === n)?.kind;

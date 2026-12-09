@@ -108,7 +108,7 @@ export function CourtFile({ r, sel, onSel, act }: { r: Run; sel: number | null; 
                 <b>Эпизоды</b>
                 {eps.map((e) => (
                   <span key={e.night} class={`jd-court__ep${e.proof ? ' jd-court__ep--ok' : ''}`}>
-                    {e.proof ? '✓' : '·'} погружение {e.night}: {e.proof ? e.why : e.there ? (s.she ? 'бывала в доме — не доказано' : 'бывал в доме — не доказано') : 'не доказано'}
+                    {e.proof ? '✓' : '·'} погружение {e.night}: {e.proof ? e.why : e.lead ? 'улика есть, но одной суду мало' : e.there ? (s.she ? 'бывала в доме — не доказано' : 'бывал в доме — не доказано') : 'не доказано'}
                   </span>
                 ))}
               </div>

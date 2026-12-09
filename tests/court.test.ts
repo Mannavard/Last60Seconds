@@ -150,7 +150,7 @@ describe('the court (знать ≠ доказать)', () => {
     expect(opp()).toBe(1 + BALANCE.court.weights[r.cs.mo!.entry]);
   });
 
-  it('every murder is an episode: one proven — 20 years, two — life, three — no parole', () => {
+  it('every murder is an episode: one proven — 25 to life, two — life, three — no parole', () => {
     // No keys, no weapon — but her thing from house 2 at his home and his slip about house 1.
     const r = runFor('heavy');
     const k = r.cs.killerIndex;
@@ -183,9 +183,14 @@ describe('the court (знать ≠ доказать)', () => {
     r.cs.lab = { scenes: [], results: [print(1, 'Зеркало'), print(2, 'Пианино'), print(3, 'Пианино')] };
     expect(caseVerdict(r.cs, r, k)).toEqual({ outcome: 'plea', proven: 0, total: 3 });
     expect(courtCase(r.cs, r, k).find((p) => p.id === 'physical')!.needs[0].proofs[0].text).toContain('бывал');
-    // One print is on the lamp that was put out after: that episode is proven, the others are not.
+    // One print is on the lamp that was put out after: tied to that night — but alone it only says he was there, a lead, not a proof.
     r.cs.lab.results[0] = print(1, 'Торшер', true);
+    expect(caseVerdict(r.cs, r, k)).toEqual({ outcome: 'plea', proven: 0, total: 3 });
+    expect(episodes(r.cs, r, k)[0]).toMatchObject({ proof: null, lead: true });
+    // With the tool that opened the door found at his home (a second question on hard proof) that episode is proven, the others are not.
+    r.cs.seized = { gloves: [], trophies: [], tools: [k], items: {} } as never;
     expect(caseVerdict(r.cs, r, k)).toEqual({ outcome: 'convicted', proven: 1, total: 3 });
+    r.cs.seized = undefined;
     // Nothing of his but no alibi: he walks.
     r.cs.samples = [];
     expect(caseVerdict(r.cs, r, k).outcome).toBe('acquitted');
@@ -388,6 +393,8 @@ describe('the lab on the seized weapon', () => {
         const nights = r.cs.seized?.blood?.[k] ?? [];
         if (!r.cs.notes.some((n) => n.kind === 'proof' && n.about === k)) continue;
         if (pedant) pedantBloody += nights.length; else bloody += nights.length;
+        // Blood on the weapon is one question of the court; the door's tool at his home is the second.
+        r.cs.seized = { ...r.cs.seized, tools: [k] } as never;
         for (const n of nights) expect(episodes(r.cs, r, k).find((e) => e.night === n)!.proof).toBe('act');
       }
     }

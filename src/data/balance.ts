@@ -102,9 +102,10 @@ export const BALANCE = {
     weigh: { plea: 2 },
     /**
      * Every murder is an episode, proven on its own (core/court.ts episodes): one proven — 25 to life; from
-     * `life` — life; from `noParole` — life with no parole.
+     * `life` — life; from `noParole` — life with no parole. A trace alone proves nothing: it is a reason to question
+     * and search; an episode needs the court's questions standing on hard proof in `corroborate` places at once.
      */
-    episodes: { life: 2, noParole: 3 },
+    episodes: { life: 2, noParole: 3, corroborate: 2 },
     /**
      * What each proven thing weighs. A second of the same kind (another scene, another thing of theirs)
      * adds `more`: it confirms, it doesn't name him anew.
