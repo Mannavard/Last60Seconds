@@ -485,18 +485,6 @@ const BELL_CHORDS: readonly number[][] = [
 ];
 let bellStep = 0;
 let bellBar = 0;
-/**
- * He has seen you: a tritone pair hammered, faster and louder, the pair climbing a semitone every few
- * strokes — like something winding up to snap.
- */
-function dreadBell(at: number, k: number): void {
-  const root = 76 + Math.floor(k / 3);
-  const v = Math.min(0.16, 0.07 + k * 0.004);
-  bell(at, v, root);
-  bell(at, v * 0.8, root + 6);
-  if (k % 4 === 0) bell(at, v * 0.6, root - 12);
-}
-
 /** He has seen you (the prologue's last turn): the bells speed up until the blow. */
 export function setDread(on: boolean): void {
   dread = on ? 1 : 0;
@@ -578,21 +566,17 @@ function schedule(): void {
   // (scheduled a little ahead: faster than the scheduler ticks).
   while (p.layer === 'horror' && !hush && nextBellAt < now + 0.2) {
     const at = Math.max(now, nextBellAt);
-    if (dread > 0) {
-      dreadBell(at, dread - 1);
-      dread++;
-      nextBellAt = at + Math.max(0.08, 0.55 * Math.pow(0.88, dread));
-    } else {
-      // The pulse: steady, a little too fast for comfort; on each bar's first beat, a chord slammed on top.
-      const k = bellStep % OSTINATO.length;
-      bell(at, k % 2 ? 0.05 : 0.065, OSTINATO[k]);
-      if (k === 0) {
-        BELL_CHORDS[bellBar % BELL_CHORDS.length].forEach((m) => bell(at, 0.045, m));
-        bellBar++;
-      }
-      bellStep++;
-      nextBellAt = at + 0.3;
+    // The pulse: steady, a little too fast for comfort; on each bar's first beat, a chord slammed on top.
+    // He has seen you (dread): the same pulse, faster and faster.
+    const k = bellStep % OSTINATO.length;
+    bell(at, k % 2 ? 0.05 : 0.065, OSTINATO[k]);
+    if (k === 0) {
+      BELL_CHORDS[bellBar % BELL_CHORDS.length].forEach((m) => bell(at, 0.045, m));
+      bellBar++;
     }
+    bellStep++;
+    if (dread > 0) dread++;
+    nextBellAt = at + (dread > 0 ? Math.max(0.07, 0.3 * Math.pow(0.9, dread)) : 0.3);
   }
 
   // Night: distant metal — a scrape or a creak somewhere in the house, rarely.
