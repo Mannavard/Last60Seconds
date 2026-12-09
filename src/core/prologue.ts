@@ -22,8 +22,8 @@ const spotDist = (dist: number[][], s: NightSpot): number =>
   Math.min(...s.adj.map((p) => (dist[p.y][p.x] < 0 ? Infinity : dist[p.y][p.x])));
 
 /**
- * The places he hits before yours: six of them, one after another, each time the nearest one left —
- * no detours, no coming back. Never yours.
+ * The places he hits before yours: six of them, each time the nearest one left — no detours, no coming
+ * back. Never yours.
  */
 function decoys(night: NightState, player: number): number[] {
   const { house, spots } = night;
@@ -95,7 +95,9 @@ export function prologueHunt(night: NightState, killer: Killer): PrologueHunt {
   const plan: PurgePlan = { ranking: rankSpots(spots, killer), targets, rage: null, nextInLine: null };
   // He breaks in…
   const script: PurgeStep[] = [{ kind: 'enter', at: house.entry }];
-  // …and goes straight from one hiding place to the next, hacking at each.
+  // …and goes from one hiding place to the next. Most he hacks at once; some he checks first — leans in,
+  // narrows his eyes, listens — and hacks anyway.
+  const HOW: readonly ('stand' | 'sure' | 'check' | 'turn')[] = ['stand', 'sure', 'turn', 'sure', 'check', 'sure'];
   let pos: Point = house.entry;
   targets.forEach((t, k) => {
     const path = findPath(house, pos, spots[t].adj) ?? [];
@@ -103,7 +105,13 @@ export function prologueHunt(night: NightState, killer: Killer): PrologueHunt {
       script.push({ kind: 'walk', path, toward: t });
       pos = path[path.length - 1];
     }
-    script.push({ kind: 'strike', spot: t, order: k + 1, sure: k > 0 });
+    const how = HOW[k % HOW.length];
+    if (how === 'turn') {
+      // Stops, turns to it slowly, a short look — then the blow.
+      script.push({ kind: 'notice', spot: t, startle: false });
+      script.push({ kind: 'strike', spot: t, order: k + 1, doubt: 0.25 });
+    } else if (how === 'check') script.push({ kind: 'strike', spot: t, order: k + 1, doubt: 0.5 });
+    else script.push({ kind: 'strike', spot: t, order: k + 1, sure: how === 'sure' });
   });
   const order = targets.length + 1;
   // As if leaving: past your place at a distance, a few steps on — he stops, slowly turns to look at it,
