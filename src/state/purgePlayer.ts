@@ -700,7 +700,8 @@ export async function playPurge(opts: { prologue?: boolean } = {}): Promise<void
           // Stopped dead, back to you — a breath — then he turns round, slowly, and narrows his eyes.
           const to = angleTo(step.spot);
           // Already facing it (a dead end): first he looks the other way, over the room.
-          if (Math.abs(norm(facing.value - to)) < 70 && !(await turnTo(to + 160, 800))) return;
+          // (The prologue's turn always starts from where he was looking: he stops inside your room on his way out.)
+          if (!opts.prologue && Math.abs(norm(facing.value - to)) < 70 && !(await turnTo(to + 160, 800))) return;
           if (!(await wait(900, my))) return;
           sfx.board();
           if (!(await turnTo(to, 1800))) return;
@@ -713,6 +714,14 @@ export async function playPurge(opts: { prologue?: boolean } = {}): Promise<void
         }
         sfx.board();
         if (!(await turnTo(angleTo(step.spot), 110))) return;
+        if (opts.prologue && mine) {
+          // The prologue's quick turn: the torch snaps onto you, a beat — and he comes.
+          setDread(true);
+          hunterPose.value = 'lean';
+          focus.value = 1;
+          if (!(await wait(700, my))) return;
+          break;
+        }
         say(!seen(step.spot) ? 'Шаги снова стихли.'
           : mine ? (beam ? 'Он обернулся. Луч — снова на тебе.' : 'Он обернулся — снова к тебе.')
           : `Он обернулся ${as(step.spot).to}.`);

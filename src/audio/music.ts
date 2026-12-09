@@ -10,7 +10,7 @@ import { audioContext, isMuted, onMuteChange } from './sfx';
  *            deep booms, now and then a string screech, a low drone under it all.
  * `memoryMotif()` plays the same warped five-note phrase every time a memory comes back.
  */
-export type Mood = 'menu' | 'office' | 'recon' | 'hide' | 'purge' | 'off';
+export type Mood = 'menu' | 'office' | 'recon' | 'hide' | 'purge' | 'prologue' | 'off';
 
 interface MoodParams {
   drone: number;
@@ -19,6 +19,8 @@ interface MoodParams {
   layer: 'chords' | 'lofi' | 'suspense' | 'horror' | 'none';
   vol: number;
   pulse: boolean;
+  /** Horror only: the bell pulse and the string screech (the prologue — too much for every hunt). */
+  bells?: boolean;
 }
 
 const MOODS: Record<Mood, MoodParams> = {
@@ -26,7 +28,10 @@ const MOODS: Record<Mood, MoodParams> = {
   office: { drone: 0, rain: 0, layer: 'lofi', vol: 0.05, pulse: false },
   recon: { drone: 0.06, rain: 0, layer: 'suspense', vol: 0.022, pulse: false },
   hide: { drone: 0.075, rain: 0, layer: 'suspense', vol: 0.026, pulse: true },
-  purge: { drone: 0.07, rain: 0, layer: 'horror', vol: 0.05, pulse: false },
+  // Every hunt: only the low horror — clusters and booms, in the background.
+  purge: { drone: 0.06, rain: 0, layer: 'horror', vol: 0.032, pulse: false },
+  // The prologue: all of it, bells on top.
+  prologue: { drone: 0.07, rain: 0, layer: 'horror', vol: 0.05, pulse: false, bells: true },
   off: { drone: 0, rain: 0, layer: 'none', vol: 0, pulse: false },
 };
 
@@ -68,10 +73,8 @@ let nextAt = 0;
 let step = 0;
 let nextPulseAt = 0;
 let nextScrapeAt = 0;
-/** Horror: the bells. `dread` — he has seen you: they come faster and faster; `hush` — after the last boom, nothing. */
+/** Horror: the bells; `hush` — after the last boom, nothing. */
 let nextBellAt = 0;
-let nextDreadAt = 0;
-let dread = 0;
 let hush = false;
 /** 0..1: how close he is to the door (hide phase) — speeds the pulse up. */
 let urgency = 0;
@@ -190,7 +193,7 @@ function applyLevels(): void {
   const on = enabled && !isMuted();
   const t = a.currentTime;
   master.gain.setTargetAtTime(on ? 1 : 0, t, 0.4);
-  droneGain.gain.setTargetAtTime(p.drone, t, mood === 'purge' ? 0.8 : 1.5);
+  droneGain.gain.setTargetAtTime(p.drone, t, mood === 'purge' || mood === 'prologue' ? 0.8 : 1.5);
   rainGain.gain.setTargetAtTime(p.rain, t, 1.5);
   vinylGain?.gain.setTargetAtTime(p.layer === 'lofi' ? 0.05 : 0, t, 1);
 }
@@ -199,10 +202,10 @@ export function setMood(next: Mood): void {
   if (next === mood) return;
   mood = next;
   urgency = 0;
-  dread = 0;
   hush = false;
   step = 0;
   const a = audioContext();
+  cutStrings(a?.currentTime ?? 0, 0.3);
   if (a && started) nextAt = a.currentTime + 0.4;
   applyLevels();
 }
@@ -477,8 +480,6 @@ function bell(at: number, vol: number, midi: number): void {
  * The hunt's ostinato: two bells a semitone apart, struck over and over like a pulse that won't stop;
  * every bar a dissonant bell chord slammed on top (minor-major seventh, diminished, a minor ninth).
  */
-/** The chord that climbs over it once he has seen you: diminished, with a minor ninth on top. */
-const DREAD_CHORD: readonly number[] = [74, 77, 80, 83, 87];
 const OSTINATO: readonly number[] = [81, 82, 81, 82, 81, 82, 80, 82];
 const BELL_CHORDS: readonly number[][] = [
   [81, 84, 88, 92], // Am(maj7)
@@ -488,18 +489,85 @@ const BELL_CHORDS: readonly number[][] = [
 ];
 let bellStep = 0;
 let bellBar = 0;
-/** He has seen you (the prologue's last turn): a chord climbs over the bells, faster and higher, until the blow. */
-export function setDread(on: boolean): void {
-  dread = on ? 1 : 0;
+/**
+ * A violin bowed long and hard, climbing: two detuned saws through a body-like filter, with vibrato that
+ * widens as it rises; the pitch glides up `from` → `to` and the bow presses harder all the way. Returns
+ * the voice's gain, to cut it dead.
+ */
+function violin(at: number, dur: number, from: number, to: number, vol: number): GainNode | null {
   const a = audioContext();
-  if (on && a) nextDreadAt = a.currentTime + 0.05;
+  const room = hallIn();
+  if (!a || !master || !room) return null;
+  const g = a.createGain();
+  g.gain.setValueAtTime(0.0001, at);
+  g.gain.exponentialRampToValueAtTime(vol * 0.25, at + 0.4);
+  g.gain.exponentialRampToValueAtTime(vol, at + dur);
+  const body = a.createBiquadFilter();
+  body.type = 'bandpass';
+  body.frequency.setValueAtTime(hz(from) * 2.5, at);
+  body.frequency.exponentialRampToValueAtTime(hz(to) * 3, at + dur);
+  body.Q.value = 0.9;
+  const hi = a.createBiquadFilter();
+  hi.type = 'lowpass';
+  hi.frequency.value = 5200;
+  body.connect(hi).connect(g);
+  g.connect(master);
+  g.connect(room);
+  const vib = a.createOscillator();
+  vib.frequency.setValueAtTime(5, at);
+  vib.frequency.linearRampToValueAtTime(7, at + dur);
+  const depth = a.createGain();
+  depth.gain.setValueAtTime(8, at);
+  depth.gain.linearRampToValueAtTime(30, at + dur);
+  vib.connect(depth);
+  for (const cents of [-6, 7]) {
+    const o = a.createOscillator();
+    o.type = 'sawtooth';
+    o.detune.value = cents;
+    o.frequency.setValueAtTime(hz(from), at);
+    o.frequency.exponentialRampToValueAtTime(hz(to), at + dur);
+    depth.connect(o.detune);
+    o.connect(body);
+    o.start(at);
+    o.stop(at + dur + 6);
+  }
+  vib.start(at);
+  vib.stop(at + dur + 6);
+  return g;
+}
+
+/** The violins climbing now (dread), to be cut by the blow. */
+let strings: GainNode[] = [];
+
+/** He has seen you (the prologue's last turn): violins climb over the bells, louder and higher, until the blow. */
+export function setDread(on: boolean): void {
+  const a = audioContext();
+  if (!on) {
+    cutStrings(a?.currentTime ?? 0, 0.3);
+    return;
+  }
+  if (!a || !started || !enabled || isMuted() || hush || strings.length) return;
+  const at = a.currentTime + 0.05;
+  // One violin climbs an octave and a half; a second a semitone above it, grinding against it.
+  for (const [from, to, v] of [[69, 88, 0.05], [70, 89, 0.03]] as const) {
+    const g = violin(at, 5, from, to, v);
+    if (g) strings.push(g);
+  }
+}
+
+function cutStrings(at: number, fall: number): void {
+  for (const g of strings) {
+    g.gain.cancelScheduledValues(at);
+    g.gain.setTargetAtTime(0, at, fall);
+  }
+  strings = [];
 }
 
 /** The blow: one huge boom — and the music stops dead. */
 export function finalBoom(): void {
   const a = audioContext();
   hush = true;
-  dread = 0;
+  if (a) cutStrings(a.currentTime, 0.02);
   if (!a || !started || !enabled || isMuted()) return;
   const at = a.currentTime + 0.01;
   boom(at, 0.9);
@@ -554,7 +622,7 @@ function schedule(): void {
       // Above it, now and then, a thin high cluster too.
       if (Math.random() < 0.45) tremolo([rngPick([68, 69, 70]), rngPick([71, 72])], at + 1 + Math.random() * 2, dur - 1, p.vol * 0.45);
       if (Math.random() < 0.6) boom(at + Math.random() * dur * 0.7, p.vol * 2.4);
-      if (Math.random() < 0.22) screech(at + 1 + Math.random() * (dur - 2), p.vol * 0.55);
+      if (p.bells && Math.random() < 0.22) screech(at + 1 + Math.random() * (dur - 2), p.vol * 0.55);
       nextAt = at + dur * (0.75 + Math.random() * 0.2);
     } else if (p.layer === 'suspense') {
       swell(rngPick([72, 74, 75, 79, 80]), at, p.vol);
@@ -565,9 +633,9 @@ function schedule(): void {
     }
   }
 
-  // Horror: bells in a long hall — a semitone pulse that never stops, chords slammed on it; with dread, faster
+  // Horror: bells in a long hall — a semitone pulse that never stops, chords slammed on it
   // (scheduled a little ahead: faster than the scheduler ticks).
-  while (p.layer === 'horror' && !hush && nextBellAt < now + 0.2) {
+  while (p.bells && !hush && nextBellAt < now + 0.2) {
     const at = Math.max(now, nextBellAt);
     // The pulse: steady, a little too fast for comfort; on each bar's first beat, a chord slammed on top.
     const k = bellStep % OSTINATO.length;
@@ -579,17 +647,6 @@ function schedule(): void {
     bellStep++;
     nextBellAt = at + 0.3;
   }
-  // He has seen you (dread): over the steady pulse, a horror chord struck again and again — each time a
-  // little higher and a little sooner.
-  while (p.layer === 'horror' && !hush && dread > 0 && nextDreadAt < now + 0.2) {
-    const at = Math.max(now, nextDreadAt);
-    const up = Math.floor((dread - 1) / 2);
-    const v = Math.min(0.09, 0.05 + dread * 0.003);
-    DREAD_CHORD.forEach((m) => bell(at, v, m + up));
-    dread++;
-    nextDreadAt = at + Math.max(0.1, 0.6 * Math.pow(0.88, dread));
-  }
-
   // Night: distant metal — a scrape or a creak somewhere in the house, rarely.
   if (p.layer === 'suspense' && now >= nextScrapeAt) {
     noiseHit(now + 0.05, 1.6, p.vol * 0.9, rngPick([300, 500]), rngPick([1400, 2200]), 6);

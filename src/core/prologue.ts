@@ -1,7 +1,9 @@
 /**
  * The prologue: the first minute of the game, played as a real victim. One house, always the same; the player
- * only picks where to hide. Then the hunt plays itself and always ends the same way: he hacks through the other
- * hiding places one after another (one he only looks over), walks off past yours as if leaving, stops, looks back — and comes for you.
+ * only picks where to hide. Then the hunt plays itself and always ends the same way: he goes round the house
+ * room by room, hacking the hiding places (one he only looks over). In your room he stops, the torch on your
+ * place, thinks — and goes on into the next room. Coming back through yours on his way out, he stops before
+ * he leaves it, turns round to your place — and comes for you.
  */
 import type { Killer } from '../data/traits';
 import { rankSpots, type PurgePlan } from './killer';
@@ -21,78 +23,58 @@ export function prologueNight(orientation: Orientation): NightState {
 const spotDist = (dist: number[][], s: NightSpot): number =>
   Math.min(...s.adj.map((p) => (dist[p.y][p.x] < 0 ? Infinity : dist[p.y][p.x])));
 
-/**
- * The places he hits before yours: six of them, each time the nearest one left — no detours, no coming
- * back. Never yours.
- */
-function decoys(night: NightState, player: number): number[] {
-  const { house, spots } = night;
-  const left = new Set(spots.map((s) => s.index).filter((i) => i !== player));
-  const route: number[] = [];
-  let at = house.entry;
-  while (route.length < 6 && left.size) {
-    const d = distanceMap(house, at);
-    let next = -1;
-    for (const i of left) if (Number.isFinite(spotDist(d, spots[i])) && (next < 0 || spotDist(d, spots[i]) < spotDist(d, spots[next]))) next = i;
-    if (next < 0) break;
-    left.delete(next);
-    route.push(next);
-    const path = findPath(house, at, spots[next].adj);
-    if (path?.length) at = path[path.length - 1];
+/** The room a hiding place is in: the room most of the tiles in front of it belong to. */
+function roomOfSpot(night: NightState, s: NightSpot): number {
+  const count = new Map<number, number>();
+  for (const p of s.adj) {
+    const r = night.house.roomOf[p.y]?.[p.x] ?? -1;
+    if (r >= 0) count.set(r, (count.get(r) ?? 0) + 1);
   }
-  return route;
+  return [...count.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? -1;
 }
 
-/** Your room (the rooms in front of your hiding place) and how many steps a tile is from it. */
+/**
+ * The rooms in the order he goes round them: the one by the front door first, then the rest round the
+ * house counter-clockwise. If yours would come last, he goes round the other way, so that there is always
+ * a room after yours.
+ */
+export function roomOrder(night: NightState, player: number, keep = false): number[] {
+  const { house } = night;
+  const roomAt = (p: Point) => house.roomOf[p.y]?.[p.x] ?? -1;
+  const { x: ex, y: ey } = house.entry;
+  const first = [{ x: ex + 1, y: ey }, { x: ex - 1, y: ey }, { x: ex, y: ey + 1 }, { x: ex, y: ey - 1 }].map(roomAt).find((r) => r >= 0) ?? 0;
+  const cx = house.w / 2;
+  const cy = house.h / 2;
+  const angle = (x: number, y: number) => (Math.atan2(y - cy, x - cx) * 180) / Math.PI;
+  const start = angle(ex, ey);
+  // On screen (y down) a falling angle goes counter-clockwise.
+  const ccw = (r: { x: number; y: number; w: number; h: number }) => (((start - angle(r.x + r.w / 2, r.y + r.h / 2)) % 360) + 360) % 360;
+  const rest = house.rooms.filter((r) => r.id !== first).sort((a, b) => ccw(a) - ccw(b)).map((r) => r.id);
+  const mine = roomOfSpot(night, night.spots[player]);
+  const order = [first, ...rest];
+  return !keep && order[order.length - 1] === mine ? [first, ...rest.reverse()] : order;
+}
+
+/** Your room and how many steps a tile is from your place. */
 function yourRoom(night: NightState, player: number) {
   const { house, spots } = night;
   const roomAt = (p: Point) => house.roomOf[p.y]?.[p.x] ?? -1;
-  const rooms = new Set(spots[player].adj.map(roomAt).filter((r) => r >= 0));
+  const room = roomOfSpot(night, spots[player]);
   const near = spots[player].adj.map((p) => distanceMap(house, p));
   return {
+    room,
     /** In your room: from here the torch can fall on your place (never through a wall). */
-    inside: (p: Point) => rooms.has(roomAt(p)),
+    inside: (p: Point) => roomAt(p) === room,
     dMe: (p: Point) => Math.min(...near.map((d) => (d[p.y][p.x] < 0 ? Infinity : d[p.y][p.x]))),
   };
 }
 
-/**
- * Where he stops on his way out: past your hiding place at a distance, heading for the door — as if he
- * were leaving — and always still in your room, before he steps out of it, so that when he turns round
- * the torch falls on your place and not on a wall. The path there, from `from`.
- */
-function wayOut(night: NightState, from: Point, player: number): Point[] | null {
+/** The walkable tiles of a room. */
+function tilesOf(night: NightState, room: number): Point[] {
   const { house } = night;
-  const { inside, dMe } = yourRoom(night, player);
-  const dOut = distanceMap(house, house.entry);
-  const dFrom = distanceMap(house, from);
-  // The tile he passes you at: in your room, ideally 3–5 steps off, on the way from where he is to the door.
-  let pass: Point | null = null;
-  let best = Infinity;
-  for (let y = 0; y < house.h; y++) {
-    for (let x = 0; x < house.w; x++) {
-      const p = { x, y };
-      if (!isWalkable(house, x, y) || dFrom[y][x] < 0 || dOut[y][x] < 0 || !inside(p)) continue;
-      const m = dMe(p);
-      if (m < 2) continue;
-      const score = dFrom[y][x] + dOut[y][x] + (m < 3 || m > 5 ? 20 : 0) + Math.abs(m - 4) * 2;
-      if (score < best) {
-        best = score;
-        pass = p;
-      }
-    }
-  }
-  if (!pass) return null;
-  const toPass = findPath(house, from, [pass]) ?? [];
-  const toDoor = findPath(house, pass, [house.entry]) ?? [];
-  // On past it a few steps, getting farther from you — and he stops before he leaves your room.
-  const on: Point[] = [];
-  for (const p of toDoor) {
-    // Never closer than three steps: he is walking away from it, not up to it.
-    if (on.length >= 4 || !inside(p) || dMe(p) > 6 || dMe(p) < 3) break;
-    on.push(p);
-  }
-  return [...toPass, ...on];
+  const out: Point[] = [];
+  for (let y = 0; y < house.h; y++) for (let x = 0; x < house.w; x++) if (house.roomOf[y][x] === room && isWalkable(house, x, y)) out.push({ x, y });
+  return out;
 }
 
 export interface PrologueHunt {
@@ -105,56 +87,160 @@ export interface PrologueHunt {
 export function prologueHunt(night: NightState, killer: Killer): PrologueHunt {
   const player = night.playerSpot!;
   const { house, spots } = night;
-  const targets = decoys(night, player);
+  const { room: mine, inside, dMe } = yourRoom(night, player);
+  // Your room is the last of his round (the kitchen at the far end, say): then he goes round the whole
+  // house the usual way, clears your room last, gives your place no look — and on his way out, a step
+  // short of the room's door, snaps round to it.
+  const natural = roomOrder(night, player, true);
+  const lastOfRound = natural[natural.length - 1] === mine;
+  const order = lastOfRound ? natural : roomOrder(night, player);
+  // Round the house up to your room, then on past it — never fewer than four rooms in all. The last room
+  // he goes into is, if the house has one, a room whose way out to the front door runs through yours.
+  /** From here he can see into your room: he is in it, or in its doorway. */
+  const sees = (p: Point) => inside(p) || [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => inside({ x: p.x + dx, y: p.y + dy }) && isWalkable(house, p.x + dx, p.y + dy));
+  const idx = order.indexOf(mine);
+  const rooms = order.slice(0, idx + 1);
+  const after = lastOfRound ? [] : order.slice(idx + 1);
+  const viaYours = (room: number) => {
+    const tiles = tilesOf(night, room);
+    if (!tiles.length) return false;
+    const way = findPath(house, tiles[Math.floor(tiles.length / 2)], [house.entry]) ?? [];
+    return way.some((p) => sees(p));
+  };
+  // (Your room's own doorway on his way counts: from there he can look in.)
+  const lastRoom = lastOfRound ? undefined : after.find(viaYours) ?? order.slice(0, idx).reverse().find(viaYours) ?? after[0];
+  for (const r of after) if (r !== lastRoom && rooms.length + 1 < 4) rooms.push(r);
+  if (lastRoom !== undefined) rooms.push(lastRoom);
   // He breaks in…
   const script: PurgeStep[] = [{ kind: 'enter', at: house.entry }];
+  let pos: Point = house.entry;
+  /** Has he looked your place over yet (the first time he passes it)? Never, when yours is the last room. */
+  let looked = lastOfRound;
+  /** Your room, the first time he is in it: he stops a few steps from your place, turns to it, the torch
+   *  on it, stands and thinks — and goes on. */
+  const lookOver = () => {
+    looked = true;
+    script.push({ kind: 'notice', spot: player, startle: false });
+    script.push({ kind: 'idle', ms: 1800 });
+  };
+  const walkTo = (goal: Point[], toward: number | 'exit', dash = false): boolean => {
+    const path = findPath(house, pos, goal);
+    if (!path) return false;
+    if (path.length) {
+      // Passing through your room for the first time: he stops on the way, looks your place over, walks on.
+      const at = looked || dash ? -1 : path.findIndex((p) => inside(p) && dMe(p) >= 2 && dMe(p) <= 6);
+      if (at >= 0) {
+        // The spot along his way in your room nearest your place (but never right at it).
+        let best = at;
+        for (let i = at; i < path.length && inside(path[i]); i++) if (dMe(path[i]) >= 3 && dMe(path[i]) < dMe(path[best])) best = i;
+        if (dMe(path[best]) < 3) best = at;
+        script.push({ kind: 'walk', path: path.slice(0, best + 1), toward });
+        lookOver();
+        const rest = path.slice(best + 1);
+        if (rest.length) script.push({ kind: 'walk', path: rest, toward, ...(dash ? { dash } : {}) });
+      } else script.push({ kind: 'walk', path, toward, ...(dash ? { dash } : {}) });
+      pos = path[path.length - 1];
+    }
+    return true;
+  };
   // …and goes from one hiding place to the next. Most he hacks at once; some he checks first — leans in,
   // narrows his eyes, listens — and hacks anyway. One he looks over and leaves alone; at another he
-  // raises the axe and holds it a moment, as if thinking it over.
+  // stops dead a moment before the blow.
   const HOW: readonly ('stand' | 'sure' | 'check' | 'turn' | 'spare' | 'hold')[] = ['stand', 'sure', 'turn', 'spare', 'check', 'hold'];
-  let pos: Point = house.entry;
   const hit: number[] = [];
-  const nth = (t: number) => (hit.push(t), hit.length);
-  // On his first pass, going through your room, he stops 3–6 steps from your place, turns to it, the torch
-  // on it, stands and thinks — and goes on. He comes back for it only at the very end. If his way never
-  // takes him into your room, he doesn't look: never through a wall.
-  const { inside, dMe } = yourRoom(night, player);
-  let looked = false;
-  targets.forEach((t, k) => {
-    const path = findPath(house, pos, spots[t].adj) ?? [];
-    const i = looked || k === targets.length - 1 ? -1 : path.findIndex((p) => inside(p) && dMe(p) >= 3 && dMe(p) <= 6);
-    if (i >= 0) {
-      looked = true;
-      script.push({ kind: 'walk', path: path.slice(0, i + 1), toward: t });
-      script.push({ kind: 'notice', spot: player, startle: false });
-      script.push({ kind: 'idle', ms: 1800 });
-      if (i + 1 < path.length) script.push({ kind: 'walk', path: path.slice(i + 1), toward: t });
-    } else if (path.length) script.push({ kind: 'walk', path, toward: t });
-    if (path.length) pos = path[path.length - 1];
-    const how = HOW[k % HOW.length];
+  let k = 0;
+  const visit = (t: number) => {
+    if (!walkTo(spots[t].adj, t)) return;
+    const how = HOW[k++ % HOW.length];
+    if (how === 'spare') {
+      script.push({ kind: 'sniff', spot: t, doubt: 0.5 });
+      return;
+    }
+    hit.push(t);
+    const order = hit.length;
     if (how === 'turn') {
       // Stops, turns to it slowly, a short look — then the blow.
       script.push({ kind: 'notice', spot: t, startle: false });
-      script.push({ kind: 'strike', spot: t, order: nth(t), doubt: 0.25 });
-    } else if (how === 'spare') script.push({ kind: 'sniff', spot: t, doubt: 0.5 });
-    else if (how === 'hold') {
-      // He stops dead in front of it… a moment… and hacks.
+      script.push({ kind: 'strike', spot: t, order, doubt: 0.25 });
+    } else if (how === 'hold') {
       script.push({ kind: 'idle', ms: 1100 });
-      script.push({ kind: 'strike', spot: t, order: nth(t), sure: true });
-    } else if (how === 'check') script.push({ kind: 'strike', spot: t, order: nth(t), doubt: 0.5 });
-    else script.push({ kind: 'strike', spot: t, order: nth(t), sure: how === 'sure' });
-  });
-  const order = hit.length + 1;
-  // As if leaving: past your place at a distance, a few steps on — he stops, slowly turns to look at it,
-  // narrows his eyes… and comes at it fast.
-  const out = wayOut(night, pos, player);
-  const stop = out && out.length ? out[out.length - 1] : pos;
-  if (out && out.length) script.push({ kind: 'walk', path: out, toward: 'exit' });
-  script.push({ kind: 'lookback', spot: player, slow: true });
-  const back = findPath(house, stop, spots[player].adj) ?? [];
-  if (back.length) script.push({ kind: 'walk', path: back, toward: player, dash: true });
-  script.push({ kind: 'strike', spot: player, order, sure: true });
-  const outcome: NightOutcome = { survived: false, caughtInOpen: false, killedAtOrder: order, foundEvidence: false, clues: 0, notes: 0, seen: 0 };
+      script.push({ kind: 'strike', spot: t, order, sure: true });
+    } else if (how === 'check') script.push({ kind: 'strike', spot: t, order, doubt: 0.5 });
+    else script.push({ kind: 'strike', spot: t, order, sure: how === 'sure' });
+  };
+  /** A room's hiding places, each time the nearest one left; an empty room he only walks into. */
+  const clear = (room: number) => {
+    const left = new Set(spots.filter((s) => s.index !== player && roomOfSpot(night, s) === room).map((s) => s.index));
+    if (!left.size) {
+      const tiles = tilesOf(night, room);
+      if (tiles.length) walkTo([tiles[Math.floor(tiles.length / 2)]], 'exit');
+      return;
+    }
+    while (left.size) {
+      const d = distanceMap(house, pos);
+      const next = [...left].reduce((a, b) => (spotDist(d, spots[b]) < spotDist(d, spots[a]) ? b : a));
+      left.delete(next);
+      visit(next);
+    }
+  };
+  const inYours = tilesOf(night, mine).filter((p) => dMe(p) >= 2);
+  /** The best tile in your room to stand at: 3–6 steps from your place if it can be, the cheapest otherwise. */
+  const standAt = (cost: (p: Point) => number): Point | null =>
+    inYours.reduce<Point | null>((best, p) => {
+      const c = cost(p) + (dMe(p) < 3 || dMe(p) > 6 ? 40 : 0);
+      return best === null || c < cost(best) + (dMe(best) < 3 || dMe(best) > 6 ? 40 : 0) ? p : best;
+    }, null);
+  for (const room of rooms) {
+    // The last room with nothing else to hack: he doesn't wander into it — he walks through it on his
+    // way out, below.
+    const empty = !spots.some((sp) => sp.index !== player && roomOfSpot(night, sp) === room);
+    if (lastOfRound && room === mine && empty) continue;
+    clear(room);
+    if (room !== mine || looked) continue;
+    // In your room and he hasn't passed close yet: he goes to a spot a few steps from your place to look.
+    const next = rooms[rooms.indexOf(room) + 1] ?? room;
+    const toNext = tilesOf(night, next);
+    const dNext = toNext.length ? distanceMap(house, toNext[0]) : null;
+    const dPos = distanceMap(house, pos);
+    const look = standAt((p) => (dPos[p.y][p.x] < 0 ? 999 : dPos[p.y][p.x]) + (dNext && dNext[p.y][p.x] >= 0 ? dNext[p.y][p.x] : 0));
+    if (look) {
+      looked = true;
+      if (walkTo([look], 'exit')) lookOver();
+    }
+  }
+  // On his way out he walks the plain way to the front door — through your room — and stops at its door,
+  // still inside, before he leaves it. Then he turns round to your place. His way is never bent for this.
+  const lastIn = (path: Point[]) => [...path].reverse().find((p) => inside(p) && dMe(p) >= 1);
+  const home = findPath(house, pos, [house.entry]) ?? [];
+  let stop = lastIn(home);
+  if (lastOfRound && stop) {
+    // A step short of the room's door.
+    const k = home.findIndex((p) => p.x === stop!.x && p.y === stop!.y);
+    if (k > 0 && inside(home[k - 1])) stop = home[k - 1];
+  }
+  if (!stop) {
+    // Your room is off his way out (a room with one door): he walks past its doorway and stops there,
+    // looking in.
+    const door = home.filter((p) => dMe(p) <= 8 && house.roomOf[p.y]?.[p.x] !== undefined).reduce<Point | undefined>((b, p) => (b === undefined || dMe(p) < dMe(b) ? p : b), undefined);
+    if (door && sees(door)) stop = door;
+  }
+  if (!stop) {
+    // Your room is not on his way out: he leaves by way of it all the same — to its door on the way out.
+    stop = lastIn(findPath(house, spots[player].adj[0], [house.entry]) ?? []);
+  }
+  if (stop) {
+    const k = home.findIndex((p) => p.x === stop!.x && p.y === stop!.y);
+    if (k >= 0) {
+      script.push({ kind: 'walk', path: home.slice(0, k + 1), toward: 'exit' });
+      pos = stop;
+    } else walkTo([stop], 'exit');
+  }
+  // The last room: a quick turn, the short way round. Otherwise the slow one.
+  script.push({ kind: 'lookback', spot: player, slow: !lastOfRound });
+  walkTo(spots[player].adj, player, true);
+  const killedAt = hit.length + 1;
+  script.push({ kind: 'strike', spot: player, order: killedAt, sure: true });
+  const outcome: NightOutcome = { survived: false, caughtInOpen: false, killedAtOrder: killedAt, foundEvidence: false, clues: 0, notes: 0, seen: 0 };
   const plan: PurgePlan = { ranking: rankSpots(spots, killer), targets: [...hit, player], rage: null, nextInLine: null };
   return { plan, script, outcome };
 }
