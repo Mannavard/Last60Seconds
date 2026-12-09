@@ -70,6 +70,7 @@ let nextPulseAt = 0;
 let nextScrapeAt = 0;
 /** Horror: the bells. `dread` — he has seen you: they come faster and faster; `hush` — after the last boom, nothing. */
 let nextBellAt = 0;
+let nextDreadAt = 0;
 let dread = 0;
 let hush = false;
 /** 0..1: how close he is to the door (hide phase) — speeds the pulse up. */
@@ -476,6 +477,8 @@ function bell(at: number, vol: number, midi: number): void {
  * The hunt's ostinato: two bells a semitone apart, struck over and over like a pulse that won't stop;
  * every bar a dissonant bell chord slammed on top (minor-major seventh, diminished, a minor ninth).
  */
+/** The chord that climbs over it once he has seen you: diminished, with a minor ninth on top. */
+const DREAD_CHORD: readonly number[] = [74, 77, 80, 83, 87];
 const OSTINATO: readonly number[] = [81, 82, 81, 82, 81, 82, 80, 82];
 const BELL_CHORDS: readonly number[][] = [
   [81, 84, 88, 92], // Am(maj7)
@@ -485,11 +488,11 @@ const BELL_CHORDS: readonly number[][] = [
 ];
 let bellStep = 0;
 let bellBar = 0;
-/** He has seen you (the prologue's last turn): the bells speed up until the blow. */
+/** He has seen you (the prologue's last turn): a chord climbs over the bells, faster and higher, until the blow. */
 export function setDread(on: boolean): void {
   dread = on ? 1 : 0;
   const a = audioContext();
-  if (on && a) nextBellAt = a.currentTime + 0.05;
+  if (on && a) nextDreadAt = a.currentTime + 0.05;
 }
 
 /** The blow: one huge boom — and the music stops dead. */
@@ -567,7 +570,6 @@ function schedule(): void {
   while (p.layer === 'horror' && !hush && nextBellAt < now + 0.2) {
     const at = Math.max(now, nextBellAt);
     // The pulse: steady, a little too fast for comfort; on each bar's first beat, a chord slammed on top.
-    // He has seen you (dread): the same pulse, faster and faster.
     const k = bellStep % OSTINATO.length;
     bell(at, k % 2 ? 0.05 : 0.065, OSTINATO[k]);
     if (k === 0) {
@@ -575,8 +577,17 @@ function schedule(): void {
       bellBar++;
     }
     bellStep++;
-    if (dread > 0) dread++;
-    nextBellAt = at + (dread > 0 ? Math.max(0.07, 0.3 * Math.pow(0.9, dread)) : 0.3);
+    nextBellAt = at + 0.3;
+  }
+  // He has seen you (dread): over the steady pulse, a horror chord struck again and again — each time a
+  // little higher and a little sooner.
+  while (p.layer === 'horror' && !hush && dread > 0 && nextDreadAt < now + 0.2) {
+    const at = Math.max(now, nextDreadAt);
+    const up = Math.floor((dread - 1) / 2);
+    const v = Math.min(0.09, 0.05 + dread * 0.003);
+    DREAD_CHORD.forEach((m) => bell(at, v, m + up));
+    dread++;
+    nextDreadAt = at + Math.max(0.1, 0.6 * Math.pow(0.88, dread));
   }
 
   // Night: distant metal — a scrape or a creak somewhere in the house, rarely.
