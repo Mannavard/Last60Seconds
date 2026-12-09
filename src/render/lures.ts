@@ -158,8 +158,8 @@ function paintOne(g: Ctx, l: Lure, s: LureState, glow: boolean, from?: LureState
         px(g, '#8a8e94', c - 2, 0, 1, 1);
         px(g, '#8a8e94', c + 2, 0, 1, 1);
         px(g, '#b8bcc2', c - 1, 1, 3, 1);
-        px(g, '#f4f6f8', c, 2, 1, 2);
-        px(g, '#9a9ea4', c, 4, 1, 1);
+        px(g, '#f4f6f8', c, 2, 1, 1);
+        px(g, '#9a9ea4', c, 3, 1, 1);
         if (half !== 'off') {
           px(g, '#7fb8e0', c - 2, 6, 5, 1);
           px(g, '#a8d4f4', c - 1, 6, 2, 1);
@@ -325,7 +325,7 @@ export function paintDrips(c: HTMLCanvasElement, houseW: number, houseH: number,
         px(q, '#e4f4ff', c0 - 2, 6, 1, 1);
         px(q, '#e4f4ff', c0 + 2, 6, 1, 1);
       } else {
-        px(q, '#bfe4ff', c0, 5, 1, 1);
+        px(q, '#bfe4ff', c0, 4, 1, 1);
       }
     });
   });
