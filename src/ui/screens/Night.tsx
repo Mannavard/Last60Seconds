@@ -24,6 +24,11 @@ import { COACH } from '../../data/tutorial';
 import { coach, coachDone, coachTry, computeSafeHint } from '../../state/tutorial';
 
 const PHASE_LABEL = { recon: 'ПОДГОТОВКА', door: 'ТРЕВОГА', purge: '' } as const;
+/** Seconds left as m:ss. */
+const clock = (left: number) => {
+  const t = Math.ceil(left);
+  return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
+};
 
 export function Night() {
   const desk = useDesktop();
@@ -177,7 +182,13 @@ export function Night() {
         <header class="night-side__clock dsk-top">
           <span class="night-side__phase">{ph === 'purge' ? (finished.value ? 'УБИЙЦА УШЁЛ' : ghost.value ? 'ПРИЗРАК' : 'ОХОТА') : phaseName}</span>
           {timer}
-          <span class="night-side__secs">{ph === 'purge' ? '' : Math.ceil(timeLeft.value)}</span>
+          {/* The time sits in a plate across the middle of the bar, where the eye goes first. */}
+          {(ph !== 'purge' || (!finished.value && !ghost.value)) && (
+            <div class={`dsk-plate${ph !== 'purge' && timeLeft.value <= 5 ? ' dsk-plate--last' : ''}`}>
+              <span class="dsk-plate__cap">{ph === 'purge' ? 'УБИЙЦА В ДОМЕ' : 'ТАЙМЕР'}</span>
+              {ph !== 'purge' && <span class="dsk-plate__num">{clock(timeLeft.value)}</span>}
+            </div>
+          )}
         </header>
         <aside class="dsk-left">
           {ph !== 'purge' && <DeskSounds inside={inside} />}

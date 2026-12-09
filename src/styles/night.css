@@ -287,7 +287,6 @@
 .night-side__phase { font-size: 14px; color: var(--cyan); }
 .night--hot .night-side__phase { color: var(--red); }
 .night--ghost .night-side__phase { color: #9ad; }
-.night-side__secs { margin-left: auto; font-size: 22px; color: var(--fg); }
 .night--desk .hud__timer { flex: none; height: 10px; }
 .night--hot .hud__timer > div { background: var(--red); }
 .night-side__block { display: flex; flex-direction: column; gap: 10px; padding: 12px; background: var(--panel); border: 2px solid var(--line); }

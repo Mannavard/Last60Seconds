@@ -11,8 +11,21 @@
 .dsk-top { grid-column: 1 / -1; display: flex; flex-direction: row; align-items: center; gap: 14px; font-family: var(--font-head); }
 .dsk-top .night-side__phase { font-size: 14px; white-space: nowrap; }
 .night--desk .dsk-top .hud__timer { flex: 1; height: 14px; }
-.dsk-top .night-side__secs { margin: 0; font-size: 22px; min-width: 2ch; text-align: right; }
-.night--hot .dsk-top .night-side__secs { color: var(--red); animation: clock-hot 1s steps(2) infinite; }
+/* The time: a plate over the middle of the bar, centred on the screen whatever the phase label's width. */
+.dsk-top { position: relative; min-height: 40px; }
+.dsk-plate {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  display: flex; align-items: center; gap: 12px; height: 40px; padding: 0 16px;
+  background: var(--bg); border: 3px solid var(--cyan); box-shadow: 0 0 0 4px var(--bg), 3px 3px 0 4px #000;
+}
+.dsk-plate__cap { font-size: 8px; line-height: 1.7; letter-spacing: 1px; color: var(--dim); }
+.dsk-plate__num { font-size: 20px; line-height: 1.7; min-width: 4ch; text-align: center; color: var(--fg); }
+.night--hot .dsk-plate { border-color: var(--red); }
+.night--hot .dsk-plate__num { color: var(--red); }
+.night--hot .dsk-plate__cap:only-child { font-size: 10px; color: var(--red); }
+.dsk-plate--last { animation: plate-last 0.5s steps(2) infinite; }
+.dsk-plate--last .dsk-plate__num { animation: clock-hot 0.5s steps(2) infinite; }
+@keyframes plate-last { 50% { box-shadow: 0 0 0 4px var(--bg), 0 0 18px 4px rgba(255, 61, 85, 0.55); } }
 @keyframes clock-hot { 50% { opacity: 0.45; } }
 .dsk-left, .dsk-right { display: flex; flex-direction: column; gap: 6px; min-height: 0; overflow-y: auto; scrollbar-width: thin; padding: 3px; margin: -3px; }
 .dsk-left > *, .dsk-right > * { flex-shrink: 0; }
