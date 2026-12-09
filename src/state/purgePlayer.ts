@@ -247,7 +247,9 @@ export async function playPurge(opts: { prologue?: boolean } = {}): Promise<void
       const d = dist();
       // In the prologue the heart is the loudest thing in the house once he is close.
       if (!ghost.value && (!holding || opts.prologue)) sfx.heart(opts.prologue ? (d < 4 ? 2.6 : d < 7 ? 1.9 : d < 11 ? 1.1 : 0.5) : d < 4 ? 1 : d < 9 ? 0.7 : 0.4);
-      await wait(d < 3 ? 280 : d < 6 ? 420 : d < 10 ? 600 : 850, my);
+      // In the prologue, while his torch is on your place the heart quickens a little: 5%, 10% up close.
+      const onMe = opts.prologue && holding;
+      await wait((d < 3 ? 280 : d < 6 ? 420 : d < 10 ? 600 : 850) * (onMe ? (d < 6 ? 0.9 : 0.95) : 1), my);
     }
   })();
 
@@ -758,6 +760,15 @@ export async function playPurge(opts: { prologue?: boolean } = {}): Promise<void
         if (!(await tidy())) return;
         break;
       }
+      case 'idle':
+        hunterPose.value = 'stop';
+        if (!(await wait(step.ms, my))) return;
+        // A stand after a look (notice): the torch leaves it, he goes on.
+        hunterPose.value = '';
+        sniffing.value = null;
+        focus.value = 0;
+        holding = false;
+        break;
       case 'leave':
         hunter.value = null;
         sfx.creak();

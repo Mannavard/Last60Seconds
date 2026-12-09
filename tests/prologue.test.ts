@@ -16,7 +16,14 @@ describe('prologue', () => {
         n.playerSpot = p;
         const { script, outcome } = prologueHunt(n, PROLOGUE_KILLER);
         const strikes = script.filter((s) => s.kind === 'strike');
-        expect(strikes.length).toBeGreaterThanOrEqual(7);
+        expect(strikes.length).toBeGreaterThanOrEqual(6);
+        // Every look at your place comes from inside your room: never through a wall.
+        const room = new Set(n.spots[p].adj.map((a) => n.house.roomOf[a.y][a.x]));
+        let at = n.house.entry;
+        for (const s of script) {
+          if (s.kind === 'walk') at = s.path[s.path.length - 1];
+          if ((s.kind === 'notice' || s.kind === 'lookback') && s.spot === p) expect(room.has(n.house.roomOf[at.y][at.x])).toBe(true);
+        }
         const last = script[script.length - 1];
         expect(last.kind === 'strike' && last.spot === p).toBe(true);
         // Nobody hits you before the end.

@@ -255,6 +255,8 @@ export type PurgeStep =
   | { kind: 'lure'; lure: number; act: LureAct; after?: LureState }
   /** Before leaving he does his thing at a piece of furniture (core/court.ts): the hunt is over. */
   | { kind: 'scene'; what: SceneKind; piece: ScenePiece }
+  /** He stands still where he is for `ms` (the prologue's quiet stretches). */
+  | { kind: 'idle'; ms: number }
   /** `tick`: on the fire clock, when there is a fire. */
   | { kind: 'leave'; tick?: number };
 
