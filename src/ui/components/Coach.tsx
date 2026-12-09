@@ -217,17 +217,33 @@ export function Coach() {
   // What a page points at is brought on screen once (a phone's board scrolls: the protocol, the lab sheet may sit below).
   useEffect(() => {
     if (!aim) return;
-    const raf = requestAnimationFrame(() => {
+    const bring = () => {
       const t = [...document.querySelectorAll(aim)].find((x) => x.getBoundingClientRect().width > 0);
       const r = t?.getBoundingClientRect();
       if (!t || !r) return;
-      const vh = window.innerHeight;
+      // The visible window: the screen, narrowed by every scrolling box the target sits in (a sheet that scrolls inside the page).
+      let top = 0;
+      let bottom = window.innerHeight;
+      for (let e = t.parentElement; e && e !== document.body; e = e.parentElement) {
+        const o = getComputedStyle(e).overflowY;
+        if ((o === 'auto' || o === 'scroll') && e.scrollHeight > e.clientHeight + 1) {
+          const b = e.getBoundingClientRect();
+          top = Math.max(top, b.top);
+          bottom = Math.min(bottom, b.bottom);
+        }
+      }
       // A tall thing (a whole sheet) only if it's out of sight altogether, and then from its top.
-      if (r.height > vh) {
-        if (r.top > vh || r.bottom < 0) t.scrollIntoView({ block: 'start', behavior: 'smooth' });
-      } else if (r.top < 0 || r.bottom > vh) t.scrollIntoView({ block: 'center', behavior: 'smooth' });
-    });
-    return () => cancelAnimationFrame(raf);
+      if (r.height > bottom - top) {
+        if (r.top > bottom || r.bottom < top) t.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      } else if (r.top < top || r.bottom > bottom) t.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    };
+    // Again a moment later: a sheet may fill in after the tip opens.
+    const raf = requestAnimationFrame(bring);
+    const later = window.setTimeout(bring, 350);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.clearTimeout(later);
+    };
   }, [id, aim]);
 
   const lines = pages.map((p) => p.text);
