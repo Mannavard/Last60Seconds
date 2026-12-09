@@ -118,7 +118,7 @@ for (const kind of LURE_KINDS) {
       }
       // A dripping tap's drop, frame by frame.
       if (kind === 'tap') {
-        for (const ms of [40, 130, 220, 330]) {
+        for (const ms of [40, 180]) {
           const full = document.createElement('canvas');
           full.width = base.width;
           full.height = base.height;

@@ -102,11 +102,9 @@ function spotOn(l: Lure, w: number, h: number): { x: number; y: number } {
 }
 
 /** A tap's drop falling from the spout: where it is `ms` after it let go (null: gone). */
-function dropAt(ms: number): { dy: number; ripple: boolean } | null {
-  if (ms < 90) return { dy: 0, ripple: false };
-  if (ms < 180) return { dy: 1, ripple: false };
-  if (ms < 270) return { dy: 2, ripple: false };
-  if (ms < 420) return { dy: 3, ripple: true };
+function dropAt(ms: number): { ripple: boolean } | null {
+  if (ms < 130) return { ripple: false };
+  if (ms < 300) return { ripple: true };
   return null;
 }
 
@@ -152,16 +150,19 @@ function paintOne(g: Ctx, l: Lure, s: LureState, glow: boolean, from?: LureState
       }
       case 'tap': {
         if (glow) return;
-        // A tap over the bowl, dead centre: a body with two small handles and a nozzle. Dripping: a little
-        // water lies in the bowl (the drop itself is animated, paintDrips); shut: the bowl is dry.
+        // A tap over the bowl, dead centre: a bright body on the wall, a short arm and a nozzle that just
+        // hangs over the water. Dripping: a little water lies in the bowl (the drop itself is animated,
+        // paintDrips); shut: the bowl is dry.
         const c = Math.round(w / 2);
-        px(g, '#d8dce0', c - 1, 0, 3, 2);
+        px(g, '#f4f6f8', c - 1, 0, 3, 2);
         px(g, '#8a8e94', c - 2, 0, 1, 1);
         px(g, '#8a8e94', c + 2, 0, 1, 1);
-        px(g, '#9a9ea4', c, 2, 1, 1);
+        px(g, '#b8bcc2', c - 1, 1, 3, 1);
+        px(g, '#f4f6f8', c, 2, 1, 2);
+        px(g, '#9a9ea4', c, 4, 1, 1);
         if (half !== 'off') {
-          px(g, '#7fb8e0', c - 2, 5, 5, 2);
-          px(g, '#a8d4f4', c - 1, 5, 2, 1);
+          px(g, '#7fb8e0', c - 2, 6, 5, 1);
+          px(g, '#a8d4f4', c - 1, 6, 2, 1);
         }
         return;
       }
@@ -321,10 +322,10 @@ export function paintDrips(c: HTMLCanvasElement, houseW: number, houseH: number,
     onPiece(g, l, (q, w) => {
       const c0 = Math.round(w / 2);
       if (d.ripple) {
-        px(q, '#d8eefc', c0 - 1, 6, 1, 1);
-        px(q, '#d8eefc', c0 + 1, 6, 1, 1);
+        px(q, '#e4f4ff', c0 - 2, 6, 1, 1);
+        px(q, '#e4f4ff', c0 + 2, 6, 1, 1);
       } else {
-        px(q, '#bfe4ff', c0, 3 + d.dy, 1, 1);
+        px(q, '#bfe4ff', c0, 5, 1, 1);
       }
     });
   });
