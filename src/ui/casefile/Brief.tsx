@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { JSX } from 'preact';
-import { BALANCE } from '../../data/balance';
 import { caseById, caseLabel, DAILY_MIN, isRevengeCase, knownHint, REVENGE_BASE, revengeCase, type BagLook, type CaseInfo } from '../../data/cases';
-import { authority, suspectsFor } from '../../core/run';
+import { suspectsFor } from '../../core/run';
 import { difficultyOf, type CaseFile } from '../../core/progress';
 import { LAYER_NAMES, LAYERS, TRAITS, type LayerId, type TraitDef } from '../../data/traits';
 import { GADGETS } from '../../data/office';
@@ -20,8 +19,6 @@ import { RealStory } from '../components/RealStory';
 import { back, go, route } from '../router';
 import { Desk, Face, Mug, rot, Stage, Stamp } from './parts';
 
-/** Victim rows that fit on the right flap. */
-const SHOWN_VICTIMS = 6;
 /** Lines of the inventory: what police sent, then blanks for what the nights will add. */
 const OPIS_LINES = 7;
 
@@ -62,8 +59,6 @@ export function DeskBriefing() {
   const file = p.caseFiles?.[info.id];
   const closed = Boolean(file) || p.solvedCases.includes(info.id);
   const [tab, setTab] = useState<'case' | 'ev' | 'end'>(closed ? 'end' : 'case');
-  const nights = plain ? BALANCE.maxNights : authority(p.stars).nights;
-  const victims = victimsFor(info.id, Math.max(info.victims, nights));
   const known = knownHint(info);
   const old = ARCHIVE_CASES.find((c) => c.id === info.id);
   const suspects = suspectsFor(info, plain ? 0 : difficultyOf(p).moreSuspects);
@@ -152,19 +147,6 @@ export function DeskBriefing() {
               <div class="k-fold" />
               <div class="k-flap">
                 <span class="c-prong" />
-                <div class="f-paper k-sheet">
-                  <h4>ПОТЕРПЕВШИЕ · {victims.length}</h4>
-                  {victims.slice(0, SHOWN_VICTIMS).map((v) => (
-                    <div key={v.name} class="k-victim">
-                      <Face v={v} />
-                      <div class="k-victim__text">
-                        <p class="f-strong">{v.name}, {v.age}</p>
-                        <p class="f-dim">{v.who} · {v.address}</p>
-                      </div>
-                    </div>
-                  ))}
-                  {victims.length > SHOWN_VICTIMS && <p class="f-dim k-more">и ещё {victims.length - SHOWN_VICTIMS}</p>}
-                </div>
               </div>
             </div>
           ) : (
