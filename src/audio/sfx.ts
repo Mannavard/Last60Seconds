@@ -88,6 +88,13 @@ export const sfx = {
   good: () => { tone(523, 0.1); later(110, () => tone(784, 0.15)); },
   sting: () => { tone(110, 1.4, 'sawtooth', 0.08, -60); noise(0.7, 0.25, 600); },
   zap: () => { for (let i = 0; i < 5; i++) later(i * 40, () => tone(900 + Math.random() * 900, 0.03, 'square', 0.04)); },
+  /** A shoulder against the front door: a heavy, boomy blow, the frame rattling after it. */
+  bang: (v = 1) => {
+    noise(0.18, 0.9 * v, 260);
+    tone(62, 0.35, 'sine', 0.5 * v, -30);
+    tone(110, 0.12, 'square', 0.06 * v, -50);
+    later(70, () => noise(0.25, 0.22 * v, 1400));
+  },
   knock: () => { noise(0.07, 0.6, 350); later(180, () => noise(0.07, 0.6, 350)); },
   scrape: () => tone(2200, 0.25, 'sawtooth', 0.02, -600),
   /** Door handle turning: two dry metal clicks. */

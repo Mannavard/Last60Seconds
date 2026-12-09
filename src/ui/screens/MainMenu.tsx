@@ -9,6 +9,7 @@ import { SoundToggle } from '../components/SoundToggle';
 import { MusicToggle } from '../components/MusicToggle';
 import { Rain } from '../components/Rain';
 import { go, reset } from '../router';
+import { startPrologue } from '../../state/prologue';
 
 export function MainMenu() {
   const saved = hasSave(progress.value);
@@ -46,6 +47,7 @@ export function MainMenu() {
             <Button variant="ghost" onClick={() => setConfirmNew(false)}>ОТМЕНА</Button>
           )}
           <Button onClick={() => go('encyclopedia')}>ЭНЦИКЛОПЕДИЯ</Button>
+          <Button variant="ghost" onClick={() => startPrologue(false)}>ПРОЛОГ</Button>
           {!saved && <p class="note">Прячься в эхе жертвы. Раскрой убийцу.</p>}
         </nav>
         <div class="menu-version">v0.1 · прототип · <SoundToggle /> <MusicToggle /></div>

@@ -3,6 +3,7 @@ import { signal } from '@preact/signals';
 /** Every screen of the game. The app renders exactly one at a time. */
 export type ScreenId =
   | 'menu'
+  | 'prologue'
   | 'intro'
   | 'cases'
   | 'briefing'
@@ -24,7 +25,7 @@ export const route = signal<Route>({ id: 'menu' });
 const stack: Route[] = [];
 
 /** Screens where the phone's Back button must not leave (mid-night, results). */
-const NO_BACK: ReadonlySet<ScreenId> = new Set(['night', 'court', 'verdict']);
+const NO_BACK: ReadonlySet<ScreenId> = new Set(['night', 'court', 'verdict', 'prologue']);
 
 function pushBrowserEntry(): void {
   try {

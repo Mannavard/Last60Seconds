@@ -2,6 +2,7 @@ import type { FunctionComponent } from 'preact';
 import { route, type ScreenId } from './ui/router';
 import { MainMenu } from './ui/screens/MainMenu';
 import { Intro } from './ui/screens/Intro';
+import { Prologue } from './ui/screens/Prologue';
 import { Briefing } from './ui/screens/Briefing';
 import { Night } from './ui/screens/Night';
 import { Dossier } from './ui/screens/Dossier';
@@ -31,6 +32,7 @@ function PhoneCases() {
 
 const SCREENS: Record<ScreenId, FunctionComponent> = {
   menu: MainMenu,
+  prologue: Prologue,
   intro: Intro,
   cases: onDesk(CasesDesk, PhoneCases),
   briefing: onDesk(DeskBriefing, Briefing),

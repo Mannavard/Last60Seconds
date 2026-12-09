@@ -5,7 +5,9 @@ import { audioContext, isMuted, onMuteChange } from './sfx';
  *  - menu:   rain far away, a low drone, slow minor electric-piano chords, a lonely bass;
  *  - office: smooth jazzy lo-fi — warm electric-piano 9ths, a soft bass, a muffled lazy beat, vinyl crackle;
  *  - night:  no melody at all — a dark cluster drone, slow dissonant swells, distant metal.
- *            `hide` adds a pulse that speeds up as he reaches the door, `purge` is near silence.
+ *            `hide` adds a pulse that speeds up as he reaches the door;
+ *  - purge (the hunt, and the prologue): horror — tremolo string clusters that swell and fall,
+ *            deep booms, now and then a string screech, a low drone under it all.
  * `memoryMotif()` plays the same warped five-note phrase every time a memory comes back.
  */
 export type Mood = 'menu' | 'office' | 'recon' | 'hide' | 'purge' | 'off';
@@ -14,7 +16,7 @@ interface MoodParams {
   drone: number;
   rain: number;
   /** Which generator plays on top of the drone. */
-  layer: 'chords' | 'lofi' | 'suspense' | 'none';
+  layer: 'chords' | 'lofi' | 'suspense' | 'horror' | 'none';
   vol: number;
   pulse: boolean;
 }
@@ -24,7 +26,7 @@ const MOODS: Record<Mood, MoodParams> = {
   office: { drone: 0, rain: 0, layer: 'lofi', vol: 0.05, pulse: false },
   recon: { drone: 0.06, rain: 0, layer: 'suspense', vol: 0.022, pulse: false },
   hide: { drone: 0.075, rain: 0, layer: 'suspense', vol: 0.026, pulse: true },
-  purge: { drone: 0.02, rain: 0, layer: 'none', vol: 0, pulse: false },
+  purge: { drone: 0.07, rain: 0, layer: 'horror', vol: 0.05, pulse: false },
   off: { drone: 0, rain: 0, layer: 'none', vol: 0, pulse: false },
 };
 
@@ -329,6 +331,91 @@ function swell(midi: number, at: number, vol: number): void {
   }
 }
 
+/** Strings bowed fast (tremolo): a dissonant cluster of detuned saws that swells, shudders and falls away. */
+function tremolo(midis: readonly number[], at: number, dur: number, vol: number): void {
+  const a = audioContext();
+  if (!a || !bus) return;
+  const f = a.createBiquadFilter();
+  f.type = 'lowpass';
+  f.frequency.setValueAtTime(700, at);
+  f.frequency.linearRampToValueAtTime(1900, at + dur * 0.6);
+  f.frequency.linearRampToValueAtTime(800, at + dur);
+  const g = a.createGain();
+  g.gain.setValueAtTime(0, at);
+  g.gain.linearRampToValueAtTime(vol, at + dur * 0.55);
+  g.gain.linearRampToValueAtTime(0, at + dur);
+  // The bow: the loudness shudders ten times a second.
+  const trem = a.createGain();
+  trem.gain.value = 0.6;
+  const lfo = a.createOscillator();
+  lfo.frequency.value = 9 + Math.random() * 3;
+  const depth = a.createGain();
+  depth.gain.value = 0.4;
+  lfo.connect(depth).connect(trem.gain);
+  trem.connect(f).connect(g).connect(bus);
+  lfo.start(at);
+  lfo.stop(at + dur + 0.1);
+  for (const m of midis) {
+    for (const det of [-9, 7]) {
+      const o = a.createOscillator();
+      o.type = 'sawtooth';
+      o.frequency.value = hz(m);
+      o.detune.value = det;
+      const og = a.createGain();
+      og.gain.value = 0.22 / midis.length;
+      o.connect(og).connect(trem);
+      o.start(at);
+      o.stop(at + dur + 0.1);
+    }
+  }
+}
+
+/** A deep boom, like something heavy dropped somewhere below: the pitch sinks under it. */
+function boom(at: number, vol: number): void {
+  const a = audioContext();
+  if (!a || !bus) return;
+  const o = a.createOscillator();
+  o.type = 'sine';
+  o.frequency.setValueAtTime(72, at);
+  o.frequency.exponentialRampToValueAtTime(26, at + 1.4);
+  const g = a.createGain();
+  g.gain.setValueAtTime(0, at);
+  g.gain.linearRampToValueAtTime(vol, at + 0.02);
+  g.gain.exponentialRampToValueAtTime(0.0001, at + 2.2);
+  o.connect(g).connect(bus);
+  o.start(at);
+  o.stop(at + 2.3);
+  noiseHit(at, 0.6, vol * 0.35, 260, 90, 0.7);
+}
+
+/** A string screech: two high notes a semitone apart, sliding down, scraped. */
+function screech(at: number, vol: number): void {
+  const a = audioContext();
+  if (!a || !bus) return;
+  const f = a.createBiquadFilter();
+  f.type = 'bandpass';
+  f.frequency.value = 2400;
+  f.Q.value = 2.5;
+  const g = a.createGain();
+  g.gain.setValueAtTime(0, at);
+  g.gain.linearRampToValueAtTime(vol, at + 0.08);
+  g.gain.exponentialRampToValueAtTime(0.0001, at + 1.3);
+  g.connect(bus);
+  f.connect(g);
+  for (const m of [91, 92]) {
+    const o = a.createOscillator();
+    o.type = 'sawtooth';
+    o.frequency.setValueAtTime(hz(m), at);
+    o.frequency.exponentialRampToValueAtTime(hz(m - 9), at + 1.2);
+    o.connect(f);
+    o.start(at);
+    o.stop(at + 1.35);
+  }
+}
+
+/** The horror clusters: low, close, never resolving. */
+const HORROR: readonly number[][] = [[37, 38, 44], [36, 42, 43], [39, 40, 46], [35, 41, 42, 48]];
+
 /* ---------- Scheduler ---------- */
 
 function schedule(): void {
@@ -362,6 +449,14 @@ function schedule(): void {
       if (e === 5) bar.chord.slice(1).forEach((m, i) => note(m, t + i * 0.02, EIGHTH * 2.5, p.vol * 0.3, 2.5));
       step++;
       nextAt = at + EIGHTH;
+    } else if (p.layer === 'horror') {
+      const dur = 5 + Math.random() * 3;
+      tremolo(rngPick(HORROR), at, dur, p.vol);
+      // Above it, now and then, a thin high cluster too.
+      if (Math.random() < 0.45) tremolo([rngPick([68, 69, 70]), rngPick([71, 72])], at + 1 + Math.random() * 2, dur - 1, p.vol * 0.45);
+      if (Math.random() < 0.6) boom(at + Math.random() * dur * 0.7, p.vol * 2.4);
+      if (Math.random() < 0.22) screech(at + 1 + Math.random() * (dur - 2), p.vol * 0.55);
+      nextAt = at + dur * (0.75 + Math.random() * 0.2);
     } else if (p.layer === 'suspense') {
       swell(rngPick([72, 74, 75, 79, 80]), at, p.vol);
       if (Math.random() < 0.5) swell(rngPick([60, 61, 63]), at + 2, p.vol * 0.7);

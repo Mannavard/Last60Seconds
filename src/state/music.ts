@@ -3,6 +3,7 @@ import { memoryMotif, setMood, setUrgency, startMusic, type Mood } from '../audi
 import { route } from '../ui/router';
 import { nightMemories, phase, phaseTotal, timeLeft } from './night';
 import { finished } from './purgePlayer';
+import { stage } from './prologue';
 
 /**
  * Wires the music to the game: the theme follows the screen and the night phase,
@@ -22,6 +23,7 @@ export function initMusic(): void {
     // Menu theme only in the menu and the intro; noir jazz between cases; dread at night.
     const id = route.value.id;
     let mood: Mood = id === 'menu' || id === 'intro' ? 'menu' : 'office';
+    if (id === 'prologue') mood = stage.value === 'bang' || stage.value === 'pick' || stage.value === 'hunt' ? 'purge' : 'off';
     if (id === 'night') {
       const ph = phase.value;
       mood = ph === 'recon' ? 'recon' : ph === 'door' ? 'hide' : finished.value ? 'office' : 'purge';

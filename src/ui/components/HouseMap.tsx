@@ -11,7 +11,7 @@ import { spriteUrl } from '../../render/sprites';
 import { lookFor } from '../../render/killerLook';
 import { lightAt } from '../../core/sight';
 import { run } from '../../state/run';
-import { bubble, canSearch, choose, chosen, startSearch, hovered, limitedViewRooms, night, phase, purge, searchTick, searching, timeLeft, uvRoom } from '../../state/night';
+import { bubble, canSearch, choose, chosen, startSearch, hovered, limitedViewRooms, night, phase, purge, searchTick, searching, timeLeft, uvRoom, prologueOn } from '../../state/night';
 import {
   blackout, envelopes, facing, lureAnim, lureStates, finished, revealed, fireTick, ghost, hunter, hunterPose, lairOpen, limp, litRooms, petrol, runner, scenePlayed, sniffing, speed, stepMs, struck, sway, targeting, trail,
 } from '../../state/purgePlayer';
@@ -19,6 +19,7 @@ import { inspecting, toggleEnvelope } from '../../state/inspect';
 import { envelopesOf, pieceName, piecesOf, samePiece } from '../../core/court';
 import { paintScene } from '../../render/scene';
 import { Dripper, paintDrips, paintLures } from '../../render/lures';
+import { pickSpot } from '../../state/prologue';
 
 const pct = (v: number, of: number) => `${(v / of) * 100}%`;
 
@@ -237,7 +238,7 @@ export function HouseMap() {
               class={cls.join(' ')}
               style={{ left: pct(s.x, house.w), top: pct(s.y, house.h), width: pct(s.w, house.w), height: pct(s.h, house.h) }}
               aria-label={`Укрытие ${s.index + 1}: ${s.template.name}`}
-              onClick={() => choose(s.index)}
+              onClick={() => (prologueOn.value ? pickSpot(s.index) : choose(s.index))}
               onPointerEnter={() => (hovered.value = s.index)}
               onPointerLeave={() => (hovered.value = null)}
             >

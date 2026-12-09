@@ -145,7 +145,8 @@ export function toggleSpeed(): void {
   speed.value = speed.value === 1 ? 3 : 1;
 }
 
-export async function playPurge(): Promise<void> {
+/** `prologue`: the prologue's hunt (state/prologue.ts) — shown only; nothing is recorded after. */
+export async function playPurge(opts: { prologue?: boolean } = {}): Promise<void> {
   const n = night.value;
   const p = purge.value;
   const r = run.value;
@@ -747,6 +748,7 @@ export async function playPurge(): Promise<void> {
     }
   }
   beating = false;
+  if (opts.prologue) return;
   if (!(cut as boolean)) {
     sights(p.script.length - 1);
     if (fire?.ignitions.length && !(await playFire(fire, clock ?? fire.leaveTick, tickFire, (t) => (clock = t), die, my))) return;

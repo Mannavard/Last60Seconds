@@ -63,6 +63,8 @@ export const purge = signal<PurgeResult | null>(null);
 export const diving = signal(false);
 /** Short feedback line, e.g. "too early". */
 export const notice = signal<string | null>(null);
+/** The prologue (state/prologue.ts) is playing this night: no case behind it, every room in view. */
+export const prologueOn = signal(false);
 
 let timer: number | undefined;
 let bubbleTimer: number | undefined;
@@ -371,6 +373,7 @@ export function endHide(): void {
 /** Rooms the hidden player can see, or null when every room is visible (easy, normal) / nobody is hidden. */
 export function limitedViewRooms(): Set<number> | null {
   const n = night.value;
+  if (prologueOn.value) return null;
   if (difficultyOf(progress.value, run.value?.tutorial).allRooms || !n || n.playerSpot === null) return null;
   return visibleRooms(n.house, n.spots[n.playerSpot]);
 }
