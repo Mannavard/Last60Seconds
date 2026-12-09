@@ -1,5 +1,6 @@
 import { computed, signal } from '@preact/signals';
 import { sfx } from '../audio/sfx';
+import { finalBoom, setDread } from '../audio/music';
 import type { Clue } from '../core/caseGen';
 import type { Observation } from '../core/observe';
 import type { Point } from '../core/types';
@@ -244,7 +245,8 @@ export async function playPurge(opts: { prologue?: boolean } = {}): Promise<void
   void (async () => {
     while (beating && my === token) {
       const d = dist();
-      if (!ghost.value && !holding) sfx.heart(d < 4 ? 1 : d < 9 ? 0.7 : 0.4);
+      // In the prologue the heart is the loudest thing in the house once he is close.
+      if (!ghost.value && !holding) sfx.heart(opts.prologue ? (d < 4 ? 2.6 : d < 7 ? 1.9 : d < 11 ? 1.1 : 0.5) : d < 4 ? 1 : d < 9 ? 0.7 : 0.4);
       await wait(d < 3 ? 280 : d < 6 ? 420 : d < 10 ? 600 : 850, my);
     }
   })();
@@ -692,6 +694,20 @@ export async function playPurge(opts: { prologue?: boolean } = {}): Promise<void
         sniffing.value = step.spot;
         hunterPose.value = 'halt';
         focus.value = 0.6;
+        if (step.slow) {
+          // Stopped dead, back to you — a breath — then he turns round, slowly, and narrows his eyes.
+          if (opts.prologue && mine) setDread(true);
+          const to = angleTo(step.spot);
+          // Already facing it (a dead end): first he looks the other way, over the room.
+          if (Math.abs(norm(facing.value - to)) < 70 && !(await turnTo(to + 160, 800))) return;
+          if (!(await wait(900, my))) return;
+          sfx.board();
+          if (!(await turnTo(to, 1600))) return;
+          hunterPose.value = 'lean';
+          focus.value = 1;
+          if (!(await wait(1300, my))) return;
+          break;
+        }
         sfx.board();
         if (!(await turnTo(angleTo(step.spot), 110))) return;
         say(!seen(step.spot) ? 'Шаги снова стихли.'
@@ -726,6 +742,7 @@ export async function playPurge(opts: { prologue?: boolean } = {}): Promise<void
         else if (step.rage) say(rageLine ? `…и ${as(step.spot).acc}!` : `Он в ярости — крушит всё подряд: и ${as(step.spot).acc}!`);
         if (step.rage) rageLine = true;
         if (step.spot === n.playerSpot && !ghost.value) {
+          if (opts.prologue) finalBoom();
           ghost.value = true;
           flash.value++;
           say(dark ? 'Связь рвётся. Темнота.' : 'Связь рвётся. Ты — призрак.');

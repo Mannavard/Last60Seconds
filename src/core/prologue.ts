@@ -51,7 +51,7 @@ function pastPoint(night: NightState, at: Point, from: Point): Point | null {
     for (let x = 0; x < house.w; x++) {
       if (!isWalkable(house, x, y)) continue;
       const d = dAt[y][x];
-      if (d < 3 || d > 4 || dFrom[y][x] <= base + 1) continue;
+      if (d < 2 || d > 3 || dFrom[y][x] <= base + 1) continue;
       // Straight on, not round a corner: the farther from where he came, the better.
       const score = d - dFrom[y][x] * 0.5;
       if (score < bestScore) {
@@ -88,25 +88,23 @@ export function prologueHunt(night: NightState, killer: Killer, seed: string): P
   const past = pastPoint(night, beside, pos);
   const on = past ? findPath(house, beside, [past]) : null;
   if (on && on.length) {
-    // Right past you, a few steps on — he stops, turns back, and creeps up.
+    // Right past you, a couple of steps on — he stops, slowly turns back, narrows his eyes… and in two
+    // quick steps he is there.
     script.push({ kind: 'walk', path: [...toMe, ...on], toward: player });
-    script.push({ kind: 'lookback', spot: player });
+    script.push({ kind: 'lookback', spot: player, slow: true });
     const back = findPath(house, on[on.length - 1], spots[player].adj) ?? [];
-    if (back.length) script.push({ kind: 'walk', path: back, toward: player, creep: true });
-  } else if (toMe.length >= 2) {
-    // A dead end — nowhere to walk past: he stops at it, leans in, lets it go and walks back the way he
-    // came… then turns round.
-    script.push({ kind: 'walk', path: toMe, toward: player });
-    script.push({ kind: 'doubt', spot: player, doubt: 0.6 });
-    const off = toMe.slice(0, -1).reverse().slice(0, 3);
-    script.push({ kind: 'walk', path: off, toward: player });
-    script.push({ kind: 'lookback', spot: player });
-    const back = findPath(house, off[off.length - 1], spots[player].adj) ?? [];
-    if (back.length) script.push({ kind: 'walk', path: back, toward: player, creep: true });
+    if (back.length) script.push({ kind: 'walk', path: back, toward: player, rush: true });
+  } else if (toMe.length >= 4) {
+    // A dead end — nothing to walk past: he comes in, stops two steps short with his back half to it…
+    // turns, slowly — and two quick steps.
+    const stop = toMe.length - 3;
+    script.push({ kind: 'walk', path: toMe.slice(0, stop + 1), toward: player });
+    script.push({ kind: 'lookback', spot: player, slow: true });
+    script.push({ kind: 'walk', path: toMe.slice(stop + 1), toward: player, rush: true });
   } else if (toMe.length) {
-    script.push({ kind: 'walk', path: toMe, toward: player, creep: true });
+    script.push({ kind: 'walk', path: toMe, toward: player, rush: true });
   }
-  script.push({ kind: 'strike', spot: player, order, doubt: 1 });
+  script.push({ kind: 'strike', spot: player, order, sure: true });
   const outcome: NightOutcome = { survived: false, caughtInOpen: false, killedAtOrder: order, foundEvidence: false, clues: 0, notes: 0, seen: 0 };
   return { plan: { ...plan, targets: [...targets, player] }, script, outcome };
 }

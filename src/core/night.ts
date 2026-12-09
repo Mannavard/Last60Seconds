@@ -236,7 +236,7 @@ export type PurgeStep =
   /** He leans in at a spot he WILL hit — and walks off, as if he let it go (a lookback and the blow follow). */
   | { kind: 'doubt'; spot: number; doubt: number }
   /** The double take: a few steps off he turns back, the torch on it again. */
-  | { kind: 'lookback'; spot: number }
+  | { kind: 'lookback'; spot: number; slow?: boolean }
   /** The brawler stands in the hall first, between you and the door. */
   | { kind: 'block' }
   /** The returner walks out of the house… */
