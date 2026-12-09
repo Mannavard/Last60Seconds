@@ -97,7 +97,7 @@ export function judge(cs: CaseState, all: readonly Basis[], target: number, need
   const put = grounds(all, target);
   if (!put.some(tie)) {
     if (put.some((b) => b.ground === 'lie')) return { signed: false, text: say('Соврал{|а} о той ночи — уже кое-что. Но врут и от страха. Что связывает {его|её} с убийствами?') };
-    if (put.some((b) => b.ground === 'ident')) return { signed: false, text: 'Опознание по фото через столько лет — с этим в дом не входят. Принеси вещь, бумагу, след.' };
+    if (put.some((b) => b.ground === 'ident')) return { signed: false, text: 'Опознание по фото — с этим в дом не входят. Принеси вещь, бумагу, след.' };
     if (put.some((b) => b.ground === 'near')) return { signed: false, text: 'Жил рядом — там жила половина квартала. Принеси вещь, бумагу — хоть что-то.' };
     const alibi = put.some((b) => b.ground === 'alibi');
     const trace = put.some((b) => b.ground === 'trace');
