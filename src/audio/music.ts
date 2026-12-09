@@ -440,37 +440,53 @@ function hallIn(): AudioNode | null {
   return hall;
 }
 
-/** Bell partials (a small bell's out-of-tune overtones): ratio, loudness, how long it rings. */
-const BELL: readonly [number, number, number][] = [[0.5, 0.35, 3.2], [1, 1, 2.6], [1.19, 0.5, 1.8], [1.56, 0.4, 1.4], [2, 0.3, 1.1], [2.74, 0.22, 0.8], [3.76, 0.12, 0.5]];
-/** The bells: a few high notes, close and wrong together (a tritone, a minor second). */
-const BELL_NOTES: readonly number[] = [79, 80, 85, 86, 91];
+/**
+ * A music box / celesta: a bright tine — almost harmonic overtones that die fast, the fundamental ringing
+ * on — into a long hall.
+ */
+const TINE: readonly [number, number, number][] = [[1, 1, 2.4], [2, 0.38, 1.1], [3.01, 0.16, 0.6], [4.2, 0.1, 0.35], [5.43, 0.05, 0.2]];
 
-/** A small bell struck somewhere in the dark, ringing into a long hall. */
-function bell(at: number, vol: number, midi = rngPick(BELL_NOTES)): void {
+function bell(at: number, vol: number, midi: number): void {
   const a = audioContext();
   const room = hallIn();
   if (!a || !master || !room) return;
   const f0 = hz(midi);
   const out = a.createGain();
-  out.gain.value = 1;
   const dry = a.createGain();
-  dry.gain.value = 0.35;
+  dry.gain.value = 0.45;
   out.connect(dry).connect(master);
   out.connect(room);
-  for (const [ratio, v, ring] of BELL) {
+  for (const [ratio, v, ring] of TINE) {
     const o = a.createOscillator();
     o.type = 'sine';
     o.frequency.value = f0 * ratio;
-    o.detune.value = (Math.random() * 2 - 1) * 6;
+    // A worn box: each tine a hair out of tune.
+    o.detune.value = (Math.random() * 2 - 1) * 8;
     const g = a.createGain();
     g.gain.setValueAtTime(0, at);
-    g.gain.linearRampToValueAtTime(vol * v, at + 0.004);
+    g.gain.linearRampToValueAtTime(vol * v, at + 0.003);
     g.gain.exponentialRampToValueAtTime(0.0001, at + ring);
     o.connect(g).connect(out);
     o.start(at);
     o.stop(at + ring + 0.05);
   }
 }
+
+/**
+ * The hunt's ostinato: two bells a semitone apart, struck over and over like a pulse that won't stop;
+ * every bar a dissonant bell chord slammed on top (minor-major seventh, diminished, a minor ninth).
+ */
+const OSTINATO: readonly number[] = [81, 82, 81, 82, 81, 82, 80, 82];
+const BELL_CHORDS: readonly number[][] = [
+  [81, 84, 88, 92], // Am(maj7)
+  [80, 83, 86, 89], // G#dim7
+  [81, 82, 88, 93], // A + Bb: a minor ninth, raw
+  [77, 81, 84, 88, 92], // F(maj7) over the A's pulse
+];
+let bellStep = 0;
+let bellBar = 0;
+/** He has seen you: the diminished chord, round and round, faster and faster. */
+const DREAD_BELLS: readonly number[] = [83, 86, 89, 92, 89, 86];
 
 /** He has seen you (the prologue's last turn): the bells speed up until the blow. */
 export function setDread(on: boolean): void {
@@ -549,18 +565,24 @@ function schedule(): void {
     }
   }
 
-  // Horror: reverberant bells — one now and then (sometimes two); with dread, faster and faster.
-  if (p.layer === 'horror' && !hush && now >= nextBellAt - 0.05) {
+  // Horror: bells in a long hall — a semitone pulse that never stops, chords slammed on it; with dread, faster
+  // (scheduled a little ahead: faster than the scheduler ticks).
+  while (p.layer === 'horror' && !hush && nextBellAt < now + 0.2) {
     const at = Math.max(now, nextBellAt);
     if (dread > 0) {
-      // He has seen you: the same two bells, a semitone apart, faster and faster.
-      bell(at, 0.11, dread % 2 ? 85 : 86);
+      bell(at, 0.1, DREAD_BELLS[dread % DREAD_BELLS.length]);
       dread++;
-      nextBellAt = at + Math.max(0.14, 0.7 * Math.pow(0.86, dread));
+      nextBellAt = at + Math.max(0.09, 0.5 * Math.pow(0.9, dread));
     } else {
-      bell(at, 0.08);
-      if (Math.random() < 0.35) bell(at + 0.45, 0.06);
-      nextBellAt = at + 2.2 + Math.random() * 2.6;
+      // The pulse: steady, a little too fast for comfort; on each bar's first beat, a chord slammed on top.
+      const k = bellStep % OSTINATO.length;
+      bell(at, k % 2 ? 0.05 : 0.065, OSTINATO[k]);
+      if (k === 0) {
+        BELL_CHORDS[bellBar % BELL_CHORDS.length].forEach((m) => bell(at, 0.045, m));
+        bellBar++;
+      }
+      bellStep++;
+      nextBellAt = at + 0.3;
     }
   }
 

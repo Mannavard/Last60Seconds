@@ -78,7 +78,17 @@ const later = (ms: number, fn: () => void) => window.setTimeout(fn, ms);
 export const sfx = {
   step: (v = 1) => { noise(0.09, 0.45 * v, 220); tone(55, 0.08, 'sine', 0.16 * v); },
   drag: () => noise(0.22, 0.22, 500),
-  heart: (v = 1) => { tone(52, 0.12, 'sine', 0.32 * v); later(150, () => tone(46, 0.1, 'sine', 0.22 * v)); },
+  /** Lub-dub: the deep part, and a thump around 100 Hz that small speakers can still play. */
+  heart: (v = 1) => {
+    const beat = (k: number) => {
+      tone(52, 0.13, 'sine', 0.3 * v * k);
+      tone(96, 0.1, 'sine', 0.26 * v * k, -40);
+      tone(150, 0.05, 'triangle', 0.08 * v * k, -70);
+      noise(0.05, 0.12 * v * k, 240);
+    };
+    beat(1);
+    later(150, () => beat(0.7));
+  },
   stab: () => { noise(0.3, 0.6, 2600); tone(200, 0.35, 'sawtooth', 0.1, -170); },
   creak: () => tone(320, 0.9, 'sawtooth', 0.03, -220),
   sniff: () => { noise(0.15, 0.15, 1200); later(220, () => noise(0.15, 0.15, 1200)); },

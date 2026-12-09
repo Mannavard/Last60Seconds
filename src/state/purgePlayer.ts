@@ -246,7 +246,7 @@ export async function playPurge(opts: { prologue?: boolean } = {}): Promise<void
     while (beating && my === token) {
       const d = dist();
       // In the prologue the heart is the loudest thing in the house once he is close.
-      if (!ghost.value && !holding) sfx.heart(opts.prologue ? (d < 4 ? 2.6 : d < 7 ? 1.9 : d < 11 ? 1.1 : 0.5) : d < 4 ? 1 : d < 9 ? 0.7 : 0.4);
+      if (!ghost.value && (!holding || opts.prologue)) sfx.heart(opts.prologue ? (d < 4 ? 2.6 : d < 7 ? 1.9 : d < 11 ? 1.1 : 0.5) : d < 4 ? 1 : d < 9 ? 0.7 : 0.4);
       await wait(d < 3 ? 280 : d < 6 ? 420 : d < 10 ? 600 : 850, my);
     }
   })();
@@ -578,7 +578,7 @@ export async function playPurge(opts: { prologue?: boolean } = {}): Promise<void
       case 'walk': {
         const beats = new Map((step.beats ?? []).map((b) => [b.at, b]));
         // With the house alight behind him he runs the whole way (the brawler only the last tiles).
-        const rushFrom = clock !== null ? 0 : step.rush ? step.path.length - 4 : Infinity;
+        const rushFrom = clock !== null || step.dash ? 0 : step.rush ? step.path.length - 4 : Infinity;
         const creep = step.creep ? SUSPICION[killer.pattern].creep : 1;
         const toward = typeof step.toward === 'number' ? step.toward : null;
         if (step.creep) focus.value = 0.5;
@@ -696,13 +696,14 @@ export async function playPurge(opts: { prologue?: boolean } = {}): Promise<void
         focus.value = 0.6;
         if (step.slow) {
           // Stopped dead, back to you — a breath — then he turns round, slowly, and narrows his eyes.
-          if (opts.prologue && mine) setDread(true);
           const to = angleTo(step.spot);
           // Already facing it (a dead end): first he looks the other way, over the room.
           if (Math.abs(norm(facing.value - to)) < 70 && !(await turnTo(to + 160, 800))) return;
           if (!(await wait(900, my))) return;
+          // The moment he looks your way, the music starts to race.
+          if (opts.prologue && mine) setDread(true);
           sfx.board();
-          if (!(await turnTo(to, 1600))) return;
+          if (!(await turnTo(to, 1800))) return;
           hunterPose.value = 'lean';
           focus.value = 1;
           if (!(await wait(1300, my))) return;

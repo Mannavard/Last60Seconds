@@ -99,12 +99,16 @@ export function begin(): void {
   later(5000, () => (thought.value = ['О нет…', 'он уже здесь…', 'Мне нужно спрятаться!']));
   later(5600, () => {
     stage.value = 'pick';
-    // While you choose, the door keeps taking blows: faster and faster.
-    let at = 900;
-    for (let k = 0, gap = 1500; k < 12; k++, gap = Math.max(450, gap * 0.85)) {
-      blow(at, 0.8 + Math.random() * 0.35);
-      at += gap;
-    }
+    // While you choose, the door keeps taking blows — faster, then on and on, until you hide.
+    let gap = 1500;
+    const next = () => later(gap, () => {
+      if (stage.value !== 'pick') return;
+      sfx.bang(0.8 + Math.random() * 0.35);
+      bang.value++;
+      gap = Math.max(700, gap * 0.88) * (0.8 + Math.random() * 0.5);
+      next();
+    });
+    next();
   });
 }
 

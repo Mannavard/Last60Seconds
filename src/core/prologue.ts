@@ -40,28 +40,42 @@ function decoys(night: NightState, player: number): number[] {
   return picked;
 }
 
-/** A tile a few steps past `at`, going on away from `from`: where he stops after passing you. */
-function pastPoint(night: NightState, at: Point, from: Point): Point | null {
-  const { house } = night;
-  const dAt = distanceMap(house, at);
+/**
+ * Where he stops on his way out: past your hiding place at a distance (4–6 steps from it), heading for the
+ * door — as if he were leaving. The path there, from `from`.
+ */
+function wayOut(night: NightState, from: Point, player: number): Point[] | null {
+  const { house, spots } = night;
+  const near = spots[player].adj.map((p) => distanceMap(house, p));
+  const dMe = (p: Point) => Math.min(...near.map((d) => (d[p.y][p.x] < 0 ? Infinity : d[p.y][p.x])));
+  const dOut = distanceMap(house, house.entry);
   const dFrom = distanceMap(house, from);
-  const base = dFrom[at.y][at.x];
-  let best: Point | null = null;
-  let bestScore = Infinity;
+  // The tile he passes you at: 3–5 steps off, on the way from where he is to the door.
+  let pass: Point | null = null;
+  let best = Infinity;
   for (let y = 0; y < house.h; y++) {
     for (let x = 0; x < house.w; x++) {
-      if (!isWalkable(house, x, y)) continue;
-      const d = dAt[y][x];
-      if (d < 2 || d > 3 || dFrom[y][x] <= base + 1) continue;
-      // Straight on, not round a corner: the farther from where he came, the better.
-      const score = d - dFrom[y][x] * 0.5;
-      if (score < bestScore) {
-        bestScore = score;
-        best = { x, y };
+      if (!isWalkable(house, x, y) || dFrom[y][x] < 0 || dOut[y][x] < 0) continue;
+      const m = dMe({ x, y });
+      if (m < 3 || m > 5) continue;
+      const score = dFrom[y][x] + dOut[y][x] + Math.abs(m - 4) * 2;
+      if (score < best) {
+        best = score;
+        pass = { x, y };
       }
     }
   }
-  return best;
+  if (!pass) return null;
+  const toPass = findPath(house, from, [pass]) ?? [];
+  const toDoor = findPath(house, pass, [house.entry]) ?? [];
+  // On past it a few steps, getting farther from you — then he stops.
+  const on: Point[] = [];
+  for (const p of toDoor) {
+    // Never closer than three steps: he is walking away from it, not up to it.
+    if (on.length >= 4 || dMe(p) > 6 || dMe(p) < 3) break;
+    on.push(p);
+  }
+  return [...toPass, ...on];
 }
 
 export interface PrologueHunt {
@@ -84,27 +98,14 @@ export function prologueHunt(night: NightState, killer: Killer, seed: string): P
   let pos: Point = house.entry;
   for (const st of script) if (st.kind === 'walk' && st.path.length) pos = st.path[st.path.length - 1];
   const order = targets.length + 1;
-  const toMe = findPath(house, pos, spots[player].adj) ?? [];
-  const beside = toMe.length ? toMe[toMe.length - 1] : pos;
-  const past = pastPoint(night, beside, pos);
-  const on = past ? findPath(house, beside, [past]) : null;
-  if (on && on.length) {
-    // Right past you, a couple of steps on — he stops, slowly turns back, narrows his eyes… and in two
-    // quick steps he is there.
-    script.push({ kind: 'walk', path: [...toMe, ...on], toward: player });
-    script.push({ kind: 'lookback', spot: player, slow: true });
-    const back = findPath(house, on[on.length - 1], spots[player].adj) ?? [];
-    if (back.length) script.push({ kind: 'walk', path: back, toward: player, rush: true });
-  } else if (toMe.length >= 4) {
-    // A dead end — nothing to walk past: he comes in, stops two steps short with his back half to it…
-    // turns, slowly — and two quick steps.
-    const stop = toMe.length - 3;
-    script.push({ kind: 'walk', path: toMe.slice(0, stop + 1), toward: player });
-    script.push({ kind: 'lookback', spot: player, slow: true });
-    script.push({ kind: 'walk', path: toMe.slice(stop + 1), toward: player, rush: true });
-  } else if (toMe.length) {
-    script.push({ kind: 'walk', path: toMe, toward: player, rush: true });
-  }
+  // As if leaving: past your place at a distance, a few steps on — he stops, slowly turns to look at it,
+  // narrows his eyes… and comes at it fast.
+  const out = wayOut(night, pos, player);
+  const stop = out && out.length ? out[out.length - 1] : pos;
+  if (out && out.length) script.push({ kind: 'walk', path: out, toward: 'exit' });
+  script.push({ kind: 'lookback', spot: player, slow: true });
+  const back = findPath(house, stop, spots[player].adj) ?? [];
+  if (back.length) script.push({ kind: 'walk', path: back, toward: player, dash: true });
   script.push({ kind: 'strike', spot: player, order, sure: true });
   const outcome: NightOutcome = { survived: false, caughtInOpen: false, killedAtOrder: order, foundEvidence: false, clues: 0, notes: 0, seen: 0 };
   return { plan: { ...plan, targets: [...targets, player] }, script, outcome };

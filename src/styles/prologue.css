@@ -14,6 +14,12 @@
 /* Pick: every hiding place breathes in blue; the one under the finger flares. */
 .prologue.prologue--pick .pin { opacity: 1; pointer-events: auto; cursor: pointer; }
 .prologue.prologue--pick .pin::after { border-color: #4da3ff !important; border-width: 3px; animation: prologue-breathe-blue 1.1s ease-in-out infinite; }
+.prologue.prologue--pick .pin::before {
+  content: attr(data-name); position: absolute; left: 50%; bottom: calc(100% + 5px); top: auto; right: auto; transform: translateX(-50%);
+  background: rgba(5, 4, 14, 0.88); color: #cfe4ff; border: 1px solid rgba(77, 163, 255, 0.6); padding: 1px 5px;
+  font-family: var(--font-body); font-size: 12px; line-height: 1.4; white-space: nowrap; pointer-events: none; z-index: 2;
+}
+.prologue.prologue--pick .pin:hover::before { color: #fff; border-color: #fff; z-index: 3; }
 .prologue.prologue--pick .pin:hover::after { border-color: #fff !important; box-shadow: 0 0 14px rgba(255, 255, 255, 0.7) !important; animation: none; }
 @keyframes prologue-breathe-blue {
   0%, 100% { box-shadow: 0 0 0 2px #000, 0 0 6px rgba(77, 163, 255, 0.5); opacity: 0.6; }

@@ -225,7 +225,7 @@ export type PurgeStep =
    * `rush`: he runs the last tiles (the brawler). `beats`: where he stops on the way and why —
    * presentation only, the outcome never depends on them.
    */
-  | { kind: 'walk'; path: Point[]; toward: number | 'exit'; rush?: boolean; creep?: boolean; beats?: WalkBeat[] }
+  | { kind: 'walk'; path: Point[]; toward: number | 'exit'; rush?: boolean; creep?: boolean; beats?: WalkBeat[]; dash?: boolean }
   /**
    * «Подозрение»: he stops dead, the torch on a spot; `startle` — a jolt (not the pedant's calm turn).
    * A `creep` walk up to it follows, then he leans in and thinks (`doubt` on the sniff / doubt / strike).

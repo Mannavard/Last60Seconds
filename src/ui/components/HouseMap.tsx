@@ -238,6 +238,7 @@ export function HouseMap() {
               class={cls.join(' ')}
               style={{ left: pct(s.x, house.w), top: pct(s.y, house.h), width: pct(s.w, house.w), height: pct(s.h, house.h) }}
               aria-label={`Укрытие ${s.index + 1}: ${s.template.name}`}
+              data-name={s.template.name}
               onClick={() => (prologueOn.value ? pickSpot(s.index) : choose(s.index))}
               onPointerEnter={() => (hovered.value = s.index)}
               onPointerLeave={() => (hovered.value = null)}
