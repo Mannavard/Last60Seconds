@@ -68,15 +68,20 @@ const turned = (g: Ctx, cx: number, cy: number, deg: number, draw: (q: Ctx) => v
 /** How far a thing is turned in each state (pictures, chairs). */
 const TILT: Partial<Record<LureState, number>> = { askew: 13, crooked: -15 };
 const tiltOf = (s: LureState) => TILT[s] ?? 0;
-/** A chair is the same chair, only turned a little (nearest neighbour, so it stays crisp). */
-const CHAIR_TILT: Partial<Record<LureState, number>> = { askew: 17 };
+/** A chair is the same chair, only turned a little: the plain shape rotated as a whole, edges smooth. */
+const CHAIR_TILT: Partial<Record<LureState, number>> = { askew: 14 };
 const chairTilt = (s: LureState) => CHAIR_TILT[s] ?? 0;
 
 const chair = (g: Ctx, w: number, h: number, deg: number) => {
-  turned(g, w / 2, h / 2, deg, (q) => {
-    px(q, '#4a2e18', 2, 1, w - 4, 3);
-    px(q, '#7a4e2a', 3, 4, w - 6, h - 6);
-  });
+  g.save();
+  g.translate(w / 2, h / 2);
+  g.rotate((deg * Math.PI) / 180);
+  g.translate(-w / 2, -h / 2);
+  g.fillStyle = '#4a2e18';
+  g.fillRect(2, 1, w - 4, 3);
+  g.fillStyle = '#7a4e2a';
+  g.fillRect(3, 4, w - 6, h - 6);
+  g.restore();
 };
 
 /**
