@@ -68,8 +68,8 @@ let nextAt = 0;
 let step = 0;
 let nextPulseAt = 0;
 let nextScrapeAt = 0;
-/** Horror: the high string stabs. `dread` — he has seen you: they come faster and faster; `hush` — after the last boom, nothing. */
-let nextStabAt = 0;
+/** Horror: the bells. `dread` — he has seen you: they come faster and faster; `hush` — after the last boom, nothing. */
+let nextBellAt = 0;
 let dread = 0;
 let hush = false;
 /** 0..1: how close he is to the door (hide phase) — speeds the pulse up. */
@@ -419,44 +419,64 @@ function screech(at: number, vol: number): void {
   }
 }
 
-/**
- * The stab: high strings hit hard with the bow — a sharp shriek that bends up and dies fast («хьють»).
- * Goes past the room's lowpass, so it stays bright.
- */
-function stab(at: number, vol: number): void {
+/** A long dark hall: a convolution reverb from decaying noise, made once. */
+let hall: AudioNode | null = null;
+function hallIn(): AudioNode | null {
   const a = audioContext();
-  if (!a || !master) return;
-  const hp = a.createBiquadFilter();
-  hp.type = 'highpass';
-  hp.frequency.value = 700;
-  const g = a.createGain();
-  g.gain.setValueAtTime(0, at);
-  g.gain.linearRampToValueAtTime(vol, at + 0.012);
-  g.gain.exponentialRampToValueAtTime(vol * 0.35, at + 0.12);
-  g.gain.exponentialRampToValueAtTime(0.0001, at + 0.42);
-  hp.connect(g).connect(master);
-  const root = rngPick([86, 87, 88]);
-  for (const [m, det] of [[root, -8], [root + 1, 6], [root + 13, 0]] as const) {
-    const o = a.createOscillator();
-    o.type = 'sawtooth';
-    o.frequency.setValueAtTime(hz(m - 1.5), at);
-    o.frequency.exponentialRampToValueAtTime(hz(m), at + 0.07);
-    o.detune.value = det;
-    const og = a.createGain();
-    og.gain.value = m > root + 2 ? 0.25 : 0.5;
-    o.connect(og).connect(hp);
-    o.start(at);
-    o.stop(at + 0.45);
+  if (!a || !master) return null;
+  if (hall) return hall;
+  const len = Math.floor(a.sampleRate * 4.5);
+  const ir = a.createBuffer(2, len, a.sampleRate);
+  for (let c = 0; c < 2; c++) {
+    const d = ir.getChannelData(c);
+    for (let k = 0; k < len; k++) d[k] = (Math.random() * 2 - 1) * Math.pow(1 - k / len, 3.2);
   }
-  // The bow's scrape at the attack.
-  noiseHit(at, 0.08, vol * 0.5, 3200, 2600, 3);
+  const conv = a.createConvolver();
+  conv.buffer = ir;
+  const wet = a.createGain();
+  wet.gain.value = 0.9;
+  conv.connect(wet).connect(master);
+  hall = conv;
+  return hall;
 }
 
-/** He has seen you (the prologue's last turn): the stabs speed up until the blow. */
+/** Bell partials (a small bell's out-of-tune overtones): ratio, loudness, how long it rings. */
+const BELL: readonly [number, number, number][] = [[0.5, 0.35, 3.2], [1, 1, 2.6], [1.19, 0.5, 1.8], [1.56, 0.4, 1.4], [2, 0.3, 1.1], [2.74, 0.22, 0.8], [3.76, 0.12, 0.5]];
+/** The bells: a few high notes, close and wrong together (a tritone, a minor second). */
+const BELL_NOTES: readonly number[] = [79, 80, 85, 86, 91];
+
+/** A small bell struck somewhere in the dark, ringing into a long hall. */
+function bell(at: number, vol: number, midi = rngPick(BELL_NOTES)): void {
+  const a = audioContext();
+  const room = hallIn();
+  if (!a || !master || !room) return;
+  const f0 = hz(midi);
+  const out = a.createGain();
+  out.gain.value = 1;
+  const dry = a.createGain();
+  dry.gain.value = 0.35;
+  out.connect(dry).connect(master);
+  out.connect(room);
+  for (const [ratio, v, ring] of BELL) {
+    const o = a.createOscillator();
+    o.type = 'sine';
+    o.frequency.value = f0 * ratio;
+    o.detune.value = (Math.random() * 2 - 1) * 6;
+    const g = a.createGain();
+    g.gain.setValueAtTime(0, at);
+    g.gain.linearRampToValueAtTime(vol * v, at + 0.004);
+    g.gain.exponentialRampToValueAtTime(0.0001, at + ring);
+    o.connect(g).connect(out);
+    o.start(at);
+    o.stop(at + ring + 0.05);
+  }
+}
+
+/** He has seen you (the prologue's last turn): the bells speed up until the blow. */
 export function setDread(on: boolean): void {
   dread = on ? 1 : 0;
   const a = audioContext();
-  if (on && a) nextStabAt = a.currentTime + 0.05;
+  if (on && a) nextBellAt = a.currentTime + 0.05;
 }
 
 /** The blow: one huge boom — and the music stops dead. */
@@ -529,17 +549,18 @@ function schedule(): void {
     }
   }
 
-  // Horror: the high stabs — one now and then (sometimes two); with dread, faster and faster.
-  if (p.layer === 'horror' && !hush && now >= nextStabAt - 0.05) {
-    const at = Math.max(now, nextStabAt);
+  // Horror: reverberant bells — one now and then (sometimes two); with dread, faster and faster.
+  if (p.layer === 'horror' && !hush && now >= nextBellAt - 0.05) {
+    const at = Math.max(now, nextBellAt);
     if (dread > 0) {
-      stab(at, 0.16);
+      // He has seen you: the same two bells, a semitone apart, faster and faster.
+      bell(at, 0.11, dread % 2 ? 85 : 86);
       dread++;
-      nextStabAt = at + Math.max(0.13, 0.62 * Math.pow(0.86, dread));
+      nextBellAt = at + Math.max(0.14, 0.7 * Math.pow(0.86, dread));
     } else {
-      stab(at, 0.1);
-      if (Math.random() < 0.3) stab(at + 0.28, 0.08);
-      nextStabAt = at + 1.6 + Math.random() * 1.8;
+      bell(at, 0.08);
+      if (Math.random() < 0.35) bell(at + 0.45, 0.06);
+      nextBellAt = at + 2.2 + Math.random() * 2.6;
     }
   }
 
