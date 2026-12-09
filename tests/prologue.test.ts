@@ -16,7 +16,7 @@ describe('prologue', () => {
         n.playerSpot = p;
         const { script, outcome } = prologueHunt(n, PROLOGUE_KILLER, `t${p}`);
         const strikes = script.filter((s) => s.kind === 'strike');
-        expect(strikes.length).toBeGreaterThanOrEqual(3);
+        expect(strikes.length).toBeGreaterThanOrEqual(7);
         const last = script[script.length - 1];
         expect(last.kind === 'strike' && last.spot === p).toBe(true);
         // Nobody hits you before the end.

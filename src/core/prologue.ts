@@ -22,15 +22,16 @@ const spotDist = (dist: number[][], s: NightSpot): number =>
   Math.min(...s.adj.map((p) => (dist[p.y][p.x] < 0 ? Infinity : dist[p.y][p.x])));
 
 /**
- * The places he hits before yours: the two nearest the door, then the one closest to you on the far side
- * (so his last walk takes him past you). Never yours.
+ * The places he hits before yours — six of them, long enough to believe he has gone past you: the nearest
+ * the door first, and last the one closest to you on the far side (so his last walk takes him past you).
+ * Never yours.
  */
 function decoys(night: NightState, player: number): number[] {
   const { house, spots } = night;
   const fromDoor = distanceMap(house, house.entry);
   const far = (i: number) => spotDist(fromDoor, spots[i]);
   const others = spots.map((s) => s.index).filter((i) => i !== player && Number.isFinite(far(i))).sort((a, b) => far(a) - far(b));
-  const picked = others.slice(0, 2);
+  const picked = others.slice(0, 5);
   const mine = far(player);
   const atMe = distanceMap(house, spots[player].adj[0]);
   const beyond = others.filter((i) => !picked.includes(i) && far(i) > mine).sort((a, b) => spotDist(atMe, spots[a]) - spotDist(atMe, spots[b]));
