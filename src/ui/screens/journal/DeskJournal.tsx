@@ -18,6 +18,7 @@ import { TAG_NAMES, type TagId } from '../../../data/tags';
 import { LAYERS, LAYER_NAMES, SUSPECT_LAYERS, TRAITS, type LayerId, type TraitDef } from '../../../data/traits';
 import { spriteUrl } from '../../../render/sprites';
 import { toggleLook, toggleMark } from '../../../state/run';
+import { lessonHeld } from '../../../state/tutorial';
 import { EvidenceCard } from '../../components/EvidenceCard';
 import { labShort } from '../../components/LabPaper';
 
@@ -171,12 +172,13 @@ export function DeskSignSheets({ r }: { r: Run }) {
             {(r.pool[l] as readonly string[]).map((id) => {
               const m = markOf(cs, l, id);
               const def = traitDef(l, id);
+              const held = !locked && lessonHeld(cs, l, id);
               return (
                 <button
                   key={id}
                   type="button"
-                  class={`jd-line${m ? ` jd-line--${m}` : ''}${locked ? ' jd-line--locked' : ''}`}
-                  disabled={locked}
+                  class={`jd-line${m ? ` jd-line--${m}` : ''}${locked ? ' jd-line--locked' : ''}${held ? ' jd-line--held' : ''}`}
+                  disabled={locked || held}
                   aria-label={`${cap(def.desc)}: ${m === 'yes' ? 'видел' : m === 'no' ? 'исключено' : 'не отмечено'}`}
                   onClick={() => toggleMark(l, id)}
                 >
@@ -193,15 +195,17 @@ export function DeskSignSheets({ r }: { r: Run }) {
         <span class="jd-pin" />
         {LOOK_IDS.map((l) => {
           return (
-            <Fragment key={l}>
+            <div key={l} class="jd-ss__look" data-layer={l}>
               <h4>{LOOK_HEADS[l]}</h4>
               {LOOKS[l].map((v) => {
                 const m = lookMark(cs, l, v);
+                const held = lessonHeld(cs, l, v);
                 return (
                   <button
                     key={v}
                     type="button"
-                    class={`jd-line${m ? ` jd-line--${m}` : ''}`}
+                    class={`jd-line${m ? ` jd-line--${m}` : ''}${held ? ' jd-line--held' : ''}`}
+                    disabled={held}
                     aria-label={`${cap(LOOK_NAMES[l][v])}: ${markWord(m)}`}
                     onClick={() => toggleLook(l, v)}
                   >
@@ -210,7 +214,7 @@ export function DeskSignSheets({ r }: { r: Run }) {
                   </button>
                 );
               })}
-            </Fragment>
+            </div>
           );
         })}
       </div>

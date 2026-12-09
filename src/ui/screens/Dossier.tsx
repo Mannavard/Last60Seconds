@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
-import { coach, coachTry, journalTab } from '../../state/tutorial';
+import { coach, coachTry, journalTab, lessonHeld } from '../../state/tutorial';
 import { contradicts, fitsJournal, foundNotes, hintsAt, inPlay, isCleared, isLocked, knownTrait, lookMark, LOOKS, markOf, pickedTrait, profileMatch, weaponAt, type LookId, type Suspect } from '../../core/caseGen';
 import { LOOK_HEADS, LOOK_NAMES, looksLine } from '../../data/suspects';
 import { isLastNight } from '../../core/run';
@@ -534,12 +534,13 @@ export function Dossier() {
                 const m = markOf(cs, l, id);
                 const locked = isLocked(cs, l);
                 const def = traitDef(l, id);
+                const held = !locked && lessonHeld(cs, l, id);
                 return (
                   <button
                     key={id}
                     type="button"
-                    class={`sign${m ? ` sign--${m}` : ''}${locked ? ' sign--locked' : ''}`}
-                    disabled={locked}
+                    class={`sign${m ? ` sign--${m}` : ''}${locked ? ' sign--locked' : ''}${held ? ' sign--held' : ''}`}
+                    disabled={locked || held}
                     aria-label={`${cap(def.desc)}: ${m === 'yes' ? 'видел' : m === 'no' ? 'исключено' : 'не отмечено'}`}
                     onClick={() => toggleMark(l, id)}
                   >
@@ -556,11 +557,13 @@ export function Dossier() {
               <span class="signs__head">{LOOK_HEADS[l]}</span>
               {LOOKS[l].map((v) => {
                 const m = lookMark(cs, l, v);
+                const held = lessonHeld(cs, l, v);
                 return (
                   <button
                     key={v}
                     type="button"
-                    class={`sign${m ? ` sign--${m}` : ''}`}
+                    class={`sign${m ? ` sign--${m}` : ''}${held ? ' sign--held' : ''}`}
+                    disabled={held}
                     aria-label={`${cap(LOOK_NAMES[l][v])}: ${m === 'yes' ? 'видел' : m === 'no' ? 'исключено' : 'не отмечено'}`}
                     onClick={() => toggleLook(l, v)}
                   >

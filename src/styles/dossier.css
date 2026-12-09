@@ -92,6 +92,8 @@
 .sign--no .sign__text { text-decoration: line-through; }
 .sign--no .sign__box { color: var(--red); border-color: var(--red-dark); }
 .sign--locked { cursor: default; }
+.sign--held { cursor: default; }
+.sign--held:not(.sign--yes) { opacity: .45; }
 .sign--locked.sign--yes { border-color: var(--ok); }
 .sign--locked.sign--yes .sign__box { border-color: var(--ok); color: var(--ok); }
 .sign--locked.sign--no { opacity: 0.5; }

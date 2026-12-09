@@ -1,6 +1,7 @@
 import { computed, effect, signal } from '@preact/signals';
 import { fearedSafeSpot, planPurge } from '../core/killer';
-import { inPlay, knownTrait, markOf, pickedLook } from '../core/caseGen';
+import { inPlay, knownTrait, lookMark, markOf, pickedLook, type CaseState } from '../core/caseGen';
+import type { LayerId } from '../data/traits';
 import { COACH, TOUR } from '../data/tutorial';
 import { progress } from './progress';
 import { route } from '../ui/router';
@@ -69,7 +70,10 @@ const UNTIL: Record<string, () => boolean> = {
     const cs = run.value?.cs;
     return Boolean(cs && markOf(cs, 'sense', 'ear') === 'yes' && markOf(cs, 'phobia', 'lame') === 'yes');
   },
-  'j-height': () => Boolean(run.value && pickedLook(run.value.cs, 'height')),
+  'j-height': () => {
+    const cs = run.value?.cs;
+    return Boolean(cs && pickedLook(cs, 'height') === cs.suspects[cs.killerIndex].height);
+  },
   'j-board': () => journalTab.value === 'board',
   'j-next': () => route.value.id === 'night',
   'n2-uv': () => uvRoom.value !== null,
@@ -119,6 +123,23 @@ const UNTIL: Record<string, () => boolean> = {
   },
   'j-arrest': () => route.value.id !== 'dossier' && route.value.id !== 'interrogation',
 };
+/** Tips that ask for exact marks on the signs: [layer, line] pairs. While one is open, only those lines take a tap. */
+const WANT: Record<string, (cs: CaseState) => readonly (readonly [string, string])[]> = {
+  'j-mark': () => [['sense', 'ear'], ['phobia', 'lame']],
+  'j-height': (cs) => [['height', cs.suspects[cs.killerIndex].height ?? '']],
+};
+/**
+ * The lesson holds this sign line still: a tip asks for other marks (a wrong tap would break the lesson),
+ * or this one is already marked as asked.
+ */
+export function lessonHeld(cs: CaseState, layer: string, id: string): boolean {
+  const want = coach.value && run.value?.tutorial ? WANT[coach.value]?.(cs) : undefined;
+  if (!want) return false;
+  if (!want.some(([l, v]) => l === layer && v === id)) return true;
+  const m = layer === 'height' || layer === 'sex' ? lookMark(cs, layer, id) : markOf(cs, layer as LayerId, id);
+  return m === 'yes';
+}
+
 /** The open task is done (the coach ticks it off and moves on). */
 export function taskDone(id: string): boolean {
   return Boolean(UNTIL[id]?.());
