@@ -399,7 +399,6 @@
 .cl-mini.cl--extra { background: #a89a74; }
 /* A closed case reopened: the result tab and a stamp on the brief. */
 .k-b2__tab--end { background: #ece6d6; }
-.k-closed-stamp { position: absolute; right: 18px; top: 46px; font-size: 22px; transform: rotate(-8deg); z-index: 2; }
 .k-end .k-sheet { display: flex; flex-direction: column; gap: 6px; }
 .k-end__who { position: relative; }
 .k-end__line { display: flex; justify-content: space-between; gap: 12px; border-bottom: 1px solid #b8ab90; padding: 3px 0; font-size: 13.5px; }
