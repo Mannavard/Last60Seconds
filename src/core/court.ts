@@ -204,7 +204,7 @@ export function pieceBurnt(house: House, fire: readonly (readonly number[])[], p
 function examineBurnt(cs: CaseState, piece: ScenePiece, base: Omit<LabResult, 'kind' | 'text'>, rng: Rng | undefined, handled: readonly Handled[]): LabResult {
   const hand = handled.find((x) => samePiece(x.piece, piece));
   const sooted = FIREPROOF_PIECES.has(piece.kind) ? SOOTED_TEXT : BURNT_TEXT;
-  if (!hand || !cs.mo || hand.after === 'gone' || (hand.act === 'brush' && hand.kind !== 'chair') || !FIREPROOF_LURES.includes(hand.kind)) {
+  if (!hand || !cs.mo || hand.after === 'gone' || hand.act === 'brush' || !FIREPROOF_LURES.includes(hand.kind)) {
     return { ...base, kind: 'none', text: hand && FIREPROOF_LURES.includes(hand.kind) ? SOOTED_TEXT : sooted };
   }
   const where = LURE_WHERE[hand.kind];
@@ -243,7 +243,7 @@ export function examine(
     // Something about the house he handled on his way (core/lures.ts).
     if (hand.after === 'gone') return { ...base, kind: 'none', text: 'в пыли на столе — чистый прямоугольник: лежавшие тут бумаги унесли. Отпечатков нет.' };
     // Knocked with a shoulder in passing: no hand ever touched it.
-    if (hand.act === 'brush' && hand.kind !== 'chair') {
+    if (hand.act === 'brush') {
       return { ...base, kind: 'none', text: 'вещь сбита с места, но отпечатков на ней нет — задели плечом или локтем.' };
     }
     const where = LURE_WHERE[hand.kind];

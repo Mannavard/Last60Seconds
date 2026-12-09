@@ -1,7 +1,7 @@
 /**
  * The small things about the house (core/lures.ts), drawn over the furniture in its own frame — the wall at
  * the top, the way render/furniture.ts draws it — in the state they are in now. While he handles one, `anim`
- * eases it from how it was to how it is: a picture swings straight, a chair tips over, a photo goes down.
+ * eases it from how it was to how it is: a picture swings straight, a photo goes down.
  * `glow`: only what gives off light (a radio's dial, a street light through the window), drawn over the dark.
  */
 import type { Lure } from '../core/lures';
@@ -65,25 +65,9 @@ const turned = (g: Ctx, cx: number, cy: number, deg: number, draw: (q: Ctx) => v
   g.drawImage(dst, Math.round(cx - S / 2), Math.round(cy - S / 2));
 };
 
-/** How far a thing is turned in each state (pictures, chairs). */
+/** How far a thing is turned in each state (pictures). */
 const TILT: Partial<Record<LureState, number>> = { askew: 13, crooked: -15 };
 const tiltOf = (s: LureState) => TILT[s] ?? 0;
-/** A chair is the same chair, only turned a little: the plain shape rotated as a whole, edges smooth. */
-const CHAIR_TILT: Partial<Record<LureState, number>> = { askew: 14 };
-const chairTilt = (s: LureState) => CHAIR_TILT[s] ?? 0;
-
-const chair = (g: Ctx, w: number, h: number, deg: number) => {
-  g.save();
-  g.translate(w / 2, h / 2);
-  g.rotate((deg * Math.PI) / 180);
-  g.translate(-w / 2, -h / 2);
-  g.fillStyle = '#4a2e18';
-  g.fillRect(2, 1, w - 4, 3);
-  g.fillStyle = '#7a4e2a';
-  g.fillRect(3, 4, w - 6, h - 6);
-  g.restore();
-};
-
 /**
  * Where on its piece a thing stands (canonical frame: the wall at the top, render/furniture.ts): a free
  * stretch of the top, clear of what the piece's own painter puts there (the dresser's trinkets, the desk's
@@ -276,12 +260,6 @@ function paintOne(g: Ctx, l: Lure, s: LureState, glow: boolean, from?: LureState
           px(q, '#4f7a3c', cx - 3, -2, 7, 1);
           px(q, '#e8c060', cx + 1, -3, 1, 1);
         });
-        return;
-      }
-      case 'chair': {
-        if (glow) return;
-        const deg = from !== undefined ? chairTilt(from) + (chairTilt(s) - chairTilt(from)) * k : chairTilt(s);
-        chair(g, w, h, deg);
         return;
       }
     }

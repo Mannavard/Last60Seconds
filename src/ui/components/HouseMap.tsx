@@ -68,8 +68,7 @@ export function HouseMap() {
   useEffect(() => {
     const c = canvas.current;
     if (!c) return;
-    // A chair that is one of tonight's things is drawn by the things' layer: it may get moved.
-    const img = renderHouse(house, (n.lures ?? []).filter((l) => l.kind === 'chair').map((l) => l.piece));
+    const img = renderHouse(house);
     c.width = img.width;
     c.height = img.height;
     c.getContext('2d')!.drawImage(img, 0, 0);

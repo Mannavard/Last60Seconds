@@ -17,7 +17,7 @@ export interface Lure {
   piece: ScenePiece;
   /** Floor beside the piece: where he stands to handle it. */
   adj: Point[];
-  /** How it is when the night starts: a crooked picture, a pulled-out chair (`askew`) — or as it should be. */
+  /** How it is when the night starts: a crooked picture (`askew`) — or as it should be. */
   start: LureState;
   /** Where on the piece it stands, 0..1 along the wall (drawing only). */
   along: number;
@@ -31,22 +31,21 @@ export interface LureReaction {
 
 /**
  * How this killer reacts to a thing (or null: it means nothing to him). His habit first — the brawler
- * knocks a chair over whatever his sense — then his sense.
+ * knocks a picture or a photo in passing whatever his sense — then his sense.
  */
 export function reaction(killer: Killer, lure: Pick<Lure, 'kind' | 'start'>): LureReaction | null {
   const { kind, start } = lure;
   const p = killer.pattern;
   if (p === 'brawler') {
-    if (kind === 'chair') return { act: 'brush', after: 'askew' };
     if (kind === 'picture' && start !== 'askew') return { act: 'brush', after: 'crooked' };
     if (kind === 'photo') return { act: 'brush', after: 'down' };
   }
-  if (p === 'pedant' && (kind === 'picture' || kind === 'chair') && start === 'askew') return { act: 'touch', after: 'straight' };
+  if (p === 'pedant' && kind === 'picture' && start === 'askew') return { act: 'touch', after: 'straight' };
   if (p === 'sadist' && kind === 'photo') return { act: 'touch', after: 'down' };
   if (p === 'arson' && kind === 'letters') return { act: 'touch', after: 'gone' };
   if (!SENSE_LURES[killer.sense].includes(kind)) return null;
   const after: Record<LureKind, LureState> = {
-    radio: 'off', tap: 'off', gap: 'off', alarm: 'down', photo: 'down', letters: 'fanned', perfume: 'moved', flowers: 'moved', picture: 'straight', chair: 'straight',
+    radio: 'off', tap: 'off', gap: 'off', alarm: 'down', photo: 'down', letters: 'fanned', perfume: 'moved', flowers: 'moved', picture: 'straight',
   };
   return { act: 'touch', after: after[kind] };
 }
@@ -71,7 +70,7 @@ export function placeLures(rng: Rng, house: House, killer: Killer, avoid: SceneP
     if (!options.length) return false;
     const { piece, adj } = rng.pick(options);
     used.push(piece);
-    const tilts = kind === 'picture' || kind === 'chair';
+    const tilts = kind === 'picture';
     out.push({ kind, piece, adj, start: tilts && rng.chance(askew) ? 'askew' : 'still', along: 0.2 + rng.next() * 0.6 });
     return true;
   };
@@ -81,7 +80,7 @@ export function placeLures(rng: Rng, house: House, killer: Killer, avoid: SceneP
   for (let tries = 0; out.length < want && tries < 40; tries++) place(rng.pick(LURE_KINDS));
   // A pedant's own: let at least one of them hang crooked — or nothing in the house would ever pull him.
   if (killer.pattern === 'pedant') {
-    const his = out.filter((l) => l.kind === 'picture' || l.kind === 'chair');
+    const his = out.filter((l) => l.kind === 'picture');
     if (his.length && !his.some((l) => l.start === 'askew')) his[0].start = 'askew';
   }
   return rng.shuffle(out);

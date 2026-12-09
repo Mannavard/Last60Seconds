@@ -520,8 +520,7 @@ export async function playPurge(): Promise<void> {
         if (step.act === 'brush') {
           // He doesn't stop: a jolt, and it goes over.
           hunterPose.value = 'twitch';
-          if (l.kind === 'chair') sfx.knock();
-          else sfx.tidy();
+          sfx.tidy();
           if (!(await change(220))) return;
           hunterPose.value = '';
           const [seen, heard] = LURE_BRUSH[l.kind] ?? ['', ''];
@@ -544,9 +543,8 @@ export async function playPurge(): Promise<void> {
           else if (l.kind === 'gap') sfx.curtain();
           else if (l.kind === 'letters') sfx.pages();
           else if (l.kind === 'tap') sfx.tick();
-          else if (l.kind === 'chair') sfx.board();
           else sfx.tidy();
-          if (!(await change(l.kind === 'picture' || l.kind === 'chair' ? 520 : 320))) return;
+          if (!(await change(l.kind === 'picture' ? 520 : 320))) return;
           if (!(await wait(between([350, 600]), my))) return;
           const [tail, heard] = LURE_SOUND[`${l.kind}:${step.after}`] ?? ['', ''];
           const line = inView ? at + tail : heard;

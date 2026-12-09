@@ -31,7 +31,6 @@ const STATES: Record<LureKind, LureState[]> = {
   perfume: ['still', 'moved'],
   flowers: ['still', 'moved'],
   picture: ['still', 'askew', 'straight', 'crooked'],
-  chair: ['still', 'askew'],
 };
 
 /** A few real pieces of each kind from generated houses, one per wall side. */
@@ -91,8 +90,7 @@ for (const kind of LURE_KINDS) {
       row.append(b);
       const piece = { kind: d.id, x: d.x, y: d.y, w: d.w, h: d.h, side: d.side, roomId: d.roomId };
       const lure: Lure = { kind, piece, adj: [], start: 'still', along: 0.5 };
-      const skip = kind === 'chair' ? [piece] : [];
-      const base = renderHouse(house, skip);
+      const base = renderHouse(house);
       const bare = renderHouse(house);
       row.append(cell('место', crop(bare, d)));
       for (const night of [false, true]) {
