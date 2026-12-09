@@ -257,8 +257,6 @@ function paintOne(g: Ctx, l: Lure, s: LureState, glow: boolean, from?: LureState
           px(g, '#a8283a', at.x - 2, at.y, 2, 2);
           px(g, '#e8b23a', at.x + 1, at.y, 2, 2);
           px(g, '#4f8a3c', at.x, at.y + 2, 1, 1);
-          // A petal left where the vase stood.
-          if (half === 'moved') px(g, '#a8283a', places.still.x, places.still.y + 3, 1, 1);
         }
         return;
       }
