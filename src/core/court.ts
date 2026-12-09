@@ -577,8 +577,8 @@ export function creditRows(list: readonly { text: string; weight: number }[], ke
 
 /**
  * What the court makes of it. Every murder is an episode, proven on its own, as courts do: `convicted` —
- * one episode proven (20 years), `life` — two or more (three and more: with no parole). Nothing proven
- * but enough to show he was there — a deal on one episode (10 years); next to nothing — he walks.
+ * one episode proven (25 to life, the US way), `life` — two or more (three and more: with no parole). Nothing proven
+ * but enough to show he was there — a deal on one episode (15 years); next to nothing — he walks.
  */
 export type CourtOutcome = 'life' | 'convicted' | 'plea' | 'acquitted';
 
@@ -652,16 +652,16 @@ export function episodeWord(n: number, total?: number): string {
 /** The sentence, said after it (verdict screens). */
 export const COURT_DONE: Record<CourtOutcome, [he: string, she: string]> = {
   life: ['пожизненное заключение', 'пожизненное заключение'],
-  convicted: ['осуждён на 20 лет', 'осуждена на 20 лет'],
-  plea: ['сделка, 10 лет — признал один эпизод', 'сделка, 10 лет — признала один эпизод'],
+  convicted: ['осуждён: от 25 лет до пожизненного', 'осуждена: от 25 лет до пожизненного'],
+  plea: ['сделка, 15 лет — признал один эпизод', 'сделка, 15 лет — признала один эпизод'],
   acquitted: ['оправдан', 'оправдана'],
 };
 
 /** The forecast (court file, arrest). */
 export const COURT_WORDS: Record<CourtOutcome, string> = {
   life: 'пожизненное',
-  convicted: '20 лет',
-  plea: 'сделка, 10 лет',
+  convicted: 'от 25 лет до пожизненного',
+  plea: 'сделка, 15 лет',
   acquitted: 'оправдают',
 };
 

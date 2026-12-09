@@ -101,7 +101,7 @@ export const BALANCE = {
      */
     weigh: { plea: 2 },
     /**
-     * Every murder is an episode, proven on its own (core/court.ts episodes): one proven — 20 years; from
+     * Every murder is an episode, proven on its own (core/court.ts episodes): one proven — 25 to life; from
      * `life` — life; from `noParole` — life with no parole.
      */
     episodes: { life: 2, noParole: 3 },
