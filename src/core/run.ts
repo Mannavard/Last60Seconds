@@ -175,41 +175,45 @@ export function createRun(info: CaseInfo, seed: string, basePool: TraitPool = BA
 }
 
 /**
- * The lesson's board (Part 41): it teaches the funnel — the file, the face, the search.
- *  - the file: at the door you hear him listen — of eight, five hunt by ear like him
- *    (and start at the door like him: the file can't tell them apart);
- *  - the night-2 paper from the house is the alibi of one of the five; beside it, a note: one of the
- *    others limps — a fear the file lacks, and no reason to cross anyone out;
- *  - the day: the interrogation shows each one's fear. One walks straight — not him; one proves
- *    where he was; one limps and has no alibi at all (and is innocent); the killer limps and tells
- *    a smooth story nobody can check — and a search of his place finds the axe.
- *  - the eye: he comes robed, so the hunt shows only his height (in light). All four who share his
- *    file are his height too — the sighting never breaks the funnel; of the rest exactly one isn't,
- *    and goes out once the player marks the height he saw.
- *  - the court: knowing isn't proving. His print on the lamp he put out (dive 1), the thing he took from a
- *    drawer (dive 2), his story the archive refutes, a sample, the interrogation room, a warrant, a search.
+ * The lesson's board (Part 41): it teaches the funnel — the dives, the town, the proof.
+ *  - dive 1: at the door you hear him listen and limp, and in light you see his height. The height puts out
+ *    one card, the ear one more: six left;
+ *  - dive 2: at the door he can't wait — a habit (impatient), and of the six one has another: five. The
+ *    paper in the house is the alibi of one more: four. Beside it a note: one of the four limps. After the
+ *    second dive every sign is marked but the sex, and the file can't tell the four apart;
+ *  - the day, watching: two of them walk straight — not him (he limps). Two are left, both limping;
+ *  - the proof: his print on the lamp he put out (dive 1) — a sample tells whose; in the interrogation room
+ *    his sample on the table makes him let slip the thing he took from a drawer (dive 2); the one without an
+ *    alibi has nothing to say, he tells a smooth story the archive refutes; a warrant, a search — the axe.
+ *  - the eye: he comes robed, so the hunt shows only his height (in light). All who share his file are his
+ *    height too; of the rest exactly one isn't, and goes out once the player marks the height he saw.
  */
 function setUpLesson(cs: CaseState, rng: Rng, pool: TraitPool): void {
   const innocents = rng.shuffle(cs.suspects.filter((s) => s.index !== cs.killerIndex));
-  const [paper, proven, silent, walker, ...rest] = innocents;
+  const [paper, silent, walkerA, walkerB, habit, ...rest] = innocents;
   const own = profileOf(cs.killer);
-  for (const s of [paper, proven, silent]) s.traits = { ...own };
-  walker.traits = { ...own, phobia: rng.pick(pool.phobia.filter((p) => p !== cs.killer.phobia && !clashes({ sense: own.sense, phobia: p }))) };
+  for (const s of [paper, silent]) s.traits = { ...own };
+  // Two who walk straight: each with a fear of his own (watching shows it; it isn't his).
+  const fears = rng.shuffle(pool.phobia.filter((p) => p !== cs.killer.phobia && !clashes({ sense: own.sense, phobia: p })));
+  walkerA.traits = { ...own, phobia: fears[0] };
+  walkerB.traits = { ...own, phobia: fears[1 % fears.length] };
+  // One like him in all but the habit: the second dive's sound at the door puts him out.
+  habit.traits = { ...own, pattern: rng.pick(pool.pattern.filter((p) => p !== cs.killer.pattern)) };
   const otherSense = pool.sense.filter((t) => t !== cs.killer.sense);
   for (const s of rest) if (s.traits.sense === cs.killer.sense) s.traits = { ...s.traits, sense: rng.pick(otherSense) };
   cs.deck = [{ id: 0, ...HOUSE_ALIBI, kind: 'alibi', about: paper.index }];
   // Beside the paper, a note: the silent one limps — it shows a fear the file lacks and clears no one.
   cs.fearNotes = [{ id: 500, ...FEAR_NOTES[silent.traits.phobia][0], kind: 'fact', about: silent.index }];
   const lines = rng.shuffle(ALIBI_LINES);
-  // Only the proven one has a record; the walker and the silent one have nothing to show.
-  cs.alibis = Object.fromEntries([proven, ...rest].map((s, i) => [s.index, lines[i % lines.length]]));
+  // Those the dives put out have a record if anyone asks; the four left have nothing to show.
+  cs.alibis = Object.fromEntries([habit, ...rest].map((s, i) => [s.index, lines[i % lines.length]]));
   // His story is one the archive can refute (the last train that night was cancelled).
   cs.stories = { [cs.killerIndex]: { claim: STORIES[0].claim, refute: STORIES[0].refute } };
   cs.weapon = WEAPON_FOUND[cs.killer.tool];
   cs.mo = { ...LESSON_MO, habits: [...LESSON_MO.habits] };
   cs.kit = [];
   cs.lesson = true;
-  castLesson(cs, rng.fork('looks'), [paper, proven, silent, walker], rest);
+  castLesson(cs, rng.fork('looks'), [paper, silent, walkerA, walkerB, habit], rest);
 }
 
 /** Who plays whom in the lesson, by height (see setUpLesson): people off the board stand in where needed. */

@@ -26,8 +26,8 @@ render(<App />, document.getElementById('app')!);
 
 // Dev only: a handle for screenshot scripts (never in production builds).
 if (import.meta.env.DEV) {
-  void Promise.all([import('./ui/router'), import('./state/run'), import('./state/night')]).then(([R, S, N]) => {
-    (window as unknown as { __dev: unknown }).__dev = { R, S, N };
+  void Promise.all([import('./ui/router'), import('./state/run'), import('./state/night'), import('./state/purgePlayer')]).then(([R, S, N, P]) => {
+    (window as unknown as { __dev: unknown }).__dev = { R, S, N, P };
   });
 }
 initMusic();

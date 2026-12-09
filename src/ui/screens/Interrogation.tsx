@@ -3,6 +3,8 @@ import roomArt from '../../assets/interrogation.webp';
 import roomArtSmall from '../../assets/interrogation-sm.webp';
 import { sfx } from '../../audio/sfx';
 import { showable } from '../../core/interrogation';
+import { isCleared } from '../../core/caseGen';
+import { noiseFor } from '../../core/day';
 import { BALANCE } from '../../data/balance';
 import { closeCase, dayConsent, dayPresent, run } from '../../state/run';
 import { arrows, Button } from '../components/Button';
@@ -31,22 +33,28 @@ export function Interrogation() {
     if (el) el.scrollTop = el.scrollHeight;
   }, [log.length, gone]);
 
-  // The lesson: the room the first time (consent), and what he let slip (core/interrogation.ts).
+  // The lesson: the room the first time (consent), his matched sample on the table, what he let slip
+  // (core/interrogation.ts), and back to the board.
   useEffect(() => {
     const rr = run.value;
-    if (!rr?.tutorial || index === undefined) return;
+    // Someone the answer itself cleared (an alibi on record) has nothing more to teach: they just go.
+    if (!rr?.tutorial || index === undefined || isCleared(rr.cs, index)) return;
     const open = coach.value;
     if (open) {
-      // A task from the board that isn't done waits there (asking everyone); the room speaks first.
+      // A task from the board that isn't done waits there (asking both); the room speaks first.
       if (open !== 'c-table' && !open.startsWith('r-') && COACH[open]?.task && !taskDone(open)) coachSuspend();
       return;
     }
-    if (rr.cs.room?.[index]?.slip) {
+    const here = rr.cs.room?.[index];
+    if (here?.slip) {
       coachTry('r-slip');
       return;
     }
     if (coachTry('r-room')) return;
-    if (rr.coachSeen?.includes('r-room') && rr.cs.room?.[index]?.consent !== undefined) coachTry('r-back');
+    const sample = `sample-${index}`;
+    const onTable = index === rr.cs.killerIndex && showable(rr.cs, rr, index).some((b) => b.id === sample) && !here?.shown.includes(sample);
+    if (onTable && (here?.shown.length ?? 0) < BALANCE.court.room.shows && coachTry('c-table')) return;
+    if (rr.coachSeen?.includes('r-room') && here?.consent !== undefined) coachTry('r-back');
   }, [run.value, coach.value, index]);
 
   useEffect(() => {
@@ -66,6 +74,8 @@ export function Interrogation() {
   const told = cs.notes.filter((n) => n.about === index && n.title.startsWith('Допрос')).at(-1);
   const papers = showable(cs, r, index).filter((b) => !room.shown.includes(b.id));
   const left = c.shows - room.shown.length;
+  /** Their answer was an alibi with a record behind it: out of the case, free to go. */
+  const cleared = isCleared(cs, index);
   const add = (...lines: Said[]) => setLog((l) => [...l, ...lines]);
 
   const consent = () => {
@@ -90,7 +100,7 @@ export function Interrogation() {
       <div class="court-stage">
         <div class="court-art iroom-art">
           <img src={desk ? roomArt : roomArtSmall} alt="" draggable={false} data-overlap-ok />
-          <div class={`iroom-them${gone ? ' iroom-them--out' : ''}`} aria-hidden="true"><i /></div>
+          <div class={`iroom-them${gone || cleared ? ' iroom-them--out' : ''}`} aria-hidden="true"><i /></div>
         </div>
       </div>
 
@@ -119,6 +129,7 @@ export function Interrogation() {
         <div class="iroom-log" ref={logRef}>
           {told && <p class="iroom-log__note">{told.text.charAt(0).toUpperCase() + told.text.slice(1)}</p>}
           {log.map((l, i) => <p key={i} class={`iroom-log__${l.who}`}>{l.text}</p>)}
+          {cleared && <p class="iroom-log__note">Алиби подтвердилось. {s.she ? 'Её отпустили' : 'Его отпустили'}: в деле {s.she ? 'её' : 'его'} больше нет.</p>}
           {gone && <p class="iroom-log__note">{s.she ? 'Она встала' : 'Он встал'} и вышел{s.she ? 'а' : ''}. Наутро квартира пуста.</p>}
         </div>
         <div class="court-say__acts">
@@ -126,8 +137,8 @@ export function Interrogation() {
             <Button variant="danger" onClick={fail}>ДЕЛО ПРОВАЛЕНО</Button>
           ) : (
             <>
-              {room.consent === undefined && <Button small className="iroom-consent" onClick={consent}>СОГЛАСИЕ НА ОБЫСК</Button>}
-              {left > 0 && <Button small className="iroom-table" disabled={!papers.length} onClick={() => setPicking(true)}>ПОЛОЖИТЬ НА СТОЛ <small>+{c.press}%</small></Button>}
+              {!cleared && room.consent === undefined && <Button small className="iroom-consent" onClick={consent}>СОГЛАСИЕ НА ОБЫСК</Button>}
+              {!cleared && left > 0 && <Button small className="iroom-table" disabled={!papers.length} onClick={() => setPicking(true)}>ПОЛОЖИТЬ НА СТОЛ <small>+{noiseFor(r, c.press)}%</small></Button>}
               <button type="button" class="btn btn--small iroom-back" onClick={back}>{arrows('◀ К ДОСКЕ')}</button>
             </>
           )}

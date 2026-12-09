@@ -102,8 +102,9 @@ export function beginNight(): void {
     night: r.cs.night,
     // A panicking city talks less: one rumour fewer.
     extraRumors: mods.extraRumors - (r.pact.includes('mute') ? 1 : 0) - (!r.tutorial && progress.value.panic >= BALANCE.panic.muteFrom ? 1 : 0),
-    // The lesson's first night: you hear his limp and his listening — what the tips talk about.
-    signLayers: r.tutorial && r.cs.night === 1 ? ['phobia', 'sense'] : undefined,
+    // The lesson's first night: you hear his limp and his listening — what the tips talk about; the second
+    // opens on his habit (he can't wait at the door), the last sign the board lacks but the sex.
+    signLayers: r.tutorial && r.cs.night === 1 ? ['phobia', 'sense'] : r.tutorial && r.cs.night === 2 ? ['pattern'] : undefined,
     keepEvidence: difficultyOf(progress.value, r.tutorial).keepEvidence,
     note: noteLeft(r.cs),
     sureRumors: mods.sureRumors,

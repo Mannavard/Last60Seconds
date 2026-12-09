@@ -330,7 +330,14 @@ export function SuspectFile({ r, s, onClose, onStrike }: { r: Run; s: Suspect; o
 // ---------- Notes: a card per kind of note, every night in it ----------
 type Kind = Observation['kind'] | 'rumor' | 'rumor-sure';
 interface Group { id: string; head: string; kinds: Kind[]; tone: string }
+// In the order it happened: heard him at the door, then saw him from the hiding place, then what he left.
 const PHASES: { id: string; head: string; groups: Group[] }[] = [
+  {
+    id: 'heard', head: 'СЛЫШАЛ', groups: [
+      { id: 'sure', head: 'Точно слышал', kinds: ['rumor-sure'], tone: 'warn' },
+      { id: 'rumor', head: 'Не уверен — мог ослышаться', kinds: ['rumor'], tone: 'grey' },
+    ],
+  },
   {
     id: 'seen', head: 'ВИДЕЛ ИЗ УКРЫТИЯ', groups: [
       { id: 'looks', head: 'Облик', kinds: ['looks'], tone: 'cyan' },
@@ -339,12 +346,6 @@ const PHASES: { id: string; head: string; groups: Group[] }[] = [
       { id: 'untouched', head: 'Не тронул', kinds: ['untouched'], tone: 'grey' },
       { id: 'move', head: 'Как шёл', kinds: ['pattern'], tone: 'violet' },
       { id: 'behavior', head: 'Что делал', kinds: ['behavior', 'weapon', 'blind'], tone: 'violet' },
-    ],
-  },
-  {
-    id: 'heard', head: 'СЛЫШАЛ', groups: [
-      { id: 'sure', head: 'Точно слышал', kinds: ['rumor-sure'], tone: 'warn' },
-      { id: 'rumor', head: 'Не уверен — мог ослышаться', kinds: ['rumor'], tone: 'grey' },
     ],
   },
   { id: 'morning', head: 'ОСТАЛОСЬ ПОСЛЕ НЕГО', groups: [{ id: 'trace', head: 'Следы', kinds: ['trace'], tone: 'warn' }] },

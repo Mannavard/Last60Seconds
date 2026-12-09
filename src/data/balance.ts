@@ -63,6 +63,8 @@ export const BALANCE = {
    * With a perk each drops to its floor: 15 → 5, 25 → 15, 60 → 35.
    */
   noise: { watch: 15, ask: 25, search: 45, sample: 10, lineup: 5, quietWatch: 5, quietAsk: 15 },
+  /** The lesson's day shows every step once: each costs this share of its noise there (core/day.ts noiseFor). */
+  lessonNoise: 0.5,
   /** Alertness, %: words change at the thresholds; past `flee` he's gone at once. Panic and a returning killer start him higher. */
   alert: { thresholds: [40, 70] as const, flee: 100, perPanic: 10, revenge: 20 },
   /** Trust = stars = authority (Part 33): nights the bureau gives you for a case. Index = stars. */

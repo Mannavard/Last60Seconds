@@ -171,12 +171,13 @@ export function HouseMap() {
 
         {morning && pieces.map((p) => {
           const at = envelopes.value.findIndex((x) => samePiece(x, p));
+          // ev--scene has no look of its own: the lesson points at it (where he did his thing).
           const full = at < 0 && envelopes.value.length >= (run.value ? envelopesOf(run.value.cs) : 2);
           return (
             <button
               key={`${p.kind}-${p.x}-${p.y}`}
               type="button"
-              class={`ev${at >= 0 ? ' ev--on' : ''}${full ? ' ev--full' : ''}`}
+              class={`ev${at >= 0 ? ' ev--on' : ''}${full ? ' ev--full' : ''}${n.scene && samePiece(p, n.scene.piece) ? ' ev--scene' : ''}`}
               style={{ left: pct(p.x, house.w), top: pct(p.y, house.h), width: pct(p.w, house.w), height: pct(p.h, house.h) }}
               aria-label={pieceName(p)}
               aria-pressed={at >= 0}

@@ -376,9 +376,26 @@ export function alertWord(alert: number): string {
   return 'спокоен';
 }
 
+/**
+ * What a step costs him in this run. The lesson's day shows every step once — watching three, two samples,
+ * two interrogations, the table, a photo, a search — so there each reaches him at half the noise, and the
+ * meter still means what it says.
+ */
+export const noiseFor = (run: Pick<Run, 'tutorial'> | null | undefined, amount: number): number =>
+  run?.tutorial ? Math.ceil(amount * BALANCE.lessonNoise) : amount;
+
+/** The day's prices as the screens show them (the lesson's are halved, see noiseFor). */
+export const costsFor = (run: Pick<Run, 'tutorial'> | null | undefined, c: DayCosts): DayCosts => ({
+  watch: noiseFor(run, c.watch),
+  ask: noiseFor(run, c.ask),
+  search: noiseFor(run, c.search),
+  sample: noiseFor(run, c.sample ?? BALANCE.noise.sample),
+});
+
 /** Raise his alertness. Returns true when that was too much: he's gone (the lesson never lets him). */
 export function addNoise(run: Run, amount: number): boolean {
-  run.alert = run.tutorial ? Math.min(BALANCE.alert.flee, run.alert + amount) : run.alert + amount;
+  const a = noiseFor(run, amount);
+  run.alert = run.tutorial ? Math.min(BALANCE.alert.flee, run.alert + a) : run.alert + a;
   return fled(run);
 }
 

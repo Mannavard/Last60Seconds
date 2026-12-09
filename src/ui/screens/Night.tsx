@@ -73,7 +73,7 @@ export function Night() {
         const heard = rr.rumors.filter((x) => x.night === 1).length;
         void ((heard >= 1 && coachTry('n1-limp')) || (heard >= 2 && coachTry('n1-ear')) || (heard >= 2 && coachTry('n1-hide')));
       } else if (!finished.value) coachTry('n1-purge');
-      else if (purge.value?.observations.length) void (coachTry('n1-result') || (inspecting.value && coachTry('n1-experts')));
+      else if (purge.value?.observations.length) void (coachTry('n1-result') || (inspecting.value && (coachTry('n1-experts') || (envelopes.value.length > 0 && coachTry('n1-tray')))));
     } else if (nn === 2 && ph === 'purge' && finished.value && inspecting.value) {
       coachTry('n2-experts');
     } else if (nn === 2 && ph === 'recon') {
@@ -88,11 +88,12 @@ export function Night() {
       else if (n2.searched.length === 0) coachTry('n2-search');
       else if (!searching.value) coachTry('n2-again');
     } else if (nn === 2 && ph === 'door') {
-      coachTry('n2-alone');
+      // Its words come with the first sound at the door: his habit (state/night.ts signLayers).
+      if (rr.rumors.some((x) => x.night === 2)) coachTry('n2-alone');
     } else if (nn >= 3 && ph === 'recon') {
       coachTry('n3-free');
     }
-  }, [phase.value, finished.value, bubble.value, uvRoom.value, coach.value, purge.value, r?.cs.night, r?.rumors.length, diving.value, chosen.value, searchTick.value, searching.value === null, inLight, scenePlayed.value, lureStates.value, inspecting.value]);
+  }, [phase.value, finished.value, bubble.value, uvRoom.value, coach.value, purge.value, r?.cs.night, r?.rumors.length, diving.value, chosen.value, searchTick.value, searching.value === null, inLight, scenePlayed.value, lureStates.value, inspecting.value, envelopes.value]);
 
   // The killer comes in as soon as hiding ends.
   useEffect(() => {
@@ -351,7 +352,6 @@ function NightResult() {
             {lost && <p class="dim"><PaperIcon size={12} /> Улика была в руках — изучить её ты не успел.</p>}
           </section>
         )}
-        {inspecting.value && <Inspection />}
         {/* What goes onto the board tonight: what he was seen doing, what was heard, what he left. */}
         {o.survived && run.value ? (
           <NightNotes r={run.value} night={run.value.cs.night} />
@@ -364,6 +364,8 @@ function NightResult() {
           )
         )}
       </div>
+      {/* Apart from the summary, under it: the one thing on this panel the player does. */}
+      {inspecting.value && <Inspection />}
       <Button variant="go" onClick={leave}>{arrows('ВЫЙТИ ИЗ ПОГРУЖЕНИЯ ▶')}</Button>
     </div>
   );
@@ -377,13 +379,13 @@ function Inspection() {
   const n = night.value!;
   const slots = Array.from({ length: run.value ? envelopesOf(run.value.cs) : 2 }, (_, i) => envelopes.value[i] ?? null);
   return (
-    <section class="night-result__sec">
-      <h3>МЕСТА ДЛЯ ЭКСПЕРТОВ</h3>
-      <div class="envs">
+    <section class="xp">
+      <header class="xp__head"><b>НА ЭКСПЕРТИЗУ</b><span class="xp__count">{slots.filter(Boolean).length}/{slots.length}</span></header>
+      <div class="xp__grid">
         {slots.map((p, i) => (
-          <div key={i} class={`env${p ? ' env--on' : ''}`}>
-            <span class="env__n">{i + 1}</span>
-            {p ? <span>{pieceName(p)}<small>{roomName(n.house, p)}</small></span> : <span>—</span>}
+          <div key={i} class={`xp-slot${p ? ' xp-slot--on' : ''}`}>
+            <span class="xp-slot__n">{i + 1}</span>
+            {p ? <span class="xp-slot__txt">{pieceName(p)}<small>{roomName(n.house, p)}</small></span> : <span class="xp-slot__txt">—</span>}
           </div>
         ))}
       </div>

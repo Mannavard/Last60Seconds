@@ -3,7 +3,7 @@ import { coach, coachTry, journalTab } from '../../state/tutorial';
 import { contradicts, fitsJournal, foundNotes, hintsAt, inPlay, isCleared, isLocked, knownTrait, lookMark, LOOKS, markOf, pickedTrait, profileMatch, weaponAt, type LookId, type Suspect } from '../../core/caseGen';
 import { LOOK_HEADS, LOOK_NAMES, looksLine } from '../../data/suspects';
 import { isLastNight } from '../../core/run';
-import { actionsLeft, alertWord, archiveLeft, archiveOn, canAct, canArchive, fled, statementOf, type DayResult } from '../../core/day';
+import { actionsLeft, alertWord, costsFor, noiseFor, archiveLeft, archiveOn, canAct, canArchive, fled, statementOf, type DayResult } from '../../core/day';
 import type { Evidence } from '../../core/caseGen';
 import { BALANCE } from '../../data/balance';
 import { LAYERS, LAYER_NAMES, SUSPECT_LAYERS, TRAITS, type LayerId, type TraitDef } from '../../data/traits';
@@ -28,11 +28,12 @@ const LOOK_IDS: readonly LookId[] = ['height', 'sex'];
 
 /** The tab a lesson tip needs in front before it opens (a tip asking to open a tab starts from the board). */
 const TIP_TAB: Record<string, 'notes' | 'signs' | 'board' | 'court'> = {
-  'j-tabs': 'board', 'j-lab': 'notes', 'j-alibi': 'board', 'j-note': 'board', 'j-lab2': 'notes',
-  'd-day': 'board', 'd-meter': 'board', 'd-watch': 'board', 'd-ask': 'board', 'd-statements': 'board',
-  'd-archive': 'board', 'd-lie': 'board', 'd-witness': 'board', 'd-photo': 'notes', 'd-photo2': 'board',
+  'j-tabs': 'board', 'j-lab': 'notes', 'j-habit': 'signs', 'j-habit2': 'board', 'j-alibi': 'board', 'j-note': 'board', 'j-lab2': 'notes',
+  'd-day': 'board', 'd-meter': 'board', 'd-watch': 'board', 'd-watched': 'board', 'd-walker': 'board', 'd-watch2': 'board',
   'c-why': 'board', 'c-court': 'board', 'c-court2': 'court', 'c-sample': 'board', 'c-sample2': 'board', 'c-match': 'court',
-  'c-table': 'board', 'c-warrant': 'board', 'c-found': 'board', 'c-file': 'board', 'c-final': 'court', 'j-arrest': 'board',
+  'd-ask': 'board', 'c-back': 'board', 'd-statements': 'board',
+  'd-archive': 'board', 'd-lie': 'board', 'd-witness': 'board', 'd-photo': 'notes', 'd-photo2': 'board',
+  'c-warrant': 'board', 'c-found': 'board', 'c-file': 'board', 'c-final': 'court', 'j-arrest': 'board',
 };
 
 const traitDef = (layer: LayerId, id: string): TraitDef => (TRAITS[layer] as Record<string, TraitDef>)[id];
@@ -81,10 +82,11 @@ export function Dossier() {
 
   // Tutorial: after the first night a walk through the board — who's on it (everyone still in), the
   // signs (write him down), the notes (what you forgot, the lab's answer), the board again (who's left).
-  // After the second: the papers from the house and the lab, then the day — first who he is (watch, the
-  // interrogation room, the archive, the old file's witness), then the proof (the case for the court, a
-  // sample, the table in the room, a warrant, the search) — and the arrest. Tasks wait for the player
-  // (state/tutorial.ts); a tip that needs a tab brings it up before it opens.
+  // After the second: his habit (every sign marked but the sex), the papers from the house and the lab;
+  // then the day in the order a case goes — watching (the quietest: who of the four limps leaves two),
+  // what the court needs, a sample (whose print), the interrogation room (with the sample on the table),
+  // the archive on his story, the old file's witness, a warrant and the search — and the arrest. Tasks
+  // wait for the player (state/tutorial.ts); a tip that needs a tab brings it up before it opens.
   useEffect(() => {
     const rr = run.value;
     if (!rr?.tutorial || coach.value || fromNight || dayShown || warrantFor || confirm) return;
@@ -114,31 +116,43 @@ export function Dossier() {
     }
     const inCase = c.suspects.filter((s) => inPlay(c, s));
     const asked = inCase.every((s) => rr.interrogated.includes(s.index));
+    const fearsKnown = inCase.every((s) => knownTrait(c, s, 'phobia') !== null);
     const samples = c.samples ?? [];
     const witness = protocols(rr).length > 0 && lineupsOf(c).length === 0;
     const room = c.room?.[k];
     const searched = rr.searched.includes(k);
     show([
+      // What the second dive gave: his habit, the papers, the lab.
+      ['j-habit', true],
+      ['j-habit2', c.suspects.some((s) => !isCleared(c, s.index) && contradicts(c, s, 'pattern') && !contradicts(c, s, 'sense'))],
       ['j-alibi', c.deck.some((e) => e.kind === 'alibi' && c.found.includes(e.id))],
       ['j-note', foundNotes(c).length > 0],
       ['j-lab2', lab.some((x) => x.kind === 'trophy' && x.item)],
-      // Who he is.
-      ['d-day', true], ['d-meter', true], ['d-watch', true], ['d-ask', true], ['d-rest', true],
-      ['d-statements', asked],
-      ['d-archive', asked],
-      ['d-lie', archiveOn(rr, k).some((f) => f.lie)],
-      ['d-witness', witness], ['d-photo', witness],
-      ['d-photo2', lineupsOf(c).length > 0],
-      // Proving it.
-      ['c-why', asked], ['c-court', asked], ['c-court2', asked],
-      ['c-sample', inCase.some((s) => !samples.includes(s.index))],
+      // The day: watching, until everyone left shows his fear.
+      ['d-day', true], ['d-meter', true],
+      ['d-watch', true],
+      ['d-watched', rr.watched.length > 0 && !contradicts(c, c.suspects[rr.watched[0]], 'phobia')],
+      ['d-walker', rr.watched.some((i) => contradicts(c, c.suspects[i], 'phobia'))],
+      ['d-watch2', true],
+      // Two are left: what the court needs, and whose print it is.
+      ['c-why', fearsKnown], ['c-court', fearsKnown], ['c-court2', fearsKnown],
+      ['c-sample', fearsKnown && inCase.some((s) => !samples.includes(s.index))],
       // Only after a sample that missed: whose sample was first is the player's choice.
       ['c-sample2', comparable(c).length > 0 && samples.length > 0 && !samples.includes(k)],
       ['c-match', samples.length > 0],
-      ['c-table', rr.interrogated.includes(k) && !room?.slip && (room?.shown.length ?? 0) < BALANCE.court.room.shows],
-      ['c-warrant', true],
+      // The interrogation room, with the sample in hand (its own tips: screens/Interrogation.tsx).
+      ['d-ask', samples.length > 0 || asked],
+      ['c-back', rr.interrogated.includes(k) && samples.includes(k) && !room?.slip && (room?.shown.length ?? 0) < BALANCE.court.room.shows && !rr.coachSeen?.includes('c-table')],
+      ['d-statements', asked],
+      // His story against the archive; the old file's witness.
+      ['d-archive', asked],
+      ['d-lie', archiveOn(rr, k).some((f) => f.lie)],
+      ['d-witness', witness && asked], ['d-photo', witness && asked],
+      ['d-photo2', lineupsOf(c).length > 0],
+      // The warrant, the search, the file — and the arrest.
+      ['c-warrant', asked],
       ['c-found', searched], ['c-file', searched], ['c-final', searched],
-      ['j-arrest', true],
+      ['j-arrest', searched],
     ]);
   }, [run.value, coach.value, dayShown, warrantFor, confirm, tab, deskTab]);
   // The tab in front, for the tips that wait for one.
@@ -163,12 +177,15 @@ export function Dossier() {
   const showDay = (title: string, res: DayResult) =>
     setDayShown(res.ok ? { title, note: res.note, fled: res.fled } : { title, note: null, fled: false, error: res.reason });
 
-  /** An interrogation: under the court, the answer is heard in the interrogation room (screens/Interrogation.tsx). */
+  /**
+   * An interrogation: under the court, the answer is heard in the interrogation room (screens/Interrogation.tsx)
+   * — an alibi too: they say it across the table, and the room lets them go.
+   */
   const toAsk = (i: number) => {
     if (r && courtOn(r) && inRoom(r, i)) return go('interrogation', { index: i });
     const res = dayAsk(i);
     const now = run.value;
-    if (res.ok && !res.fled && now && courtOn(now) && inRoom(now, i)) return go('interrogation', { index: i });
+    if (res.ok && !res.fled && now && courtOn(now)) return go('interrogation', { index: i });
     showDay(`ДОПРОС: ${cs.suspects[i].name}`, res);
   };
 
@@ -197,7 +214,7 @@ export function Dossier() {
     else toggleSuspect(s.index);
   };
 
-  const costs = currentDayCosts();
+  const costs = costsFor(r, currentDayCosts());
   const PROMPTS = {
     arrest: 'Кого арестовать? Нажми на карточку.',
     watch: `За кем понаблюдать? +${costs.watch}% к его настороженности.`,
@@ -205,7 +222,7 @@ export function Dossier() {
     search: `К кому с обыском? +${costs.search}% — это очень громко.`,
     sample: `Чей образец взять? +${costs.sample ?? BALANCE.noise.sample}% к его настороженности.`,
     archive: 'Чьи бумаги тех лет поднять? Архив копает тихо — до него это не дойдёт.',
-    lineup: `Чьё фото положить среди шести? Свидетель — ${witness?.who.toLowerCase() ?? ''}. +${BALANCE.noise.lineup}% к его настороженности.`,
+    lineup: `Чьё фото положить среди шести? Свидетель — ${witness?.who.toLowerCase() ?? ''}. +${noiseFor(r, BALANCE.noise.lineup)}% к его настороженности.`,
   } as const;
 
   const gone = fled(r);

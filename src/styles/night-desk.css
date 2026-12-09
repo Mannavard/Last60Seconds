@@ -155,10 +155,14 @@
 .spot-card__bar { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--warn); }
 
 /* The night's notes at the end of it: the same groups the Notes tab shows, on the dark panel. */
-.nr-notes { display: flex; flex-direction: column; gap: 12px; }
-.nr-notes__g { display: flex; flex-direction: column; gap: 4px; padding-left: 8px; border-left: 3px solid var(--g, var(--dim)); }
-.nr-notes__g > b { font-size: 12px; color: var(--fg); }
-.nr-notes__g ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+.nr-notes { display: flex; flex-direction: column; gap: 14px; }
+.nr-notes .night-result__sec { gap: 10px; }
+/* The phase: amber, ruled to the edge; the group: a chip in its colour. */
+.nr-notes .night-result__sec > h3 { display: flex; align-items: center; gap: 8px; color: var(--warn); font-size: 10px; line-height: 1.7; letter-spacing: 1px; }
+.nr-notes .night-result__sec > h3::after { content: ''; flex: 1; height: 2px; background: #3a3468; }
+.nr-notes__g { display: flex; flex-direction: column; gap: 6px; }
+.nr-notes__g > b { align-self: flex-start; padding: 0 6px; background: color-mix(in srgb, var(--g, var(--dim)) 80%, #fff 20%); color: #000; font-family: var(--font-head); font-weight: normal; font-size: 10px; line-height: 1.7; letter-spacing: 1px; text-transform: uppercase; }
+.nr-notes__g ul { margin: 0; padding: 0 0 0 10px; list-style: none; display: flex; flex-direction: column; gap: 4px; }
 .nr-notes .jd-e, .nr-notes .jd-e__spot { color: var(--fg); font-size: 13px; }
 .nr-notes .jd-g--grey .jd-e, .nr-notes .nr-notes__g.jd-g--grey .jd-e { color: var(--dim); }
 .nr-notes .jd-tag { color: var(--dim); border-color: #4a4458; background: none; }

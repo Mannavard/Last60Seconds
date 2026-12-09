@@ -1,6 +1,6 @@
 import { computed, effect, signal } from '@preact/signals';
 import { fearedSafeSpot, planPurge } from '../core/killer';
-import { inPlay, markOf, pickedLook } from '../core/caseGen';
+import { inPlay, knownTrait, markOf, pickedLook } from '../core/caseGen';
 import { COACH, TOUR } from '../data/tutorial';
 import { progress } from './progress';
 import { route } from '../ui/router';
@@ -30,7 +30,6 @@ export const journalTab = signal<'notes' | 'signs' | 'board' | 'court' | null>(n
 /** What things looked like when the task opened (counts it waits to grow). */
 let base = 0;
 const searchedNow = () => night.value?.searched.length ?? 0;
-const askedNow = () => run.value?.interrogated.length ?? 0;
 const watchedNow = () => run.value?.watched.length ?? 0;
 const sampled = () => run.value?.cs.samples?.length ?? 0;
 const lineups = () => (run.value ? lineupsOf(run.value.cs).length : 0);
@@ -56,7 +55,6 @@ const BASE: Record<string, () => number> = {
   'n2-search': searchedNow,
   'n2-again': searchedNow,
   'd-watch': watchedNow,
-  'd-ask': askedNow,
   'd-photo': lineups,
   'c-sample': sampled,
   'c-table': shownToHim,
@@ -81,12 +79,20 @@ const UNTIL: Record<string, () => boolean> = {
   'n2-paper': () => Boolean(night.value?.foundNote),
   'n2-note': () => Boolean(night.value?.foundEvidence),
   'n2-found': () => phase.value !== 'recon',
+  'j-habit': () => {
+    const cs = run.value?.cs;
+    return Boolean(cs && markOf(cs, 'pattern', cs.killer.pattern) === 'yes');
+  },
   'd-watch': () => watchedNow() > base,
-  'd-ask': () => askedNow() > base,
-  'd-rest': () => {
+  'd-watch2': () => {
+    const cs = run.value?.cs;
+    return Boolean(cs && cs.suspects.filter((s) => inPlay(cs, s)).every((s) => knownTrait(cs, s, 'phobia') !== null));
+  },
+  'd-ask': () => {
     const r = run.value;
     return Boolean(r && r.cs.suspects.filter((s) => inPlay(r.cs, s)).every((s) => r.interrogated.includes(s.index)));
   },
+  'c-back': () => inTheRoom() === run.value?.cs.killerIndex,
   'n1-experts': ritualMarked,
   'n2-experts': marked,
   'r-room': () => {
@@ -162,12 +168,17 @@ function markSeen(id: string): void {
  * back once its screen is in front again, as if never shown.
  */
 export function coachSuspend(): void {
+  if (coach.value) resumed.add(coach.value);
   coach.value = null;
   held.value = false;
 }
 
+/** Tasks put aside once: back on screen they open on their slip — what's asked was already explained. */
+export const resumed = new Set<string>();
+
 export function coachDone(): void {
   const id = coach.value;
+  if (id) resumed.delete(id);
   coach.value = null;
   held.value = false;
   if (id && isTour(id)) {

@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { COACH, stepPages, type CoachCtx, type CoachStep } from '../../data/tutorial';
 import { statementOf } from '../../core/day';
-import { contradicts, foundNotes, inPlay, isCleared, looksWrong, pickedLook, weaponAt } from '../../core/caseGen';
+import { contradicts, foundNotes, inPlay, isCleared, knownTrait, looksWrong, pickedLook, weaponAt } from '../../core/caseGen';
 import { run } from '../../state/run';
 import { chosen, night, purge } from '../../state/night';
 import { lureStates } from '../../state/purgePlayer';
@@ -16,7 +16,7 @@ import { TAG_IDS, type TagId } from '../../data/tags';
 import { TagChip } from './TagChip';
 import { arrows } from './Button';
 import { VerdictMark } from './Pix';
-import { answerWelcome, coach, coachDone, isTourStep, safeHint, skipTutorial, taskDone } from '../../state/tutorial';
+import { answerWelcome, coach, coachDone, isTourStep, resumed, safeHint, skipTutorial, taskDone } from '../../state/tutorial';
 import { TRAINING_CASE } from '../../data/cases';
 import { go } from '../router';
 import { Portrait } from '../office/panels';
@@ -123,9 +123,11 @@ export function Coach() {
   const [pos, setPos] = useState<Spot | null>(null);
   const [holes, setHoles] = useState<Box[]>([]);
   const [view, setView] = useState({ w: 0, h: 0 });
+  const pages = id ? stepPages(COACH[id], coachCtx()) : [];
   // The page belongs to its tip: a new tip starts on its first page on the very first render.
   const [paged, setPaged] = useState<{ id: string | null; n: number }>({ id: null, n: 0 });
-  const page = paged.id === id ? paged.n : 0;
+  // A task put aside (the interrogation room spoke first) comes back on its slip, not from the top.
+  const page = paged.id === id ? paged.n : id && resumed.has(id) ? Math.max(0, pages.length - 1) : 0;
   const setPage = (n: number) => setPaged({ id, n });
   const [ticked, setTicked] = useState(false);
   const [modal, setModal] = useState(false);
@@ -134,7 +136,6 @@ export function Coach() {
   const [unit, setUnit] = useState(0);
   const pageRef = useRef(0);
   pageRef.current = page;
-  const pages = id ? stepPages(COACH[id], coachCtx()) : [];
   // What this page points at: its own target, the step's, or nothing (null: the middle of the screen).
   const at = pages[page]?.at;
   const aim = id ? (at === undefined ? COACH[id].target ?? null : at) : null;
@@ -379,7 +380,13 @@ function coachCtx(): CoachCtx {
   const left = cs.suspects.filter((s) => inPlay(cs, s));
   const last = cs.cleared?.[cs.cleared.length - 1];
   const said = (kind: 'story' | 'none') => left.find((s) => statementOf(r, s.index) === kind)?.name ?? null;
-  const walker = cs.suspects.find((s) => r.interrogated.includes(s.index) && !isCleared(cs, s.index) && contradicts(cs, s, 'phobia'))?.name ?? null;
+  // The one only his habit put out: his sense and looks fit, the habit doesn't.
+  const habitOut = cs.suspects.find((s) => !isCleared(cs, s.index) && contradicts(cs, s, 'pattern') && !contradicts(cs, s, 'sense') && !looksWrong(cs, s))?.name ?? null;
+  const outByFear = (i: number) => contradicts(cs, cs.suspects[i], 'phobia');
+  const firstWatched = r.watched[0];
+  const limper = firstWatched === undefined || outByFear(firstWatched) ? null : cs.suspects[firstWatched].name;
+  const walkers = r.watched.filter(outByFear).map((i) => cs.suspects[i].name);
+  const toWatch = left.filter((s) => knownTrait(cs, s, 'phobia') === null).length;
   const note = foundNotes(cs).at(-1);
   const noted = note ? cs.suspects[note.about].name : null;
   const sawHeight = pickedLook(cs, 'height') === cs.suspects[cs.killerIndex].height;
@@ -424,7 +431,10 @@ function coachCtx(): CoachCtx {
     she,
     story: said('story'),
     silent: said('none'),
-    walker,
+    habitOut,
+    limper,
+    walkers,
+    toWatch,
     noted,
     sawHeight,
     eyed,
