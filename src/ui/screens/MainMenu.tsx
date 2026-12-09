@@ -46,7 +46,6 @@ export function MainMenu() {
           {confirmNew && (
             <Button variant="ghost" onClick={() => setConfirmNew(false)}>ОТМЕНА</Button>
           )}
-          <Button onClick={() => go('encyclopedia')}>ЭНЦИКЛОПЕДИЯ</Button>
           <Button variant="ghost" onClick={() => startPrologue(false)}>ПРОЛОГ</Button>
           {!saved && <p class="note">Прячься в эхе жертвы. Раскрой убийцу.</p>}
         </nav>
