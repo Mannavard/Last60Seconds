@@ -438,11 +438,10 @@ function paint(g: Genome, large: boolean): { p: Px; geo: Geo } {
   // 8. facial hair
   if (g.facial === 'stubble') {
     // Stubble is a tone, not hairs: at this size single dots read as moles or dirt. One even, slightly grey shade
-    // over the upper lip and round the mouth, then the whole jaw below the mouth — straight edges, no scatter
+    // from the moustache row down, the whole width of the face — one straight top edge, no step, no scatter
     // (a ragged edge doubles into waves at 64 px). The shading already there stays under the tint.
     const tint = mix(hs, '#4a5466', 0.5);
     for (let y = my - 1; y <= chin; y++) for (let x = CX - w[y]; x < CX + w[y]; x++) {
-      if (y <= my && Math.abs(x - CX + 0.5) > mw + 1) continue; // above the jaw: only round the mouth
       if (!p.isSkin(x, y)) continue;
       p.set(x, y, mix(p.get(x, y) ?? kb, tint, 0.2));
     }
