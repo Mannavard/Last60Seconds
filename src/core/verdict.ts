@@ -68,7 +68,7 @@ function fileCase(p: Progress, run: Run, v: Verdict & { kind: 'solved' }): void 
   p.caseFiles = {
     ...(p.caseFiles ?? {}),
     [id]: {
-      name: who.name, job: who.job, she: Boolean(who.she), height: who.height ?? 'mid', killer: { ...cs.killer }, debrief,
+      name: who.name, job: who.job, tint: who.tint, she: Boolean(who.she), height: who.height ?? 'mid', killer: { ...cs.killer }, debrief,
       dives: cs.night, maxDives: cs.maxNights, died: [...(run.diedNights ?? [])], reward: v.reward, proof: v.proof,
     },
   };

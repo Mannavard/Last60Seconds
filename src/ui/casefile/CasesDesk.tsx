@@ -5,7 +5,7 @@ import { progress } from '../../state/progress';
 import { arrows, Button } from '../components/Button';
 import { CasePhoto } from '../components/CasePhoto';
 import { go, reset } from '../router';
-import { Desk, Mug, rot, Stage, Stamp } from './parts';
+import { Desk, MugShot, rot, Stage, Stamp } from './parts';
 
 /**
  * The cases desk (desktop): what is in work lies in front as a big folder (a returning killer on top
@@ -63,7 +63,7 @@ function WorkFolder({ f, under }: { f: Folder; under?: boolean }) {
             <p class="cl-name">«{c.title.toUpperCase()}»</p>
             <p class="cl-dist">{c.district}</p>
           </div>
-          <div class="cl-photo">{f.kind === 'revenge' ? <Mug k={5} she={f.mug?.she} wanted /> : <CasePhoto info={c} />}</div>
+          <div class="cl-photo">{f.kind === 'revenge' ? <MugShot /> : <CasePhoto info={c} />}</div>
           {f.kind === 'revenge' ? <Stamp cls="cl-stamp">ВЕРНУЛСЯ</Stamp>
             : f.state === 'retry' ? <Stamp color="blue" cls="cl-stamp">ПОВТОРНО</Stamp>
             : <Stamp color={f.kind === 'training' ? 'blue' : 'red'} cls="cl-stamp">НОВОЕ</Stamp>}

@@ -27,7 +27,7 @@ import { CasePhoto } from '../components/CasePhoto';
 import { RealStory } from '../components/RealStory';
 import { Portrait } from '../office/panels';
 import { reset, route } from '../router';
-import { Desk, Face, Mug, NoFace, rot, shown, Stage, Stamp, useClock } from './parts';
+import { Desk, Face, MugShot, NoFace, rot, shown, Stage, Stamp, useClock } from './parts';
 
 /**
  * The end of a case (desktop), three screens in a row:
@@ -46,6 +46,9 @@ const short = (n: string) => {
   const [a, b, c] = parts;
   return `${a} ${b[0]}.${c ? ` ${c[0]}.` : ''}`;
 };
+
+/** What the plate on the chest says: who took the photo, and the case. */
+const mugPlate = (info: CaseInfo): [string, string] => ['ОТДЕЛ 60', info.id === 0 ? 'УЧЕБНОЕ' : `ДЕЛО ${caseLabel(info.id)}`];
 
 interface Ctx { v: Verdict; r: Run; info: CaseInfo; killer: Suspect; ok: boolean; training: boolean; victims: Victim[]; city: string; nights: number }
 
@@ -116,6 +119,7 @@ function CaseStep({ c, next }: { c: Ctx; next: () => void }) {
   const court = v.kind === 'solved' ? v.court : undefined;
   const haul = v.kind === 'solved' && court ? v.haul ?? haulOf(r.cs, v.suspect) : [];
   const weaponFound = v.kind === 'solved' && weaponAt(r.cs, v.suspect);
+  const plate = mugPlate(info);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Enter') next(); };
     window.addEventListener('keydown', onKey);
@@ -147,24 +151,25 @@ function CaseStep({ c, next }: { c: Ctx; next: () => void }) {
           {c.training ? <Stamp cls="k-cstamp" color="blue">{ok ? 'ЗАЧТЕНО' : 'НЕ ЗАЧТЕНО'}</Stamp>
             : court === 'acquitted' ? <Stamp cls="k-cstamp" color="blue">ОПРАВДАН{killer.she ? 'А' : ''}</Stamp>
             : court ? <Stamp cls="k-cstamp">{COURT_STAMP[court]}</Stamp>
-            : ok ? <Stamp cls="k-cstamp">ДЕЛО ЗАКРЫТО</Stamp> : <Stamp cls="k-cstamp" color="blue">ГЛУХАРЬ</Stamp>}
+            : ok ? <Stamp cls="k-cstamp">ДЕЛО ЗАКРЫТО</Stamp> : <Stamp cls="k-cstamp" color="blue">ОТЛОЖЕНО</Stamp>}
         </div>
         <div class="f-paper k-concl" style={rot(1.4)}>
           <span class="f-clip k-concl__clip" />
           <h4>{ok ? 'ЗАКЛЮЧЕНИЕ' : 'ПОСТАНОВЛЕНИЕ О ПРИОСТАНОВЛЕНИИ'}</h4>
           <div class="k-concl__who">
-            <Mug k={5} she={killer.she} height={killer.height} wanted={!ok} />
+            {/* Not caught, not named: who it was stays with the case. Only the one wrongly arrested had his photo taken. */}
+            <MugShot p={ok ? killer : arrested ?? undefined} plate={plate} />
             <div>
-              <p class="f-strong">{ok ? killer.name : `Установлен${killer.she ? 'а' : ''} позже: ${killer.name}`}</p>
-              <p>{killer.job}, {height}.</p>
+              {ok ? <><p class="f-strong">{killer.name}</p><p>{killer.job}, {height}.</p></>
+                : <p class="f-strong">Убийца не установлен</p>}
               {ok && court ? (
                 <>
                   <p>{weaponFound ? (takenIllegally(r.cs, v.suspect) ? `При обыске без ордера найден ${tool} — суд не принял` : `При обыске по ордеру${r.cs.warrant?.used[v.suspect]?.length ? ` (основания: ${r.cs.warrant.used[v.suspect].join(', ')})` : ''} найден ${tool}`) : 'Орудие так и не нашли'}{haul.length ? `${weaponFound ? '; изъяты' : '. Изъяты'} ${haul.join(', ')}${!weaponFound && v.kind === 'solved' && takenIllegally(r.cs, v.suspect) ? ' — без ордера, суд не принял' : ''}` : ''}.</p>
                   <p class={convicted(court) ? '' : 'f-dim'}>Приговор: {v.kind === 'solved' && v.episodes ? sentence(court, v.episodes.proven, v.episodes.total, killer.she) : COURT_DONE[court][killer.she ? 1 : 0]}.</p>
                 </>
               ) : ok ? <p>При обыске найден {tool}.</p>
-                : arrested ? <p class="f-dim">Арестован{arrested.she ? 'а' : ''} ошибочно: {arrested.name}</p>
-                : <p class="f-dim">Уехал{killer.she ? 'а' : ''} до ареста.</p>}
+                : arrested ? <><p class="f-dim">Арестован{arrested.she ? 'а' : ''} ошибочно: {arrested.name}, {arrested.job}.</p><p class="f-dim">Обвинение снято.</p></>
+                : <p class="f-dim">Покинул город до ареста.</p>}
             </div>
           </div>
           <h5>ПОГРУЖЕНИЯ</h5>
@@ -367,7 +372,7 @@ function ResultStep({ c, next }: { c: Ctx; next: () => void }) {
         ) : storyNext ? (
           <div class={`z-next${shown(t, at.next)}`}><CasePhoto info={storyNext} /><div><p class="k-small k-small--cy">НОВОЕ ДЕЛО</p><p class="z-next__t">№{storyNext.id} «{storyNext.title}»</p><p class="z-next__s">{storyNext.district}</p></div></div>
         ) : v.fugitive ? (
-          <div class={`z-next z-next--bad${shown(t, at.next)}`}><Mug k={3} she={c.killer.she} height={c.killer.height} wanted /><div><p class="k-small k-small--red">В РОЗЫСКЕ</p><p class="z-next__t">{short(c.killer.name)}</p><p class="z-next__s">последний след — {c.city}</p></div></div>
+          <div class={`z-next z-next--bad${shown(t, at.next)}`}><MugShot /><div><p class="k-small k-small--red">В РОЗЫСКЕ</p><p class="z-next__t">«{info.title}»</p><p class="z-next__s">последний след — {c.city}</p></div></div>
         ) : null}
         <div class={`z-go${shown(t, at.go)}`}><Button onClick={next} disabled={!ready}>ДАЛЕЕ ▶</Button></div>
       </div>
@@ -455,8 +460,9 @@ function LeftPaper({ c }: { c: Ctx }) {
           <div class="np-body">
             <div class="np-left">
               <figure class="np-photo">
-                {ok ? <Mug k={5} she={she} height={killer.height} cls="np-photo__mug" /> : <div class="np-photo__art"><CasePhoto info={info} /></div>}
-                <figcaption>{court ? `${she ? 'Подсудимая' : 'Подсудимый'} в зале суда.` : ok ? `Задержанн${she ? 'ая' : 'ый'} при доставке в отдел.` : 'Здесь всё началось.'}</figcaption>
+                {/* Whoever was arrested is in the police files: the paper prints that photo. Nobody arrested — the place. */}
+                {ok || arrested ? <MugShot p={ok ? killer : arrested!} plate={mugPlate(info)} cls="np-photo__mug" /> : <div class="np-photo__art"><CasePhoto info={info} /></div>}
+                <figcaption>{court ? `${she ? 'Подсудимая' : 'Подсудимый'}. Снимок из полицейской картотеки.` : ok ? `Задержанн${she ? 'ая' : 'ый'}. Снимок из полицейской картотеки.` : arrested ? `${short(arrested.name)}: снимок при задержании. Обвинение снято.` : 'Здесь всё началось.'}</figcaption>
               </figure>
               {lead.quote && (
                 <blockquote class="np-quote">

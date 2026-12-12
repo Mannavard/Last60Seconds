@@ -204,7 +204,9 @@ const QUESTION: Partial<Record<LeadOutcome, { h: string; a: string }[]>> = {
 export function leadStory(x: LeadInput): LeadStory {
   const rng = new Rng(`lead-${x.seed}-${x.outcome}`);
   const k = x.killer;
-  const say = (t: string) => t.replace(/\{([^{}|]*)\|([^{}]*)\}/g, (_, he: string, she: string) => (k.she ? she : he));
+  // Not caught, not known: the paper says «убийца», and that word is «он» — the killer's own sex stays unknown too.
+  const unknown = x.outcome === 'escaped' || x.outcome === 'wrong';
+  const say = (t: string) => t.replace(/\{([^{}|]*)\|([^{}]*)\}/g, (_, he: string, she: string) => (k.she && !unknown ? she : he));
   const NICK = `«${x.nick.toUpperCase()}»`;
   const JOB = k.job.toUpperCase();
   const d = x.defence;
@@ -263,7 +265,7 @@ export function leadStory(x: LeadInput): LeadStory {
   const open = OPENER[x.outcome];
   if (open) paras.push(say(rng.pick(open)));
   if (d) paras.push(say(behaviour(d, d.habit, rng)));
-  if (x.outcome === 'escaped' || x.outcome === 'wrong') paras.push(say(`Почерк тот же. Позже установлено, кто убийца: ${k.name}, ${k.job}.`));
+  if (x.outcome === 'escaped' || x.outcome === 'wrong') paras.push('Почерк тот же. Кто убийца, следствие так и не установило.');
   // Why: if he said it, the paper prints it; if not, it repeats what the town says — not always right.
   const told = d?.owned || (d?.tactic === 'insane' && x.motive.id === 'voices');
   if (told) paras.push(say(`Зачем? ${x.motive.text.known}`));

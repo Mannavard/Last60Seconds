@@ -86,6 +86,8 @@ export interface Progress {
 export interface CaseFile {
   name: string;
   job: string;
+  /** The face's seed with the name; files closed before the photos lack it. */
+  tint?: string;
   she: boolean;
   height: 'low' | 'mid' | 'tall';
   killer: Killer;

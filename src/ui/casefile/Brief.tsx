@@ -18,7 +18,7 @@ import { arrows, Button } from '../components/Button';
 import { CasePhoto } from '../components/CasePhoto';
 import { RealStory } from '../components/RealStory';
 import { back, go, route } from '../router';
-import { Desk, Face, Mug, rot, Stage, Stamp } from './parts';
+import { Desk, Face, Mug, MugShot, rot, Stage, Stamp } from './parts';
 
 /** Victim rows that fit on the right flap. */
 const SHOWN_VICTIMS = 6;
@@ -221,7 +221,7 @@ function ClosedFile({ info, file }: { info: CaseInfo; file: CaseFile | undefined
         <div class="f-paper k-sheet k-end__who" style={rot(-0.5)}>
           <h4>ЗАКЛЮЧЕНИЕ</h4>
           <div class="k-concl__who k-concl__who--big">
-            <Mug k={5} she={file.she} height={file.height} />
+            {file.tint ? <MugShot p={{ name: file.name, tint: file.tint, she: file.she, height: file.height }} plate={['ОТДЕЛ 60', `ДЕЛО ${caseLabel(info.id)}`]} /> : <Mug k={5} she={file.she} height={file.height} />}
             <div>
               <p class="f-strong">{file.name}</p>
               <p>{file.job}, {HEIGHT_WORD[file.height]}.</p>

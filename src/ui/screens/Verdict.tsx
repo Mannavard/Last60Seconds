@@ -197,7 +197,7 @@ export function Verdict() {
           {arrested
             ? `${arrested.name} (${arrested.job}) — ночь в камере, обвинение снято. `
             : 'Следствие не успело. '}
-          Позже установлено, кто убийца: {killer.name}, {killer.job}. Достать убийцу там уже нельзя.
+          Убийца не установлен и, по данным полиции, покинул город.
         </p>
         <p>Бюджет отдела урезан на ${v.penalty}. Репутация детектива: <span class="paper__stars">{starLine}</span></p>
       </article>
