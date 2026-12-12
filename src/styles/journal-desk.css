@@ -104,7 +104,7 @@
 /* Top to bottom in the order it happened: heard → seen → left after him; each phase the full width. */
 .jd-notes__groups { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-content: start; padding: 2px 4px 8px; }
 .jd-phase__cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 16px; align-items: start; margin-top: 8px; }
-.jd-phase--heard .jd-phase__cards, .jd-phase--morning .jd-phase__cards { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+.jd-phase--heard .jd-phase__cards, .jd-phase--morning .jd-phase__cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .jd-notes__papers { display: flex; flex-direction: column; gap: 14px; padding: 2px 4px 8px; }
 .jd-lbl { font: 8px var(--font-head); color: #c9b79a; letter-spacing: 1px; }
 .jd-sheet { position: relative; background: #e6dfcc; color: #15121c; padding: 10px 12px 7px; font-size: 13px; line-height: 1.35; box-shadow: 3px 4px 0 rgba(0, 0, 0, .6); transform: rotate(var(--tilt, 0deg)); }

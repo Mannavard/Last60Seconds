@@ -29,11 +29,6 @@
 .f-clip { position: absolute; top: -10px; left: 18px; width: 12px; height: 26px; border: 3px solid #9a9aa8; border-bottom-color: #6a6a78; z-index: 3; box-shadow: 1px 1px 0 rgba(0,0,0,.4); }
 .f-photo { position: relative; overflow: hidden; display: grid; place-items: end center; background: linear-gradient(#5a5468, #2e2840); border: 2px solid #15121c; filter: grayscale(.7) sepia(.15) contrast(1.05); flex: none; }
 .f-photo--none { place-items: center; background: #2a2636; color: #8a84a0; font-family: var(--font-head); font-size: 30px; filter: none; }
-.f-mug { position: relative; display: flex; justify-content: center; align-items: flex-end; padding: 0 26px; height: 100%; min-height: 0; overflow: hidden; border: 2px solid #15121c; background: repeating-linear-gradient(to top, #b8af98 0 11px, #8e8672 11px 12px); filter: grayscale(.4); }
-.f-mug__mark { position: absolute; left: 0; right: 0; border-bottom: 2px solid rgba(160, 20, 40, .55); font-size: 10px; color: #6a1020; text-align: right; padding-right: 3px; line-height: 1.2; }
-.f-mug .f-sprite { position: relative; z-index: 1; }
-.f-mug__plate { position: absolute; z-index: 2; left: 50%; bottom: 6px; transform: translateX(-50%); font-family: var(--font-head); font-size: 10px; background: #15121c; color: #e8e0cb; padding: 1px 6px; white-space: nowrap; }
-.f-mug--wanted { filter: grayscale(.8) contrast(1.1); }
 /* The police photo: a pale wall ruled in centimetres, the face in front, the plate on the chest. */
 .f-shot { position: relative; height: 100%; min-height: 0; overflow: hidden; border: 2px solid #15121c; background: #d9d4c6; display: flex; justify-content: center; align-items: flex-end; filter: grayscale(.35); }
 .f-shot__line { position: absolute; left: 0; right: 0; height: 0; border-top: 1px solid #a9a395; }
@@ -169,7 +164,7 @@
 .k-concl { position: absolute; left: 640px; top: 40px; width: 470px; height: 600px; display: flex; flex-direction: column; gap: 2px; }
 .k-concl__clip { left: auto; right: 40px; }
 .k-concl__who { display: grid; grid-template-columns: 150px 1fr; gap: 14px; height: 140px; margin-bottom: 4px; }
-.k-concl__who > div:not(.f-mug):not(.f-shot) { display: flex; flex-direction: column; justify-content: center; gap: 3px; }
+.k-concl__who > div:not(.f-shot) { display: flex; flex-direction: column; justify-content: center; gap: 3px; }
 .k-concl__who--big { grid-template-columns: 160px 1fr; height: 190px; }
 .k-name { font-size: 17px; }
 .k-dives { display: flex; flex-direction: column; gap: 2px; font-size: 12.5px; }
@@ -204,8 +199,6 @@
 .k-small { line-height: 1.8; }
 .k-side__h { white-space: nowrap; font-size: 20px; line-height: 1.7; }
 .k-cstamp { top: 338px; left: 110px; font-size: 34px; transform: rotate(-6deg); }
-.k-concl .f-mug { justify-content: center; padding: 0 52px 0 4px; }
-.f-mug__mark { font-size: 9px; }
 .k-result .k-cup, .k-result .k-cup { display: none; }
 .z-side { position: absolute; right: 30px; top: 40px; bottom: 30px; width: 470px; display: flex; flex-direction: column; gap: 14px; background: rgba(12, 11, 24, .94); border: 3px solid #3a3468; box-shadow: 10px 10px 0 rgba(0,0,0,.6); padding: 22px 26px; z-index: 5; }
 .z-row { display: flex; align-items: center; gap: 12px; padding: 7px 0; border-bottom: 1px dashed #2a2650; font-size: 15px; opacity: 0; transform: translateX(14px); transition: opacity .35s, transform .35s; }
@@ -226,8 +219,7 @@
 .z-row--court > span { flex: none; }
 .z-next { display: grid; grid-template-columns: 120px 1fr; gap: 16px; align-items: center; border: 3px solid var(--cyan-dark); background: #0e1626; padding: 12px 14px; margin-top: auto; opacity: 0; transform: translateY(10px); transition: opacity .4s, transform .4s; }
 .z-next.is-in { opacity: 1; transform: none; }
-.z-next .case-photo, .z-next .f-mug { width: 120px; height: 92px; aspect-ratio: auto; }
-.z-next .f-mug { padding: 0 52px 0 4px; }
+.z-next .case-photo { width: 120px; height: 92px; aspect-ratio: auto; }
 .z-next__t { font-family: var(--font-head); font-size: 18px; line-height: 1.7; color: var(--fg); }
 .z-next__s { font-size: 13px; color: var(--dim); }
 .z-next--bad { border-color: var(--red-dark); background: #1a0c16; }
@@ -307,7 +299,6 @@
 .cl-dist { font-size: 13px; color: var(--ink-dim); }
 .cl-photo { margin: 16px 22px 0; height: 210px; transform: rotate(1.5deg); border: 6px solid #ece6d6; box-shadow: 4px 4px 0 rgba(0,0,0,.4); overflow: hidden; }
 .cl-photo .case-photo { aspect-ratio: auto; height: 198px; border: none; box-shadow: none; }
-.cl-photo .f-mug { height: 198px; padding: 0 52px 0 4px; }
 .cl-stamp { right: 26px; bottom: 34px; font-size: 26px; line-height: 1.8; border-width: 5px; }
 .cl-shelf { position: absolute; left: 560px; top: 96px; right: 50px; bottom: 50px; }
 .cl-shelf__label { position: absolute; left: 0; top: -14px; z-index: 2; background: #ece6d6; color: var(--ink); border: 2px solid #3a2410; padding: 0 12px; font-family: var(--font-head); font-size: 13px; line-height: 1.9; letter-spacing: 2px; }
@@ -391,7 +382,7 @@
 /* A long name takes two lines: the photo gives way, the stamp keeps its own room below it. */
 .cl-work:not(.is-under) { display: flex; flex-direction: column; }
 .cl-photo { flex: 1 1 0; min-height: 120px; height: auto; margin-bottom: 118px; }
-.cl-photo .case-photo, .cl-photo .f-mug { height: 100%; }
+.cl-photo .case-photo { height: 100%; }
 .k-brief .k-scene { flex: 0 1 auto; min-height: 110px; overflow: hidden; }
 .k-brief { overflow: hidden; }
 .cl-shelf--dense .cl-shelf__grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 40px 20px; }
@@ -417,7 +408,6 @@
 .k-end__line span { color: var(--ink-dim); }
 .k-end__stamp { align-self: flex-end; margin-top: auto; font-size: 24px; transform: rotate(-6deg); }
 .k-end__h { margin-top: 10px !important; }
-.k-end .f-mug { justify-content: center; }
 
 /* What the case's weight paid for: one proven thing a line, quieter than the money. */
 .z-row.is-credit { padding: 1px 0; font-size: 12.5px; }
@@ -426,8 +416,6 @@
 
 /* A long search line (no warrant, things seized) grows the block; the photo keeps its size and the dives' header stays clear. */
 .k-concl__who { height: auto; min-height: 140px; align-items: start; }
-.k-concl__who > .f-mug { height: 140px; }
-.k-concl__who--big > .f-mug { height: 190px; }
 /* The paper's lead: the accused's words under the photo, and a smaller head for long ones. */
 .np-left { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .np-quote { margin: 0; padding: 6px 0 4px; border-top: 2px solid #1b1814; border-bottom: 1px solid #1b1814; }
@@ -449,3 +437,5 @@
 .z-next .f-shot { width: 120px; height: 92px; flex: none; }
 .z-next .f-shot__none { font-size: 32px; }
 .cl-photo .f-shot { height: 100%; border: none; }
+/* The closed file: the stamp in the free corner under the text, clear of the name. */
+.k-end__who > .k-end__stamp { position: absolute; left: auto; right: 22px; top: 118px; bottom: auto; margin: 0; }

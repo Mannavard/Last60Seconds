@@ -1,6 +1,5 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
-import { spriteCanvas, spriteUrl, type SpriteName } from '../../render/sprites';
 import { personFace } from '../../render/faceGen';
 import type { Height } from '../../data/suspects';
 import type { Victim } from '../../data/victims';
@@ -51,23 +50,6 @@ export const Face = ({ v, k = 4 }: { v: Victim; k?: number }) => (
   <div class="f-photo"><img class="f-sprite" src={personFace(v, k >= 4)} style={{ width: `${16 * k}px` }} alt="" /></div>
 );
 export const NoFace = () => <div class="f-photo f-photo--none">?</div>;
-
-const bodyOf = (she: boolean, h: Height): SpriteName =>
-  `plain${she ? 'Woman' : 'Man'}${h === 'low' ? 'Low' : h === 'tall' ? 'Tall' : ''}` as SpriteName;
-
-/** Mugshot against a height chart: the same three heights the night reads off a silhouette. */
-export function Mug({ she = false, height = 'mid', k = 5, plate, wanted, cls = '' }: { she?: boolean; height?: Height; k?: number; plate?: string; wanted?: boolean; cls?: string }) {
-  const at = (h: Height) => spriteCanvas(bodyOf(she, h)).height * k;
-  return (
-    <div class={`f-mug${wanted ? ' f-mug--wanted' : ''} ${cls}`}>
-      <span class="f-mug__mark" style={{ bottom: `${at('tall')}px` }}>высокий</span>
-      <span class="f-mug__mark" style={{ bottom: `${at('mid')}px` }}>средний</span>
-      <span class="f-mug__mark" style={{ bottom: `${at('low')}px` }}>низкий</span>
-      <img class="f-sprite" src={spriteUrl(bodyOf(she, height), '#3a3440')} style={{ height: `${at(height)}px` }} alt="" />
-      {plate && <span class="f-mug__plate">{plate}</span>}
-    </div>
-  );
-}
 
 /** How tall each height reads on the wall, cm; the crown of the head sits there. */
 const CM: Record<Height, number> = { low: 162, mid: 176, tall: 189 };
