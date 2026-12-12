@@ -9,3 +9,6 @@ screenshots/
 
 # raw art, before processing
 art/incoming/
+
+# local dev tools (labs that never go to main / prod)
+dev/

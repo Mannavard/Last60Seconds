@@ -48,7 +48,7 @@
 .screen--jdesk .jd-row--file .jd-cork { gap: 6px 14px; padding: 8px 18px; }
 .jd-card { position: relative; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 8px 5px 6px; background: #e6dfcc; color: #15121c; border: 0; box-shadow: 3px 4px 0 rgba(0, 0, 0, .6); font: 11.5px/1.2 var(--font-text); cursor: pointer; transform: rotate(var(--tilt, 0deg)); transition: transform .12s; }
 .jd-card:hover { transform: rotate(0deg) scale(1.03); z-index: 1; }
-.jd-card img { width: 48px; height: 48px; background: #2a2440; }
+.jd-card img { width: 64px; height: 64px; background: #2a2440; }
 .jd-row--file .jd-card { padding: 6px 4px 5px; }
 .jd-row--file .jd-card img { width: 32px; height: 32px; }
 .jd-card b { font-size: 12px; margin-top: 3px; }
@@ -70,7 +70,7 @@
 /* The picked person's file */
 .jd-file { min-height: 0; display: flex; flex-direction: column; gap: 8px; background: rgba(20, 17, 43, .96); border: 2px solid var(--warn); padding: 10px 12px; }
 .jd-file__top { display: flex; gap: 12px; align-items: center; }
-.jd-file__top img { width: 56px; height: 56px; background: #2a2440; flex: none; }
+.jd-file__top img { width: 64px; height: 64px; background: #2a2440; flex: none; }
 .jd-file__top > div { flex: 1; }
 .jd-file__top h3 { font-size: 13px; margin: 0 0 2px; }
 .jd-file__top p { margin: 0 0 3px; }
@@ -93,7 +93,7 @@
 .jd-acts { display: flex; align-items: center; gap: 8px; padding: 4px 6px; border: 2px dashed var(--line); }
 .jd-acts--on { border-style: solid; border-color: var(--warn); background: rgba(240, 192, 80, .06); padding-left: 10px; }
 .jd-acts__who { display: flex; align-items: center; gap: 6px; font-size: 14px; margin-right: 4px; }
-.jd-acts__who img { width: 26px; height: 26px; }
+.jd-acts__who img { width: 26px; height: 26px; object-fit: none; object-position: 50% 40%; }
 .jd-acts .day__actions { display: flex; gap: 8px; }
 .jd-acts .btn small { font-size: 8px; opacity: .8; }
 
@@ -164,7 +164,7 @@
 .jd-court__main { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .jd-court__who { display: flex; flex-wrap: wrap; gap: 6px; }
 .jd-court__chip { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px 2px 2px; }
-.jd-court__chip img { width: 22px; height: 22px; background: #2a2440; }
+.jd-court__chip img { width: 22px; height: 22px; object-fit: none; object-position: 50% 40%; background: #2a2440; }
 .jd-court__chip--off { opacity: 0.55; }
 .jd-court__sheet { padding: 14px 18px 12px; }
 .jd-court__pillars { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }

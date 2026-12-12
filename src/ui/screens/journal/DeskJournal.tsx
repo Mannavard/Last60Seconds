@@ -16,7 +16,7 @@ import { BALANCE } from '../../../data/balance';
 import { LOOK_HEADS, LOOK_NAMES, looksLine } from '../../../data/suspects';
 import { TAG_NAMES, type TagId } from '../../../data/tags';
 import { LAYERS, LAYER_NAMES, SUSPECT_LAYERS, TRAITS, type LayerId, type TraitDef } from '../../../data/traits';
-import { spriteUrl } from '../../../render/sprites';
+import { personFace } from '../../../render/faceGen';
 import { toggleLook, toggleMark } from '../../../state/run';
 import { lessonHeld } from '../../../state/tutorial';
 import { EvidenceCard } from '../../components/EvidenceCard';
@@ -270,7 +270,7 @@ export function DeskBoard({ r, sel, picking, onCard, onStrike }: { r: Run; sel: 
             onContextMenu={(e) => { e.preventDefault(); onStrike(s); }}
           >
             <span class="jd-pin" />
-            <img class="px" src={spriteUrl('face', s.tint)} alt="" />
+            <img class="px" src={personFace(s)} alt="" />
             <b>{s.name}</b>
             <small>{s.job}</small>
             {s.height && <span class={`jd-card__t ${looksCls(r, s)}`}>{looksLine(s.height, Boolean(s.she))}</span>}
@@ -299,7 +299,7 @@ export function SuspectFile({ r, s, onClose, onStrike }: { r: Run; s: Suspect; o
   return (
     <section class="jd-file">
       <div class="jd-file__top">
-        <img class="px" src={spriteUrl('face', s.tint)} alt="" />
+        <img class="px" src={personFace(s, true)} alt="" />
         <div>
           <h3>{s.name}</h3>
           <p class="dim">{s.job}</p>

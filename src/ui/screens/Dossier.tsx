@@ -7,7 +7,7 @@ import { actionsLeft, alertWord, costsFor, noiseFor, archiveLeft, archiveOn, can
 import type { Evidence } from '../../core/caseGen';
 import { BALANCE } from '../../data/balance';
 import { LAYERS, LAYER_NAMES, SUSPECT_LAYERS, TRAITS, type LayerId, type TraitDef } from '../../data/traits';
-import { spriteUrl } from '../../render/sprites';
+import { personFace } from '../../render/faceGen';
 import { closeCase, currentDayCosts, dayArchive, dayAsk, dayLineup, dayPetition, daySample, daySearch, dayWatch, nextNight, run, toggleLook, toggleMark, toggleSuspect } from '../../state/run';
 import { caseVerdict, comparable, courtCase, courtOn, COURT_WORDS, episodeWord, hearingOn } from '../../core/court';
 import { CourtFile } from './journal/CourtFile';
@@ -401,7 +401,7 @@ export function Dossier() {
       <>
         {(deskTab === 'board' || deskTab === 'court') && (
           <div class={`jd-acts${picked ? ' jd-acts--on' : ''}`}>
-            {picked && <span class="jd-acts__who"><img class="px" src={spriteUrl('face', picked.tint)} alt="" />{picked.name}</span>}
+            {picked && <span class="jd-acts__who"><img class="px" src={personFace(picked)} alt="" />{picked.name}</span>}
             {dayOpen && (
               <div class="day__actions">
                 <button type="button" class="btn" disabled={!canAct(r)} data-act="watch" onClick={watch} {...hover(costs.watch)}>НАБЛЮДАТЬ <small>+{costs.watch}%</small></button>
@@ -623,7 +623,7 @@ export function Dossier() {
                   onClick={() => onSuspect(s)}
                   aria-pressed={struckOut}
                 >
-                  <img class="px suspect__face" src={spriteUrl('face', s.tint)} alt="" />
+                  <img class="px suspect__face" src={personFace(s)} alt="" />
                   <span class="suspect__info">
                     <span class="suspect__name">{s.name}</span>
                     <span class="suspect__job">{s.job}</span>

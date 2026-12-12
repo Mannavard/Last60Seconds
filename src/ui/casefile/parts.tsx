@@ -1,6 +1,7 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { spriteCanvas, spriteUrl, type SpriteName } from '../../render/sprites';
+import { personFace } from '../../render/faceGen';
 import type { Height } from '../../data/suspects';
 import type { Victim } from '../../data/victims';
 
@@ -45,9 +46,9 @@ export const Stamp = ({ children, cls = '', color = 'red' }: { children: Compone
   <div class={`f-stamp f-stamp--${color} ${cls}`}>{children}</div>
 );
 
-/** A victim's photo: head and shoulders at an integer pixel scale. */
+/** A victim's photo: head and shoulders at an integer pixel scale; from k=4 up the 64 px close-up. */
 export const Face = ({ v, k = 4 }: { v: Victim; k?: number }) => (
-  <div class="f-photo"><img class="f-sprite" src={spriteUrl('face', v.tint)} style={{ width: `${12 * k}px` }} alt="" /></div>
+  <div class="f-photo"><img class="f-sprite" src={personFace(v, k >= 4)} style={{ width: `${16 * k}px` }} alt="" /></div>
 );
 export const NoFace = () => <div class="f-photo f-photo--none">?</div>;
 

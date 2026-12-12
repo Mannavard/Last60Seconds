@@ -2,7 +2,7 @@ import { caseVerdict, compareLines, courtCase, courtScore, COURT_WORDS, episodes
 import { labShort } from '../../components/LabPaper';
 import { inPlay, isCleared } from '../../../core/caseGen';
 import type { Run } from '../../../core/run';
-import { spriteUrl } from '../../../render/sprites';
+import { personFace } from '../../../render/faceGen';
 import type { ComponentChildren } from 'preact';
 
 /** Where a sample matches the lab's traces, in one short line (empty when nowhere). */
@@ -76,7 +76,7 @@ export function CourtFile({ r, sel, onSel, act }: { r: Run; sel: number | null; 
         <div class="jd-court__who" role="tablist">
           {people.map((i) => (
             <button key={i} type="button" role="tab" aria-selected={i === who} class={`jd-chip jd-court__chip${i === who ? ' jd-chip--yes' : ''}${inPlay(cs, cs.suspects[i]) ? '' : ' jd-court__chip--off'}`} onClick={() => onSel(i)}>
-              <img class="px" src={spriteUrl('face', cs.suspects[i].tint)} alt="" />
+              <img class="px" src={personFace(cs.suspects[i])} alt="" />
               {cs.suspects[i].name}
             </button>
           ))}
