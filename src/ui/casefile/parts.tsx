@@ -59,10 +59,10 @@ const PX_CM = 1.25;
 
 /**
  * A police photo: the person's own face (the same seed as on the board) against a height chart,
- * a plate on the chest. The chart moves, not the person: the crown lands on his height.
+ * nothing in front of him. The chart moves, not the person: the crown lands on his height.
  * Without a person, the empty wall and a question mark — nobody stood there.
  */
-export function MugShot({ p, k = 2, plate, cls = '' }: { p?: { name: string; tint: string; she?: boolean; height?: Height }; k?: number; plate?: [string, string]; cls?: string }) {
+export function MugShot({ p, k = 2, cls = '' }: { p?: { name: string; tint: string; she?: boolean; height?: Height }; k?: number; cls?: string }) {
   const img = 64 * k;
   const crown = img - CROWN * k; // from the bottom edge
   const tall = p ? CM[p.height ?? 'mid'] : CM.mid;
@@ -80,7 +80,6 @@ export function MugShot({ p, k = 2, plate, cls = '' }: { p?: { name: string; tin
         );
       })}
       {p ? <img class="f-sprite f-shot__face" src={personFace(p, true)} style={{ width: `${img}px` }} alt="" /> : <span class="f-shot__none">?</span>}
-      {p && plate && <span class="f-shot__plate"><b>{plate[0]}</b><i>{plate[1]}</i></span>}
     </div>
   );
 }

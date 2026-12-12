@@ -29,7 +29,7 @@
 .f-clip { position: absolute; top: -10px; left: 18px; width: 12px; height: 26px; border: 3px solid #9a9aa8; border-bottom-color: #6a6a78; z-index: 3; box-shadow: 1px 1px 0 rgba(0,0,0,.4); }
 .f-photo { position: relative; overflow: hidden; display: grid; place-items: end center; background: linear-gradient(#5a5468, #2e2840); border: 2px solid #15121c; filter: grayscale(.7) sepia(.15) contrast(1.05); flex: none; }
 .f-photo--none { place-items: center; background: #2a2636; color: #8a84a0; font-family: var(--font-head); font-size: 30px; filter: none; }
-/* The police photo: a pale wall ruled in centimetres, the face in front, the plate on the chest. */
+/* The police photo: a pale wall ruled in centimetres, the face in front. */
 .f-shot { position: relative; height: 100%; min-height: 0; overflow: hidden; border: 2px solid #15121c; background: #d9d4c6; display: flex; justify-content: center; align-items: flex-end; filter: grayscale(.35); }
 .f-shot__line { position: absolute; left: 0; right: 0; height: 0; border-top: 1px solid #a9a395; }
 .f-shot__line.is-big { border-top: 3px solid #8f897b; }
@@ -38,9 +38,6 @@
 .f-shot__line i:last-child { right: 2px; }
 .f-shot__face { position: relative; z-index: 1; }
 .f-shot__none { position: absolute; inset: 0; display: grid; place-items: center; z-index: 1; font-family: var(--font-head); font-size: 44px; line-height: 1; color: #8f897b; }
-.f-shot__plate { position: absolute; z-index: 2; left: 50%; bottom: 2px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; background: #1d1b20; border: 1px solid #4a4650; color: #ece6d6; padding: 0 6px 1px; white-space: nowrap; }
-.f-shot__plate b { font-family: var(--font-head); font-weight: normal; font-size: 8px; line-height: 1.7; letter-spacing: 1px; }
-.f-shot__plate i { font-style: normal; font-size: 6px; line-height: 1.1; color: #b8b2a2; letter-spacing: 1px; }
 .f-debrief { list-style: none; margin: 2px 0 0; padding: 0; display: flex; flex-direction: column; gap: 2px; font-size: 13.5px; }
 .f-debrief li { display: grid; grid-template-columns: 70px auto 1fr; gap: 10px; align-items: baseline; }
 .f-debrief .k, .f-debrief .n { color: var(--ink-dim); }

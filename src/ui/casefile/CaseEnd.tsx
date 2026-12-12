@@ -47,9 +47,6 @@ const short = (n: string) => {
   return `${a} ${b[0]}.${c ? ` ${c[0]}.` : ''}`;
 };
 
-/** What the plate on the chest says: who took the photo, and the case. */
-const mugPlate = (info: CaseInfo): [string, string] => ['ОТДЕЛ 60', info.id === 0 ? 'УЧЕБНОЕ' : `ДЕЛО ${caseLabel(info.id)}`];
-
 interface Ctx { v: Verdict; r: Run; info: CaseInfo; killer: Suspect; ok: boolean; training: boolean; victims: Victim[]; city: string; nights: number }
 
 export function DeskVerdict() {
@@ -119,7 +116,6 @@ function CaseStep({ c, next }: { c: Ctx; next: () => void }) {
   const court = v.kind === 'solved' ? v.court : undefined;
   const haul = v.kind === 'solved' && court ? v.haul ?? haulOf(r.cs, v.suspect) : [];
   const weaponFound = v.kind === 'solved' && weaponAt(r.cs, v.suspect);
-  const plate = mugPlate(info);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Enter') next(); };
     window.addEventListener('keydown', onKey);
@@ -158,7 +154,7 @@ function CaseStep({ c, next }: { c: Ctx; next: () => void }) {
           <h4>{ok ? 'ЗАКЛЮЧЕНИЕ' : 'ПОСТАНОВЛЕНИЕ О ПРИОСТАНОВЛЕНИИ'}</h4>
           <div class="k-concl__who">
             {/* Not caught, not named: who it was stays with the case. Only the one wrongly arrested had his photo taken. */}
-            <MugShot p={ok ? killer : arrested ?? undefined} plate={plate} />
+            <MugShot p={ok ? killer : arrested ?? undefined} />
             <div>
               {ok ? <><p class="f-strong">{killer.name}</p><p>{killer.job}, {height}.</p></>
                 : <p class="f-strong">Убийца не установлен</p>}
@@ -461,7 +457,7 @@ function LeftPaper({ c }: { c: Ctx }) {
             <div class="np-left">
               <figure class="np-photo">
                 {/* Whoever was arrested is in the police files: the paper prints that photo. Nobody arrested — the place. */}
-                {ok || arrested ? <MugShot p={ok ? killer : arrested!} plate={mugPlate(info)} cls="np-photo__mug" /> : <div class="np-photo__art"><CasePhoto info={info} /></div>}
+                {ok || arrested ? <MugShot p={ok ? killer : arrested!} cls="np-photo__mug" /> : <div class="np-photo__art"><CasePhoto info={info} /></div>}
                 <figcaption>{court ? `${she ? 'Подсудимая' : 'Подсудимый'}. Снимок из полицейской картотеки.` : ok ? `Задержанн${she ? 'ая' : 'ый'}. Снимок из полицейской картотеки.` : arrested ? `${short(arrested.name)}: снимок при задержании. Обвинение снято.` : 'Здесь всё началось.'}</figcaption>
               </figure>
               {lead.quote && (

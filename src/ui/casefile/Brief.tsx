@@ -222,7 +222,7 @@ function ClosedFile({ info, file }: { info: CaseInfo; file: CaseFile | undefined
           <h4>ЗАКЛЮЧЕНИЕ</h4>
           <div class="k-concl__who k-concl__who--big">
             {/* Files closed before the photos have no tint: the face is seeded by the name alone. */}
-            <MugShot p={{ name: file.name, tint: file.tint ?? '', she: file.she, height: file.height }} plate={['ОТДЕЛ 60', `ДЕЛО ${caseLabel(info.id)}`]} />
+            <MugShot p={{ name: file.name, tint: file.tint ?? '', she: file.she, height: file.height }} />
             <div>
               <p class="f-strong">{file.name}</p>
               <p>{file.job}, {HEIGHT_WORD[file.height]}.</p>
