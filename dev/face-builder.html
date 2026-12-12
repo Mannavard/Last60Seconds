@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <title>Лаборатория: конструктор лица</title>
+  <style>
+    :root { color-scheme: dark; }
+    body { margin: 0; padding: 14px; background: #0b0a1c; color: #ebe6f6; font: 13px/1.5 'IBM Plex Mono', monospace; }
+    .top { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; }
+    .pics { display: flex; gap: 12px; align-items: flex-start; }
+    figure { margin: 0; }
+    figcaption { color: #9a94b8; font-size: 11px; margin-top: 4px; }
+    canvas { image-rendering: pixelated; display: block; }
+    .side { flex: 1; min-width: 320px; }
+    .bar { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; align-items: center; }
+    button { background: #1e1a3c; color: #ebe6f6; border: 2px solid #3a3470; padding: 3px 9px; font: inherit; cursor: pointer; }
+    button.on { border-color: #86ecf6; color: #86ecf6; }
+    button.bad { border-color: #e0262b; }
+    input { background: #0b0a1c; color: #ebe6f6; border: 2px solid #3a3470; font: inherit; padding: 3px 6px; width: 120px; }
+    .layers { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px; }
+    .layer { padding: 6px 8px; background: #141230; border: 2px solid #2c2856; cursor: pointer; }
+    .layer.on { border-color: #86ecf6; }
+    .layer b { display: block; color: #86ecf6; font-weight: normal; }
+    .layer span { color: #c8c2e0; }
+    h4 { margin: 14px 0 6px; color: #86ecf6; font-weight: normal; }
+    .opts { display: flex; gap: 8px; flex-wrap: wrap; }
+    .opt { padding: 4px; background: #141230; border: 2px solid #2c2856; cursor: pointer; position: relative; }
+    .opt.on { border-color: #86ecf6; }
+    .opt.bad { border-color: #e0262b; }
+    .opt small { display: block; text-align: center; color: #c8c2e0; font-size: 11px; margin-top: 3px; }
+    .opt .x { position: absolute; top: 2px; right: 2px; padding: 0 5px; font-size: 11px; opacity: .5; }
+    .opt:hover .x, .opt.bad .x { opacity: 1; }
+    .opt.bad .x { background: #e0262b; border-color: #e0262b; }
+    textarea { display: block; width: 100%; margin-top: 8px; background: #0b0a1c; color: #ebe6f6; border: 2px solid #3a3470; font: inherit; min-height: 46px; }
+    .notes { color: #9a94b8; font-size: 12px; margin-top: 6px; }
+  </style>
+</head>
+<body>
+  <div class="top">
+    <div class="pics" id="pics"></div>
+    <div class="side">
+      <div class="bar">
+        <button id="rand">случайное лицо</button>
+        <input id="seed" placeholder="seed, напр. 1-5" />
+        <button id="load">открыть</button>
+        <button data-size="32" class="on">варианты 32</button>
+        <button data-size="64">варианты 64</button>
+      </div>
+      <div class="layers" id="layers"></div>
+    </div>
+  </div>
+  <h4 id="optTitle"></h4>
+  <div class="opts" id="opts"></div>
+  <textarea id="note" placeholder="заметка к этому слою: что не так (необязательно)"></textarea>
+  <div class="notes" id="notes"></div>
+  <script type="module" src="./face-builder.ts"></script>
+</body>
+</html>
