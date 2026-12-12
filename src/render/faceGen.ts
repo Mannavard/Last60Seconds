@@ -437,20 +437,14 @@ function paint(g: Genome, large: boolean): { p: Px; geo: Geo } {
 
   // 8. facial hair
   if (g.facial === 'stubble') {
-    // Stubble is a tone, not hairs: at this size single dots read as moles or dirt. The shaved area — upper lip,
-    // round the mouth, chin and jaw up to below the cheekbone — goes a little greyer and darker, the shadow side
-    // more; its top edge breaks into a few scattered pixels so it fades into the cheek.
-    const tone = mix(kb, mix(hs, '#4a5466', 0.5), 0.22);
-    const toneS = mix(ks, mix(hs, '#4a5466', 0.5), 0.25);
-    const top = ny + 1;
-    for (let y = top; y <= chin; y++) for (let x = CX - w[y]; x < CX + w[y]; x++) {
-      const off = Math.abs(x - CX + 0.5);
-      const cheek = y < my + 1 && off > mw + 1 && off < w[y] - 1; // the cheeks above the jaw line stay bare
-      if (cheek) continue;
-      if (y === top && (x * 7 + y) % 3 !== 0) continue; // a broken edge, not a hard line
-      const cur = p.get(x, y);
+    // Stubble is a tone, not hairs: at this size single dots read as moles or dirt. One even, slightly grey shade
+    // over the upper lip and round the mouth, then the whole jaw below the mouth — straight edges, no scatter
+    // (a ragged edge doubles into waves at 64 px). The shading already there stays under the tint.
+    const tint = mix(hs, '#4a5466', 0.5);
+    for (let y = my - 1; y <= chin; y++) for (let x = CX - w[y]; x < CX + w[y]; x++) {
+      if (y <= my && Math.abs(x - CX + 0.5) > mw + 1) continue; // above the jaw: only round the mouth
       if (!p.isSkin(x, y)) continue;
-      p.set(x, y, cur === ks || x >= CX + w[y] - 2 ? toneS : tone);
+      p.set(x, y, mix(p.get(x, y) ?? kb, tint, 0.2));
     }
   } else if (g.facial === 'beard' || g.facial === 'goatee') {
     const full = g.facial === 'beard';
