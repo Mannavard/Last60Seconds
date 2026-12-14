@@ -23,6 +23,7 @@ const frame = (g: Ctx, fill: string, edge: string, x: number, y: number, w: numb
   rect(g, edge, x, y, w, h);
   rect(g, fill, x + 1, y + 1, w - 2, h - 2);
 };
+const LINEN = '#b8a88c';
 const circle = (g: Ctx, c: string, x: number, y: number, r: number) => {
   g.fillStyle = c;
   g.beginPath();
@@ -286,11 +287,20 @@ const P: Record<string, Painter> = {
     circle(g, C.red, w / 2 - 1, h / 2 - 1, 1.5);
     circle(g, C.blue, w / 2 + 1, h / 2 + 1, 1.5);
   },
-  door: (g, w) => {
-    // The door leaf, swung open flat against the wall.
-    rect(g, C.woodDark, 0, 0, w - 2, 3);
-    rect(g, C.wood, 1, 0, w - 4, 2);
-    rect(g, C.yellow, w - 4, 1, 1, 1);
+  screen: (g, w) => {
+    // A folding screen by the doorway, three linen panels on a wooden frame, zigzag from above;
+    // a strip of dark floor between it and the wall: room for one to stand.
+    rect(g, 'rgba(0,0,0,.45)', 1, 0, w - 2, 3);
+    const p = Math.floor(w / 3);
+    for (let i = 0; i < 3; i++) {
+      const x = i * p;
+      const y = i % 2 ? 6 : 3;
+      const pw = i === 2 ? w - x : p + 1;
+      rect(g, C.woodDark, x, y, pw, 4);
+      rect(g, LINEN, x + 1, y + 1, pw - 2, 2);
+    }
+    rect(g, C.woodDark, p, 3, 1, 7); // the hinges between the panels
+    rect(g, C.woodDark, 2 * p, 3, 1, 7);
   },
   plant: (g, w, h) => {
     circle(g, C.orange, w / 2, h / 2 + 2, 3);

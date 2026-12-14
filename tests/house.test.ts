@@ -44,7 +44,7 @@ describe.each<Orientation>(['landscape', 'portrait'])('generateHouse (%s)', (ori
   it('draws furniture one could hide in as a solid twin when it is not a spot; no spare doors, hatches, ladders', () => {
     for (const h of houses) {
       for (const d of h.decor) {
-        expect(['door', 'cellar', 'ladder']).not.toContain(d.id);
+        expect(['screen', 'cellar', 'ladder']).not.toContain(d.id);
         expect(!!d.solid).toBe(!!FURNITURE[d.id]?.spot);
       }
     }

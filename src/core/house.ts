@@ -225,7 +225,7 @@ function pieceAdj(g: G, p: Rect): Point[] {
 }
 
 /** Furniture that is only there to hide in: no twin, it's left out unless it's a spot tonight. */
-const ONLY_AS_SPOT = new Set(['door', 'cellar', 'ladder']);
+const ONLY_AS_SPOT = new Set(['screen', 'cellar', 'ladder']);
 
 /**
  * Furnish every room by its recipe: real-sized pieces against walls or free-standing,
@@ -339,7 +339,7 @@ function furnish(rng: Rng, g: G, rooms: Room[], roomOf: number[][], entry: Point
         }
       }
     } else {
-      // Behind a door: the floor tile beside the doorway, against the same wall.
+      // By a door (the folding screen): the floor tile beside the doorway, against the same wall.
       const dirs: readonly [number, number, Side][] = [[0, -1, 'N'], [0, 1, 'S'], [-1, 0, 'W'], [1, 0, 'E']];
       for (let y = room.y; y < room.y + room.h; y++) for (let x = room.x; x < room.x + room.w; x++) {
         for (const [dx, dy, side] of dirs) {

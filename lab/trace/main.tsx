@@ -62,8 +62,8 @@ const CLOTH = new Set(['bed', 'sofa', 'armchair', 'laundry', 'coats', 'furs', 'c
 
 function piecesOf(house: House): Piece[] {
   const out: Omit<Piece, 'i'>[] = [
-    ...house.decor.filter((d) => d.blocks && d.id !== 'rug' && d.id !== 'door').map((d) => ({ kind: d.id, x: d.x, y: d.y, w: d.w, h: d.h, side: d.side, roomId: d.roomId, name: NAMES[d.id] ?? d.id })),
-    ...house.spots.filter((s) => s.furniture !== 'door').map((s) => ({ kind: s.furniture, x: s.x, y: s.y, w: s.w, h: s.h, side: s.side, roomId: s.roomId, name: NAMES[s.furniture] ?? s.template.name })),
+    ...house.decor.filter((d) => d.blocks && d.id !== 'rug' && d.id !== 'screen').map((d) => ({ kind: d.id, x: d.x, y: d.y, w: d.w, h: d.h, side: d.side, roomId: d.roomId, name: NAMES[d.id] ?? d.id })),
+    ...house.spots.filter((s) => s.furniture !== 'screen').map((s) => ({ kind: s.furniture, x: s.x, y: s.y, w: s.w, h: s.h, side: s.side, roomId: s.roomId, name: NAMES[s.furniture] ?? s.template.name })),
   ];
   return out.map((p, i) => ({ ...p, i }));
 }

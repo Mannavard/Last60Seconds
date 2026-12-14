@@ -11,7 +11,7 @@ export type Placement =
   | 'outer'
   /** Free-standing, a tile of air from the walls. */
   | 'center'
-  /** Right beside a doorway, against the wall the door swings to. */
+  /** Right beside a doorway, against the same wall (a folding screen by the door). */
   | 'door';
 
 export interface FurnitureDef {
@@ -58,7 +58,7 @@ export const FURNITURE: Record<string, FurnitureDef> = {
   curtain: { id: 'curtain', len: 2, depth: 1, place: 'outer', spot: 'curtain' },
   window: { id: 'window', len: 1, depth: 1, place: 'outer', spot: 'window' },
   balcony: { id: 'balcony', len: 2, depth: 1, place: 'outer', spot: 'balcony' },
-  door: { id: 'door', len: 1, depth: 1, place: 'door', spot: 'door' },
+  screen: { id: 'screen', len: 1, depth: 1, place: 'door', spot: 'screen' },
   plant: { id: 'plant', len: 1, depth: 1, place: 'wall' },
   lamp: { id: 'lamp', len: 1, depth: 1, place: 'wall' },
   rug: { id: 'rug', len: 3, depth: 2, place: 'center', blocks: false },
@@ -98,7 +98,7 @@ export interface RecipeStep {
 /** How each kind of room is furnished, most important first. */
 export const RECIPES: Record<RoomType, readonly RecipeStep[]> = {
   hall: [
-    { id: 'coats' }, { id: 'shoes', chance: 0.7 }, { id: 'stairs', chance: 0.6 }, { id: 'door', chance: 0.7 },
+    { id: 'coats' }, { id: 'shoes', chance: 0.7 }, { id: 'stairs', chance: 0.6 }, { id: 'screen', chance: 0.7 },
     { id: 'ladder', chance: 0.5 }, { id: 'furs', chance: 0.5 }, { id: 'wardrobe', chance: 0.4 }, { id: 'cellar', chance: 0.3 },
     { id: 'plant', chance: 0.6 }, { id: 'umbrella', chance: 0.6 }, { id: 'mirror', chance: 0.6 }, { id: 'bike', chance: 0.3 },
     { id: 'radiator', chance: 0.4 },
@@ -118,18 +118,18 @@ export const RECIPES: Record<RoomType, readonly RecipeStep[]> = {
   ],
   bedroom: [
     { id: 'bed', with: ['nightstand', 'nightstand'] }, { id: 'wardrobe', chance: 0.7 }, { id: 'curtain' }, { id: 'furs', chance: 0.5 },
-    { id: 'closet', chance: 0.4 }, { id: 'balcony', chance: 0.3 }, { id: 'door', chance: 0.5 }, { id: 'rug', chance: 0.6 },
+    { id: 'closet', chance: 0.4 }, { id: 'balcony', chance: 0.3 }, { id: 'screen', chance: 0.5 }, { id: 'rug', chance: 0.6 },
     { id: 'lamp', chance: 0.6 }, { id: 'plant', chance: 0.4 }, { id: 'dresser', chance: 0.6 }, { id: 'mirror', chance: 0.4 },
     { id: 'armchair', chance: 0.3 }, { id: 'radiator', chance: 0.4 },
   ],
   kids: [
     { id: 'bed', with: ['nightstand'] }, { id: 'chest' }, { id: 'wardrobe', chance: 0.6 }, { id: 'laundry', chance: 0.6 },
-    { id: 'desk', chance: 0.6, with: ['chair'] }, { id: 'door', chance: 0.4 }, { id: 'rug', chance: 0.8 }, { id: 'curtain', chance: 0.5 },
+    { id: 'desk', chance: 0.6, with: ['chair'] }, { id: 'screen', chance: 0.4 }, { id: 'rug', chance: 0.8 }, { id: 'curtain', chance: 0.5 },
     { id: 'toys' }, { id: 'toys', chance: 0.5 }, { id: 'aquarium', chance: 0.3 }, { id: 'bookshelf', chance: 0.4 },
   ],
   study: [
     { id: 'desk', with: ['chair'] }, { id: 'bookshelf' }, { id: 'bookshelf', chance: 0.6 }, { id: 'sofa', chance: 0.5 },
-    { id: 'curtain', chance: 0.6 }, { id: 'window', chance: 0.5 }, { id: 'boxes', chance: 0.4 }, { id: 'door', chance: 0.4 },
+    { id: 'curtain', chance: 0.6 }, { id: 'window', chance: 0.5 }, { id: 'boxes', chance: 0.4 }, { id: 'screen', chance: 0.4 },
     { id: 'lamp', chance: 0.7 }, { id: 'plant', chance: 0.5 }, { id: 'armchair', chance: 0.6 }, { id: 'bin', chance: 0.5 },
     { id: 'piano', chance: 0.2 },
   ],

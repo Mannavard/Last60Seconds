@@ -126,8 +126,8 @@ export function beside(house: House, p: ScenePiece): Point[] {
 /** Everything in a house the morning inspection can look at (rugs and doors aside). */
 export function piecesOf(house: House): ScenePiece[] {
   return [
-    ...house.decor.filter((d) => d.blocks && d.id !== 'rug' && d.id !== 'door').map((d) => pieceRef(d)),
-    ...house.spots.filter((s) => s.furniture !== 'door').map((s) => pieceRef({ kind: s.furniture, x: s.x, y: s.y, w: s.w, h: s.h, side: s.side, roomId: s.roomId })),
+    ...house.decor.filter((d) => d.blocks && d.id !== 'rug' && d.id !== 'screen').map((d) => pieceRef(d)),
+    ...house.spots.filter((s) => s.furniture !== 'screen').map((s) => pieceRef({ kind: s.furniture, x: s.x, y: s.y, w: s.w, h: s.h, side: s.side, roomId: s.roomId })),
   ];
 }
 

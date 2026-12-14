@@ -11,7 +11,7 @@ const T = TILE_PX;
 const grid = document.getElementById('grid')!;
 
 // Door, floor hatch and attic ladder have no twin: when they aren't a spot the house leaves them out.
-const NO_TWIN = new Set(['door', 'cellar', 'ladder']);
+const NO_TWIN = new Set(['screen', 'cellar', 'ladder']);
 for (const def of Object.values(FURNITURE).filter((f) => f.spot && !NO_TWIN.has(f.id))) {
   const card = document.createElement('div');
   card.className = 'card';

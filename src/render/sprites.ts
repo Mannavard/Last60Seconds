@@ -37,7 +37,7 @@ const SPRITES = {
   pipes: ['gg..gg..gg..', 'gg..gg..gg..', 'gggggg..gg..', 'gg..gg..gg..', 'gg..gggggg..', 'gg..gg..gg..', 'gg..gg..gg..', 'gggggg..gggg', 'gg..gg..gg..', 'bb..gg..gg..', '.bb.....gg..', 'bbbbbbbbbbbb'],
   laundry: ['............', '............', '...w..p.....', '..wwp.ww....', '.wwwwwwpw...', '.wgwwwwwww..', 'wwpwwgwwwww.', 'wwwwwwwwgwpw', 'wwgwwpwwwwww', 'wwwwwwwwwwww', '............', '............'],
   table: ['............', '............', 'wwwwwwwwwwww', 'wpwwwpwwwpww', 'wwwwwwwwwwww', 'wpwwwpwwwpww', 'wwwwwwwwwwww', 'w.w......w.w', 'w.N......N.w', '..N......N..', '..N......N..', '............'],
-  door: ['NNNNNN......', 'NnnnnN......', 'NnnnnN......', 'NnNNnN......', 'NnNNnN......', 'NnnnyN......', 'NnnnnN......', 'NnNNnN......', 'NnNNnN......', 'NnnnnN......', 'NnnnnN......', 'NNNNNN......'],
+  screen: ['............', '.NNNNNNNNNN.', '.NwwNwwNwwN.', '.NwpNwwNpwN.', '.NwwNpwNwwN.', '.NwwNwwNwwN.', '.NpwNwwNwpN.', '.NwwNwpNwwN.', '.NwwNwwNwwN.', '.NNNNNNNNNN.', '.N..N..N..N.', '............'],
   closet: ['NNNNNNNNNNNN', 'NnnnnNNnnnnN', 'NkkkkNNkkkkN', 'NnnnnNNnnnnN', 'NkkkkNNkkkkN', 'NnnnyNNynnnN', 'NkkkkNNkkkkN', 'NnnnnNNnnnnN', 'NkkkkNNkkkkN', 'NnnnnNNnnnnN', 'NNNNNNNNNNNN', 'NN........NN'],
   floorhatch: ['............', '.NNNNNNNNNN.', '.NnnnnnnnnN.', '.NNNNNNNNNN.', '.NnnnnnnnnN.', '.NNNNyyNNNN.', '.NnnnyynnnN.', '.NNNNNNNNNN.', '.NnnnnnnnnN.', '.NNNNNNNNNN.', '............', '............'],
   coats: ['.....NN.....', '.NNNNNNNNNN.', '.RRbbbggRR..', 'RRRbbbgggRR.', 'RRRbbbgggRR.', 'RRRbbbgggRR.', 'RRRbbbgggRR.', '.RRbbbgggR..', '.RR.bb.gg...', '.....NN.....', '.....NN.....', '...NNNNNN...'],
